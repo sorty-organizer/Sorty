@@ -70,7 +70,6 @@ public enum SettingsFocusTarget: String, CaseIterable, Hashable, Sendable {
     case rulesContentRules = "settings.rules.content-rules"
     case rulesFileTagging = "settings.rules.file-tagging"
     case rulesOrganizationStyle = "settings.rules.organization-style"
-    case rulesExclusions = "settings.rules.exclusions"
     case automationGlobalModel = "settings.automation.global-model"
     case automationSeparateModel = "settings.automation.separate-model"
     case generalLaunchAtLogin = "settings.general.launch-at-login"
@@ -188,7 +187,7 @@ public extension SettingsFocusTarget {
              .strategyMaxFilenameLength, .strategyNamingInstructions:
             return .strategy
 
-        case .rulesContentRules, .rulesFileTagging, .rulesOrganizationStyle, .rulesExclusions:
+        case .rulesContentRules, .rulesFileTagging, .rulesOrganizationStyle:
             return .rules
 
         case .automationGlobalModel, .automationSeparateModel,
@@ -420,8 +419,7 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
         case .rules:
             return [
                 feature("Organization Style", "Pick personas and style preferences for folder structures.", keywords: ["persona", "folder style"], target: .rulesOrganizationStyle),
-                feature("Enable File Tagging", "Allow AI to suggest and apply Finder tags to files.", keywords: ["tagging", "finder tags", "smart tags"], target: .rulesFileTagging),
-                feature("Exclusions", "Keep files and folders out of every organization plan.", keywords: ["exclude", "ignore", "exclusion rules", "skip"], target: .rulesExclusions)
+                feature("Enable File Tagging", "Allow AI to suggest and apply Finder tags to files.", keywords: ["tagging", "finder tags", "smart tags"], target: .rulesFileTagging)
             ]
         case .automation:
             return [
