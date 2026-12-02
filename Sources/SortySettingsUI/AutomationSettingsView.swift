@@ -12,7 +12,6 @@ struct AutomationSettingsView: View {
     @SortyHotReload private var hotReload
     @EnvironmentObject var viewModel: SettingsViewModel
     @EnvironmentObject var loginItemManager: LoginItemManager
-    @EnvironmentObject var appState: AppState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @AppStorage("keepInBackground") private var keepInBackground = false
@@ -27,7 +26,6 @@ struct AutomationSettingsView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            watchedFoldersSection
             globalModelSection
             backgroundBehaviorSection
         }
@@ -227,31 +225,6 @@ struct AutomationSettingsView: View {
         }
     }
 
-    private var watchedFoldersSection: some View {
-        SettingsCard(title: "Watched Folders", icon: "eye", color: .green) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    WatchedFolderCountLabel()
-                    Text("Sorty organizes new files in these folders automatically.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Button {
-                    HapticFeedbackManager.shared.tap()
-                    appState.openRelatedView(.watchedFolders)
-                } label: {
-                    Label("Manage", systemImage: "arrow.up.right")
-                }
-                .buttonStyle(.sortyBordered(intent: .info, size: .small))
-                .accessibilityIdentifier("SettingsManageWatchedFoldersButton")
-            }
-            .settingsFocusableSetting(.automationWatchedFolders)
-        }
-    }
-
     private var backgroundStatusBadge: some View {
         Label(backgroundStatusTitle, systemImage: loginItemManager.isBackgroundAgentEnabled ? "checkmark.circle.fill" : "circle")
             .symbolReplaceTransition(
@@ -287,32 +260,10 @@ struct AutomationSettingsView: View {
     }
 }
 
-/// Observes watched folders on its own so live folder activity only redraws this label.
-private struct WatchedFolderCountLabel: View {
-    @EnvironmentObject private var watchedFolders: WatchedFoldersManager
-
-    var body: some View {
-        Text(summary)
-            .font(.subheadline.weight(.medium))
-            .numericTextTransition(animationValue: summary)
-    }
-
-    private var summary: String {
-        guard watchedFolders.hasLoadedPersistedState else { return "Watched folders" }
-        switch watchedFolders.folders.count {
-        case 0: return "No watched folders"
-        case 1: return "1 watched folder"
-        default: return "\(watchedFolders.folders.count) watched folders"
-        }
-    }
-}
-
 #if DEBUG
 #Preview {
     AutomationSettingsView()
         .environmentObject(SettingsViewModel.preview)
-        .environmentObject(WatchedFoldersManager())
-        .environmentObject(AppState())
         .environmentObject(LoginItemManager.shared)
         .frame(width: 500, height: 600)
 }

@@ -75,7 +75,6 @@ public enum SettingsFocusTarget: String, CaseIterable, Hashable, Sendable {
     case automationSeparateModel = "settings.automation.separate-model"
     case generalLaunchAtLogin = "settings.general.launch-at-login"
     case automationKeepInBackground = "settings.automation.keep-in-background"
-    case automationWatchedFolders = "settings.automation.watched-folders"
     case generalHideDockIcon = "settings.general.hide-dock-icon"
     case deeplinksOpenApp = "settings.deeplinks.open-app"
     case deeplinksSettings = "settings.deeplinks.settings"
@@ -193,7 +192,7 @@ public extension SettingsFocusTarget {
             return .rules
 
         case .automationGlobalModel, .automationSeparateModel,
-             .automationKeepInBackground, .automationWatchedFolders:
+             .automationKeepInBackground:
             return .automation
 
         case .deeplinksSortySkill,
@@ -428,8 +427,7 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
             return [
                 feature("Global Automation Model", "Use one dedicated model for watched-folder automation, overriding folder-specific model picks while enabled.", keywords: ["custom model", "watched folder model override"], target: .automationGlobalModel),
                 feature("Use Separate Automation Model", "Turn the dedicated watched-folder automation model on or off.", keywords: ["separate model", "automation override"], target: .automationSeparateModel),
-                feature("Keep in Background", "Continue monitoring folders even when all windows are closed.", keywords: ["background activity", "background app", "folder watching"], target: .automationKeepInBackground),
-                feature("Watched Folders", "Manage the folders Sorty organizes automatically.", keywords: ["watch", "auto organize", "folder trigger"], target: .automationWatchedFolders)
+                feature("Keep in Background", "Continue monitoring folders even when all windows are closed.", keywords: ["background activity", "background app", "folder watching"], target: .automationKeepInBackground)
             ]
         case .deeplinks:
             // One snippet per library entry so search navigates to and
