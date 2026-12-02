@@ -97,7 +97,7 @@ struct CodexSkillInstallerCard: View {
         case .conflict:
             VStack(alignment: .center, spacing: 6) {
                 Button("Review Setup…", action: install)
-                    .systemLiquidGlassProminentButton(intent: .warning, size: .small)
+                    .buttonStyle(.sortyBordered(intent: .warning, size: .small))
                     .accessibilityIdentifier("settings.sorty-skill.replace")
 
                 Button {
