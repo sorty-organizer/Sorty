@@ -33,8 +33,6 @@ struct PermissionsSettingsView: View {
     @State private var isOpeningPrivacySettings = false
     @State private var privacyHoverSettleTask: Task<Void, Never>?
     @State private var privacyOpenResetTask: Task<Void, Never>?
-    @State private var isShowingAccessInfo = false
-    @State private var hoveredAccessInfoAction: AccessInfoAction?
     @State private var automationPermissionTask: Task<Void, Never>?
     @State private var isShowingMissingAutomationRecovery = false
     @State private var permissionRefreshGeneration = 0
@@ -265,31 +263,6 @@ struct PermissionsSettingsView: View {
                     .settingsFocusableSetting(.permissionsStatusActions)
                 }
             }
-
-            SettingsCard(
-                title: "How Sorty Uses Access",
-                icon: "lock.shield",
-                color: .green,
-                headerAccessory: {
-                    accessInfoButton
-                }
-            ) {
-                VStack(alignment: .leading, spacing: 10) {
-                    permissionNote(
-                        icon: "folder.fill",
-                        text: "Files & Folders access is granted only for folders you choose in the macOS picker."
-                    )
-                    permissionNote(
-                        icon: "lock.open",
-                        text: "Full Disk Access is optional, but it avoids separate access prompts for each folder, making it faster to organize multiple folders."
-                    )
-                    permissionNote(
-                        icon: "hand.raised",
-                        text: "You can revoke any system permission at any time in Privacy & Security."
-                    )
-                }
-            }
-            .settingsFocusable(.permissionsUsage)
         }
         .task {
             // The Finder Automation probe is a synchronous TCC round trip on the
@@ -343,133 +316,6 @@ struct PermissionsSettingsView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .background(Color.primary.opacity(0.07), in: Capsule(style: .continuous))
-    }
-
-    private var accessInfoButton: some View {
-        Button {
-            HapticFeedbackManager.shared.tap()
-            isShowingAccessInfo.toggle()
-        } label: {
-            Image(systemName: "info.circle")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 18, height: 18)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $isShowingAccessInfo, arrowEdge: .trailing) {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Privacy you can inspect")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-
-                    Text("Read our Privacy Policy and Terms of Service, or review Sorty’s source code.")
-                        .font(.system(size: 12, weight: .regular, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                VStack(spacing: 8) {
-                    accessInfoActionButton(
-                        title: "Privacy Policy & Terms",
-                        icon: "hand.raised",
-                        action: .privacyAndTerms
-                    ) {
-                        isShowingAccessInfo = false
-                        appState.openSettingsWindow(
-                            section: .help,
-                            focusTarget: .helpLegal
-                        )
-                    }
-
-                    accessInfoActionButton(
-                        title: "Review Source Code",
-                        icon: "chevron.left.forwardslash.chevron.right",
-                        action: .sourceCode
-                    ) {
-                        isShowingAccessInfo = false
-                        NSWorkspace.shared.open(
-                            URL(string: "https://github.com/sorty-organizer/Sorty")!
-                        )
-                    }
-                }
-            }
-            .padding(14)
-            .frame(width: 300, alignment: .leading)
-            .systemLiquidGlassPopover(cornerRadius: SortyDesignSystem.Radius.lg)
-        }
-        .help("Privacy, terms, and source code")
-        .accessibilityLabel("How Sorty uses access information")
-        .onHover { hovering in
-            if hovering {
-                HapticFeedbackManager.shared.selection()
-            }
-        }
-    }
-
-    private func accessInfoActionButton(
-        title: String,
-        icon: String,
-        action: AccessInfoAction,
-        perform: @escaping () -> Void
-    ) -> some View {
-        Button {
-            HapticFeedbackManager.shared.tap()
-            perform()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 16)
-
-                Text(LocalizedStringKey(title))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-
-                Spacer(minLength: 8)
-
-                Image(
-                    systemName: hoveredAccessInfoAction == action
-                        ? "arrow.up.right"
-                        : "chevron.right"
-                )
-                .font(.system(size: 10, weight: .bold))
-                .contentTransition(.symbolEffect(.replace))
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 34)
-            .background(
-                Color.primary.opacity(hoveredAccessInfoAction == action ? 0.09 : 0.05),
-                in: RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.md, style: .continuous)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            if hovering && hoveredAccessInfoAction != action {
-                HapticFeedbackManager.shared.selection()
-            }
-            withAnimation(reduceMotion ? nil : .sortySnappy) {
-                hoveredAccessInfoAction = hovering ? action : nil
-            }
-        }
-        .accessibilityLabel(title)
-    }
-
-    private func permissionNote(icon: String, text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(SortyDesignSystem.Colors.success)
-                .frame(width: 16)
-                .accessibilityHidden(true)
-
-            Text(LocalizedStringKey(text))
-                .font(.system(size: 12, weight: .regular, design: .rounded))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     private func refreshPermissions(animateNewGrants: Bool = true) {
@@ -828,11 +674,6 @@ struct PermissionsSettingsView: View {
 }
 
 
-
-private enum AccessInfoAction: Hashable {
-    case privacyAndTerms
-    case sourceCode
-}
 
 private enum PermissionsSettingsAlert: Identifiable {
     case fullDiskAccessSetup

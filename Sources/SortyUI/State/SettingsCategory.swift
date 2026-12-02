@@ -112,7 +112,6 @@ public enum SettingsFocusTarget: String, CaseIterable, Hashable, Sendable {
     case permissionsAutomation = "settings.permissions.automation"
     case permissionsNotifications = "settings.permissions.notifications"
     case permissionsStatusActions = "settings.permissions.status-actions"
-    case permissionsUsage = "settings.permissions.usage"
     case generalMenuBar = "settings.general.menu-bar"
     case generalMenuBarIconStyle = "settings.general.menu-bar-icon-style"
     case finderRevealOrganized = "settings.finder.reveal-organized"
@@ -132,7 +131,6 @@ public enum SettingsFocusTarget: String, CaseIterable, Hashable, Sendable {
     case troubleshootingCache = "settings.troubleshooting.cache"
     case troubleshootingLearnings = "settings.troubleshooting.learnings"
     case troubleshootingReset = "settings.troubleshooting.reset"
-    case troubleshootingAssistant = "settings.troubleshooting.assistant"
     case helpSupport = "settings.help.support"
     case helpLegal = "settings.help.legal"
     case helpDocumentation = "settings.help.documentation"
@@ -220,7 +218,7 @@ public extension SettingsFocusTarget {
         case .privacySettings, .privacyMode, .privacyBlockInternet, .privacyAnalytics,
              .permissionsFilesAndFolders, .permissionsFullDiskAccess,
              .permissionsAutomation, .permissionsNotifications,
-             .permissionsStatusActions, .permissionsUsage:
+             .permissionsStatusActions:
             return .permissions
 
         case .advancedTimeouts, .advancedRequestTimeout, .advancedResourceTimeout,
@@ -229,7 +227,7 @@ public extension SettingsFocusTarget {
 
         case .troubleshootingMaintenance, .troubleshootingCache,
              .troubleshootingLearnings, .troubleshootingReset,
-             .troubleshootingAssistant, .troubleshootingReports,
+             .troubleshootingReports,
              .troubleshootingDiagnosticReport, .troubleshootingSupportReport:
             return .troubleshooting
 
@@ -486,8 +484,7 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
                 feature("Finder Automation", "Allow Sorty to read Finder selections for Finder Integration.", keywords: ["automation permission", "apple events"], target: .permissionsAutomation),
                 feature("Notifications", "Allow Sorty to deliver alerts through macOS Notification Center.", keywords: ["notification permission", "alerts"], target: .permissionsNotifications),
                 feature("Refresh Permission Status", "Recheck every permission shown by Sorty.", keywords: ["refresh status", "check permissions"], target: .permissionsStatusActions),
-                feature("Open Privacy & Security", "Open the macOS Privacy & Security settings page.", keywords: ["system settings", "privacy settings"], target: .permissionsStatusActions),
-                feature("How Sorty Uses Access", "Review how folder, disk, and system permissions are used and revoked.", keywords: ["privacy", "revoke", "source code", "terms"], target: .permissionsUsage)
+                feature("Open Privacy & Security", "Open the macOS Privacy & Security settings page.", keywords: ["system settings", "privacy settings"], target: .permissionsStatusActions)
             ]
         case .advanced:
             return [
@@ -498,7 +495,6 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
             ]
         case .troubleshooting:
             return [
-                feature("Support Assistant", "Run local health checks and open the exact setting needed to recover.", keywords: ["health check", "diagnose", "repair", "support"], target: .troubleshootingAssistant),
                 feature("Cache", "Clear cached data and recover from stale state.", keywords: ["clear cache"], target: .troubleshootingCache),
                 feature("Learnings Data", "Inspect or reset learning signals and history.", keywords: ["delete learnings"], target: .troubleshootingLearnings),
                 feature("Reset Sorty", "Perform a full reset of app configuration.", keywords: ["erase all data", "factory reset"], target: .troubleshootingReset),
