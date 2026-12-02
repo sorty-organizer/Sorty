@@ -97,8 +97,8 @@ struct CodexSkillInstallerCard: View {
         case .conflict:
             VStack(alignment: .center, spacing: 6) {
                 Button("Review Setup…", action: install)
-                .buttonStyle(.sortyProminent(intent: .warning, size: .small))
-                .accessibilityIdentifier("settings.sorty-skill.replace")
+                    .systemLiquidGlassProminentButton(intent: .warning, size: .small)
+                    .accessibilityIdentifier("settings.sorty-skill.replace")
 
                 Button {
                     HapticFeedbackManager.shared.tap()

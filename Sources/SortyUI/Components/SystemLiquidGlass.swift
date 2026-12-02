@@ -15,6 +15,31 @@ extension View {
         }
     }
 
+    /// Uses the native prominent Liquid Glass button style on macOS 26, tinted
+    /// with the intent's accent, while falling back to Sorty's filled capsule
+    /// on older systems. Size mirrors SortyButtonStyle: explicit when given,
+    /// otherwise inherited from the environment's `.controlSize`.
+    @ViewBuilder
+    package func systemLiquidGlassProminentButton(
+        intent: SortyButtonIntent = .primary,
+        size: ControlSize? = nil
+    ) -> some View {
+        if #available(macOS 26.0, *) {
+            if let size {
+                self
+                    .buttonStyle(.glassProminent)
+                    .controlSize(size)
+                    .tint(intent.accent)
+            } else {
+                self
+                    .buttonStyle(.glassProminent)
+                    .tint(intent.accent)
+            }
+        } else {
+            self.buttonStyle(.sortyProminent(intent: intent, size: size))
+        }
+    }
+
     /// Keeps the button's visual treatment on its fixed-size label so the
     /// surrounding hit target does not enlarge the glass circle.
     package func systemLiquidGlassCircularButton() -> some View {
