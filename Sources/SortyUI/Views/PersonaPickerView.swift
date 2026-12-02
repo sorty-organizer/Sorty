@@ -66,6 +66,9 @@ package struct PersonaPickerView: View {
                             isSelected: personaManager.selectedCustomPersonaId == custom.id,
                             isHovering: hoveringCustom == custom.id,
                             onSelect: {
+                                if personaManager.selectedCustomPersonaId != custom.id {
+                                    HapticFeedbackManager.shared.selection()
+                                }
                                 saveChangesIfNeeded()
                                 withAnimation(.spring(response: 0.3)) {
                                     personaManager.selectCustomPersona(custom.id)
@@ -654,6 +657,10 @@ package struct PersonaPickerView: View {
                         && personaManager.selectedCustomPersonaId == nil,
                     isHovering: hoveringPersona == persona
                 ) {
+                    if personaManager.selectedPersona != persona
+                        || personaManager.selectedCustomPersonaId != nil {
+                        HapticFeedbackManager.shared.selection()
+                    }
                     saveChangesIfNeeded()
                     withAnimation(.spring(response: 0.3)) {
                         personaManager.selectPersona(persona)
