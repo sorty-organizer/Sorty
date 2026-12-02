@@ -373,7 +373,7 @@ struct OrganizationStrategySettingsView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .sortyInsetSurface(tint: SortyDesignSystem.Colors.resolvedAccent, cornerRadius: SortyDesignSystem.Radius.lg)
+            .systemLiquidGlassBackground(cornerRadius: SortyDesignSystem.Radius.lg, interactive: false)
             .accessibilityElement(children: .combine)
         }
         .settingsFocusableSetting(.strategyNamingOptions)
