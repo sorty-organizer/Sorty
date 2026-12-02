@@ -510,7 +510,10 @@ private enum AboutIconImageNormalizer {
     private static let artworkAlphaThreshold: UInt8 = 128
 
     static func normalized(_ image: NSImage, opticalScale: CGFloat) -> NSImage {
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+        // Ask for the largest representation; a nil rect resolves against the
+        // image's nominal point size and upscales a small rep into the canvas.
+        var sourceRect = NSRect(x: 0, y: 0, width: 1024, height: 1024)
+        guard let cgImage = image.cgImage(forProposedRect: &sourceRect, context: nil, hints: nil),
               let visibleBounds = visibleBounds(in: cgImage),
               let croppedImage = cgImage.cropping(to: visibleBounds) else {
             return image
