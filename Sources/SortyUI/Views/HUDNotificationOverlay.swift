@@ -226,12 +226,14 @@ private struct HUDNotificationHeader: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            // Sized for wide badged symbols (folder + gear) so they keep
+            // breathing room inside the glass circle.
             Image(systemName: notification.icon)
-                .font(.title3)
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(notification.iconColor)
-                .frame(width: 28, height: 28)
+                .frame(width: 32, height: 32)
                 .symbolReplaceTransition(animationValue: notification.icon)
-                .systemLiquidGlassBackground(cornerRadius: SortyDesignSystem.Radius.xl)
+                .systemLiquidGlassBackground(cornerRadius: 16)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(notification.title)
