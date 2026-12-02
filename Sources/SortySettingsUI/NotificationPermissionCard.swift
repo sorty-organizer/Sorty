@@ -18,6 +18,8 @@ struct NotificationPermissionCard: View {
     @State private var isShowingPermissionInfo = false
     @State private var isHoveringMacOSSettings = false
     @State private var isOpeningMacOSSettings = false
+    @State private var macOSSettingsHoverTask: Task<Void, Never>?
+    @State private var macOSSettingsResetTask: Task<Void, Never>?
     @State private var settingsButtonFrameInScreen: CGRect = .zero
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -122,19 +124,7 @@ struct NotificationPermissionCard: View {
                         )
                         
                     case .authorized, .provisional:
-                        Button {
-                            withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                isOpeningMacOSSettings = true
-                            }
-                            openSystemSettings()
-
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .seconds(0.35))
-                                withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                    isOpeningMacOSSettings = false
-                                }
-                            }
-                        } label: {
+                        Button(action: openMacOSSettings) {
                             Label {
                                 Text("macOS Settings")
                             } icon: {
@@ -155,8 +145,24 @@ struct NotificationPermissionCard: View {
                         .controlSize(.small)
                         .help("Open macOS notification settings")
                         .onHover { hovering in
-                            withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                isHoveringMacOSSettings = hovering
+                            macOSSettingsHoverTask?.cancel()
+                            macOSSettingsHoverTask = nil
+                            guard hovering else {
+                                withAnimation(reduceMotion ? nil : .sortySnappy) {
+                                    isHoveringMacOSSettings = false
+                                }
+                                return
+                            }
+                            guard !isHoveringMacOSSettings else { return }
+                            // Ignore brief passes; leaving cancels the pending hover swap.
+                            macOSSettingsHoverTask = Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(120))
+                                guard !Task.isCancelled else { return }
+                                HapticFeedbackManager.shared.selection()
+                                withAnimation(reduceMotion ? nil : .sortySnappy) {
+                                    isHoveringMacOSSettings = true
+                                }
+                                macOSSettingsHoverTask = nil
                             }
                         }
                         
@@ -189,6 +195,34 @@ struct NotificationPermissionCard: View {
         .sheet(isPresented: $isShowingPermissionInfo) {
             PermissionEducationView(pages: [.notifications]) {
                 isShowingPermissionInfo = false
+            }
+        }
+        .onDisappear {
+            macOSSettingsHoverTask?.cancel()
+            macOSSettingsHoverTask = nil
+            macOSSettingsResetTask?.cancel()
+            macOSSettingsResetTask = nil
+            isHoveringMacOSSettings = false
+            isOpeningMacOSSettings = false
+        }
+    }
+
+    /// Opens notification settings once per press; repeat clicks while the
+    /// arrow is showing are ignored so System Settings is not reopened.
+    private func openMacOSSettings() {
+        guard !isOpeningMacOSSettings else { return }
+        HapticFeedbackManager.shared.tap()
+        macOSSettingsResetTask?.cancel()
+        withAnimation(reduceMotion ? nil : .sortySnappy) {
+            isOpeningMacOSSettings = true
+        }
+        openSystemSettings()
+
+        macOSSettingsResetTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.75))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .sortySnappy) {
+                isOpeningMacOSSettings = false
             }
         }
     }
