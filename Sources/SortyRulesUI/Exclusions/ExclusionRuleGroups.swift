@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -20,6 +21,54 @@ struct ExclusionEditorTransitionModifier: ViewModifier {
             .blur(radius: blurRadius)
             .scaleEffect(scale, anchor: .top)
             .offset(y: yOffset)
+    }
+}
+
+/// Resizes the hosting sheet window to `contentHeight`, keeping its top edge
+/// pinned under the parent title bar. Place it in a sheet's background.
+struct SheetWindowHeightAnimator: NSViewRepresentable {
+    let contentHeight: CGFloat?
+    let animated: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        guard let contentHeight else { return }
+        let coordinator = context.coordinator
+        // The window is attached after the first layout pass.
+        Task { @MainActor in
+            guard let window = nsView.window else { return }
+            let target = contentHeight.rounded()
+            let current = window.contentRect(forFrameRect: window.frame)
+            guard abs(current.height - target) > 0.5, coordinator.lastTarget != target else { return }
+
+            // The first measurement only replaces the provisional ideal height.
+            let shouldAnimate = animated && coordinator.lastTarget != nil
+            coordinator.lastTarget = target
+
+            var frame = window.frameRect(
+                forContentRect: NSRect(origin: current.origin, size: NSSize(width: current.width, height: target))
+            )
+            frame.origin.y = window.frame.maxY - frame.height
+
+            guard shouldAnimate else {
+                window.setFrame(frame, display: true)
+                return
+            }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.32
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.9, 0.24, 1)
+                context.allowsImplicitAnimation = true
+                window.animator().setFrame(frame, display: true)
+            }
+        }
+    }
+
+    @MainActor
+    final class Coordinator {
+        var lastTarget: CGFloat?
     }
 }
 

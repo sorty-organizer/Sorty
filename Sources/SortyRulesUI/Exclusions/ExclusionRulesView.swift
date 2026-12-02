@@ -22,6 +22,7 @@ package struct ExclusionRulesView: View {
     @State var showingAddRule = false
     @State var isUsingManualExclusion = false
     @State var addExclusionContentHeight: CGFloat = 0
+    @State var addExclusionHeaderHeight: CGFloat = 0
     @State var ruleToEdit: ExclusionRule?
     @State var showingLearningExclusionImporter = false
     @State var searchText = ""
@@ -382,6 +383,9 @@ package struct ExclusionRulesView: View {
                     .hidden()
             }
             .padding()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                addExclusionHeaderHeight = height
+            }
 
             Divider()
 
@@ -435,21 +439,28 @@ package struct ExclusionRulesView: View {
                 .padding(20)
                 .animation(exclusionEditorAnimation, value: isUsingManualExclusion)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                    guard addExclusionContentHeight > 0 else {
-                        addExclusionContentHeight = height
-                        return
-                    }
-                    withAnimation(exclusionEditorAnimation) {
-                        addExclusionContentHeight = height
-                    }
+                    addExclusionContentHeight = height
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: addExclusionContentHeight > 0 ? min(addExclusionContentHeight, 620) : nil)
+            .frame(maxHeight: .infinity)
         }
         .frame(width: 680)
-        .presentationSizing(.fitted)
-        .onDisappear { addExclusionContentHeight = 0 }
+        .frame(minHeight: 200, idealHeight: 300, maxHeight: .infinity)
+        // SwiftUI sizes a macOS sheet once on presentation, so the window is
+        // resized directly to follow the active mode.
+        .background(
+            SheetWindowHeightAnimator(
+                contentHeight: addExclusionContentHeight > 0
+                    ? addExclusionHeaderHeight + 1 + min(addExclusionContentHeight, 620)
+                    : nil,
+                animated: !reduceMotion
+            )
+        )
+        .onDisappear {
+            addExclusionContentHeight = 0
+            addExclusionHeaderHeight = 0
+        }
     }
 
     var exclusionEditorAnimation: Animation? {
