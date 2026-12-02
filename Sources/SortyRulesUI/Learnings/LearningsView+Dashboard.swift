@@ -30,12 +30,8 @@ extension LearningsView {
                     learningDataSummary(
                         metrics: metrics,
                         totalRecordCount: totalRecordCount,
-                        hasActivePatterns: !topRules.isEmpty
+                        topRules: Array(topRules)
                     )
-
-                    if !topRules.isEmpty {
-                        activePatternsPane(topRules: Array(topRules))
-                    }
                 }
             } else {
                 emptyLearningsPlaceholder
@@ -43,8 +39,9 @@ extension LearningsView {
         }
     }
 
-    /// Collapsible liquid-glass pane listing the learned rules Sorty applies.
-    func activePatternsPane(topRules: [InferredRule]) -> some View {
+    /// Collapsible list of the learned rules Sorty applies, shown inside the
+    /// stored-records card.
+    func activePatternsSection(topRules: [InferredRule]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 HapticFeedbackManager.shared.light()
@@ -69,8 +66,7 @@ extension LearningsView {
                         .rotationEffect(.degrees(isActivePatternsExpanded ? 0 : -90))
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -91,8 +87,7 @@ extension LearningsView {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 12)
+                .padding(.top, 4)
                 .transition(
                     reduceMotion
                         ? .opacity
@@ -100,8 +95,7 @@ extension LearningsView {
                 )
             }
         }
-        .sortyCard(padding: 0)
-        .clipShape(RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous))
+        .clipped()
     }
 
     func learningDataMetrics(
@@ -134,14 +128,14 @@ extension LearningsView {
     func learningDataSummary(
         metrics: [LearningDataMetric],
         totalRecordCount: Int,
-        hasActivePatterns: Bool
+        topRules: [InferredRule]
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(totalRecordCount.formatted()) stored learning record\(totalRecordCount == 1 ? "" : "s")")
                     .font(.subheadline.bold())
                 Text(
-                    hasActivePatterns
+                    !topRules.isEmpty
                         ? "Sorty uses the active patterns below when organizing."
                         : "Sorty has learning evidence saved, but has not formed an active pattern from it yet."
                 )
@@ -184,6 +178,11 @@ extension LearningsView {
                     .sortyInsetSurface()
                     .accessibilityHint("Shows the stored \(metric.category.title.lowercased()) records")
                 }
+            }
+
+            if !topRules.isEmpty {
+                Divider()
+                activePatternsSection(topRules: topRules)
             }
         }
         .sortyCard()
