@@ -21,6 +21,7 @@ package struct ExclusionRulesView: View {
     var injectedAIClient: (any AIClientProtocol)? = nil
     @State var showingAddRule = false
     @State var isUsingManualExclusion = false
+    @State var addExclusionContentHeight: CGFloat = 0
     @State var ruleToEdit: ExclusionRule?
     @State var showingLearningExclusionImporter = false
     @State var searchText = ""
@@ -386,10 +387,21 @@ package struct ExclusionRulesView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if !isUsingManualExclusion {
-                        naturalLanguageExceptionsCard
+                    // One slot for both modes so switching crossfades in place
+                    // instead of sliding the mode toggle across the sheet.
+                    ZStack(alignment: .top) {
+                        if isUsingManualExclusion {
+                            AddExclusionRuleView(
+                                rulesManager: rulesManager,
+                                isEmbedded: true
+                            )
                             .transition(exclusionEditorTransition)
+                        } else {
+                            naturalLanguageExceptionsCard
+                                .transition(exclusionEditorTransition)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .top)
 
                     Button {
                         HapticFeedbackManager.shared.selection()
@@ -419,20 +431,25 @@ package struct ExclusionRulesView: View {
                             ? "Collapses the manual options and shows the description field"
                             : "Collapses the description field and shows the manual options"
                     )
-
-                    if isUsingManualExclusion {
-                        AddExclusionRuleView(
-                            rulesManager: rulesManager,
-                            isEmbedded: true
-                        )
-                        .transition(exclusionEditorTransition)
-                    }
                 }
                 .padding(20)
                 .animation(exclusionEditorAnimation, value: isUsingManualExclusion)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    guard addExclusionContentHeight > 0 else {
+                        addExclusionContentHeight = height
+                        return
+                    }
+                    withAnimation(exclusionEditorAnimation) {
+                        addExclusionContentHeight = height
+                    }
+                }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: addExclusionContentHeight > 0 ? min(addExclusionContentHeight, 620) : nil)
         }
-        .frame(width: 680, height: 720)
+        .frame(width: 680)
+        .presentationSizing(.fitted)
+        .onDisappear { addExclusionContentHeight = 0 }
     }
 
     var exclusionEditorAnimation: Animation? {
@@ -446,10 +463,13 @@ package struct ExclusionRulesView: View {
                 active: ExclusionEditorTransitionModifier(opacity: 0, blurRadius: 10, yOffset: 10, scale: 0.985),
                 identity: ExclusionEditorTransitionModifier()
             ),
-            removal: .modifier(
+            // A quick exit lets the sheet settle to the incoming mode's height
+            // without waiting on the outgoing view.
+            removal: AnyTransition.modifier(
                 active: ExclusionEditorTransitionModifier(opacity: 0, blurRadius: 6, yOffset: -6, scale: 0.985),
                 identity: ExclusionEditorTransitionModifier()
             )
+            .animation(.easeOut(duration: 0.14))
         )
     }
 
