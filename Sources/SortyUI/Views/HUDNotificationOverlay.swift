@@ -231,11 +231,12 @@ private struct HUDNotificationHeader: View {
             Image(systemName: notification.icon)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(notification.iconColor)
-                // Badged symbols carry their badge top-right, which pulls the
-                // glyph's visual center off the circle's center.
+                // Badged symbols render about 1.4pt right and 0.4-1pt low of
+                // the frame center (measured ink bounds and mass at 14pt), so
+                // pull them back toward the circle's center.
                 .offset(
-                    x: notification.icon.contains(".badge.") ? -1 : 0,
-                    y: notification.icon.contains(".badge.") ? 0.5 : 0
+                    x: notification.icon.contains(".badge.") ? -1.2 : 0,
+                    y: notification.icon.contains(".badge.") ? -0.7 : 0
                 )
                 .frame(width: 32, height: 32)
                 .symbolReplaceTransition(animationValue: notification.icon)
