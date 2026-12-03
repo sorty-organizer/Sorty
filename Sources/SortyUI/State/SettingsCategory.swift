@@ -118,6 +118,9 @@ public enum SettingsFocusTarget: String, CaseIterable, Hashable, Sendable {
     case privacyMode = "settings.privacy.mode"
     case privacyBlockInternet = "settings.privacy.block-internet"
     case privacyAnalytics = "settings.privacy.analytics"
+    case privacyLearningsData = "settings.privacy.learnings-data"
+    case privacyLearningsRetention = "settings.privacy.learnings-retention"
+    case privacyLearningsProfile = "settings.privacy.learnings-profile"
     case advancedTimeouts = "settings.advanced.timeouts"
     case advancedRequestTimeout = "settings.advanced.request-timeout"
     case advancedResourceTimeout = "settings.advanced.resource-timeout"
@@ -214,6 +217,7 @@ public extension SettingsFocusTarget {
             return .notifications
 
         case .privacySettings, .privacyMode, .privacyBlockInternet, .privacyAnalytics,
+             .privacyLearningsData, .privacyLearningsRetention, .privacyLearningsProfile,
              .permissionsFilesAndFolders, .permissionsFullDiskAccess,
              .permissionsAutomation, .permissionsNotifications,
              .permissionsStatusActions:
@@ -475,6 +479,8 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
                 feature("Privacy Mode", "Mask sensitive paths, usernames, API keys, and raw AI details.", keywords: ["privacy", "redact", "mask", "hide"], target: .privacyMode),
                 feature("Block Internet Connections", "Allow only localhost requests for local models and offline workflows.", keywords: ["internet privacy", "network privacy", "offline", "localhost"], target: .privacyBlockInternet),
                 feature("Share Anonymous Analytics", "Choose whether Sorty shares anonymous feature usage and sanitized reliability data.", keywords: ["analytics", "telemetry", "posthog", "crash reporting"], target: .privacyAnalytics),
+                feature("Keep Learning Records", "Choose how long Sorty keeps learning records before removing them.", keywords: ["learnings", "data retention", "retention", "history"], target: .privacyLearningsRetention),
+                feature("Learnings Profile", "Import, export, or delete your learnings profile.", keywords: ["learnings", "import", "export", "delete learnings", "backup"], target: .privacyLearningsProfile),
                 feature("Files & Folders", "Choose the folders Sorty can scan and organize.", keywords: ["folder picker", "grant access"], target: .permissionsFilesAndFolders),
                 feature("Full Disk Access", "Allow access to protected folders you explicitly choose.", keywords: ["privacy and security", "protected folders"], target: .permissionsFullDiskAccess),
                 feature("Finder Automation", "Allow Sorty to read Finder selections for Finder Integration.", keywords: ["automation permission", "apple events"], target: .permissionsAutomation),

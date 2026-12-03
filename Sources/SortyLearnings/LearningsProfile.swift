@@ -538,6 +538,24 @@ public struct LearningsProfileImportResult: Equatable, Sendable {
     public let omittedByRetentionPolicy: Int
     public let restoredSettingCount: Int
     public let wasLegacyProfile: Bool
+
+    /// One-paragraph summary for the import confirmation HUD.
+    public var summaryMessage: String {
+        var details = [
+            "Merged \(importedRecordCount) records with \(previousRecordCount) existing records.",
+            "The profile now contains \(resultingRecordCount) records."
+        ]
+        if restoredSettingCount > 0 {
+            details.append("Restored \(restoredSettingCount) learning settings.")
+        }
+        if omittedByRetentionPolicy > 0 {
+            details.append("\(omittedByRetentionPolicy) older records were omitted by your retention policy.")
+        }
+        if wasLegacyProfile {
+            details.append("The legacy profile was upgraded to the current format.")
+        }
+        return details.joined(separator: " ")
+    }
 }
 
 enum LearningsProfileTransferError: LocalizedError, Sendable {

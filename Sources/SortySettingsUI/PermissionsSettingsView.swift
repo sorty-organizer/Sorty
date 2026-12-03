@@ -110,6 +110,8 @@ struct PermissionsSettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             privacySection
 
+            LearningsDataSettingsCard()
+
             SettingsCard(
                 title: "Permission Status",
                 icon: "hand.raised.fill",
@@ -697,6 +699,7 @@ private enum PermissionsSettingsAlert: Identifiable {
     PermissionsSettingsView()
         .environmentObject(AppState())
         .environmentObject(AutomationManager())
+        .environmentObject(LearningsManager())
         .padding(24)
         .frame(width: 700, height: 700)
 }

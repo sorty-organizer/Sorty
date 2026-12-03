@@ -4,105 +4,6 @@ import UniformTypeIdentifiers
 
 // MARK: - Settings
 extension LearningsView {
-    // MARK: - Settings (Inline)
-
-    var settingsSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Settings")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    settingsRowLabel(
-                        systemImage: "calendar.badge.clock",
-                        title: "Data retention",
-                        detail: "How long to keep learning data"
-                    )
-                    Spacer()
-                    Picker("", selection: $manager.dataRetentionDays) {
-                        Text("30 days").tag(30)
-                        Text("90 days").tag(90)
-                        Text("1 year").tag(365)
-                        Text("Forever").tag(0)
-                    }
-                    .pickerStyle(.menu)
-                    .tint(.primary)
-                    .frame(width: 120)
-                    .labelsHidden()
-                    .onChange(of: manager.dataRetentionDays) {
-                        HapticFeedbackManager.shared.selection()
-                    }
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 12)
-
-                Divider().padding(.leading, 40)
-
-                HStack(spacing: 12) {
-                    settingsRowLabel(
-                        systemImage: "person.text.rectangle",
-                        title: "Learning data",
-                        detail: "Import, export, or delete your learning data"
-                    )
-                    Spacer()
-                    HStack(spacing: 8) {
-                        Button("Import") {
-                            requestSensitiveAction(
-                                reason: "Authenticate to import a learnings profile."
-                            ) {
-                                presentFileImporter(.learningsProfile)
-                            }
-                        }
-                        Button("Export") {
-                            requestSensitiveAction(
-                                reason: "Authenticate to export your learnings profile."
-                            ) {
-                                exportProfile()
-                            }
-                        }
-                        Button(role: .destructive) {
-                            confirmDeleteAllLearningData()
-                        } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                        .buttonStyle(.sortyBordered(intent: .destructive, size: .small))
-                        .accessibilityHint("Permanently deletes all learning data")
-                    }
-                    .buttonStyle(.sortyBordered(size: .small))
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 12)
-            }
-            .sortyCard(padding: 0)
-            .clipShape(RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous))
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Learnings settings")
-        }
-    }
-
-    func settingsRowLabel(
-        systemImage: String,
-        title: String,
-        detail: String
-    ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .foregroundColor(SortyDesignSystem.Colors.resolvedAccent)
-                .font(.body.bold())
-                .frame(width: 24)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
     var referenceDirectoriesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -332,24 +233,9 @@ extension LearningsView {
                 do {
                     let importResult = try await manager.importProfile(from: url)
                     HapticFeedbackManager.shared.success()
-                    var details = [
-                        "Merged \(importResult.importedRecordCount) records with \(importResult.previousRecordCount) existing records.",
-                        "The profile now contains \(importResult.resultingRecordCount) records."
-                    ]
-                    if importResult.restoredSettingCount > 0 {
-                        details.append("Restored \(importResult.restoredSettingCount) learning settings.")
-                    }
-                    if importResult.omittedByRetentionPolicy > 0 {
-                        details.append(
-                            "\(importResult.omittedByRetentionPolicy) older records were omitted by your retention policy."
-                        )
-                    }
-                    if importResult.wasLegacyProfile {
-                        details.append("The legacy profile was upgraded to the current format.")
-                    }
                     NotificationManager.shared.showHUDInfo(
                         title: "Learning profile imported",
-                        message: details.joined(separator: " "),
+                        message: importResult.summaryMessage,
                         icon: "checkmark.circle.fill",
                         iconColor: SortyDesignSystem.Colors.success
                     )

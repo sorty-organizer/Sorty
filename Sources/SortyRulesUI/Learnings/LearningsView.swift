@@ -18,7 +18,6 @@ package struct LearningsView: View {
     @EnvironmentObject var exclusionRules: ExclusionRulesManager
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    @State var showingDeleteConfirmation = false
     @State var showingWithdrawConfirmation = false
     @State var activeFileImporter: ActiveFileImporter?
     @State var isShowingFileImporter = false
@@ -31,35 +30,11 @@ package struct LearningsView: View {
 
     enum PendingControlAction: Equatable {
         case withdrawConsent
-        case deleteData
 
-        var title: String {
-            switch self {
-            case .withdrawConsent: return "Pausing Learning"
-            case .deleteData: return "Deleting Learnings Data"
-            }
-        }
-
-        var message: String {
-            switch self {
-            case .withdrawConsent: return "Stopping future learning and saving the change..."
-            case .deleteData: return "Removing your learnings profile, consent, model overrides, and local learning settings..."
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .withdrawConsent: return "pause.circle.fill"
-            case .deleteData: return "trash.circle.fill"
-            }
-        }
-
-        var iconColor: Color {
-            switch self {
-            case .withdrawConsent: return SortyDesignSystem.Colors.warning
-            case .deleteData: return SortyDesignSystem.Colors.error
-            }
-        }
+        var title: String { "Pausing Learning" }
+        var message: String { "Stopping future learning and saving the change..." }
+        var icon: String { "pause.circle.fill" }
+        var iconColor: Color { SortyDesignSystem.Colors.warning }
     }
 
     enum ActiveFileImporter: Int, Identifiable {
@@ -304,9 +279,6 @@ package struct LearningsView: View {
 
                     referenceDirectoriesSection
                         .animatedAppearance(delay: 0.12)
-
-                    settingsSection
-                        .animatedAppearance(delay: 0.16)
                 }
                 .padding(.horizontal, 28)
                 .padding(.top, 20)
@@ -320,22 +292,6 @@ package struct LearningsView: View {
         .sheet(item: $selectedLearningRecordsCategory) { category in
             if let profile = manager.currentProfile {
                 learningRecordsDetailSheet(category: category, profile: profile)
-            }
-        }
-        .alert("Delete All Learning Data?", isPresented: $showingDeleteConfirmation) {
-            Button("Cancel", role: .cancel) {
-                cancelPendingControlAction()
-            }
-            Button("Delete", role: .destructive) {
-                deleteAllLearningData()
-            }
-        } message: {
-            if pendingControlAction == .deleteData {
-                Text("Deleting learning data...")
-            } else {
-                Text(
-                    "This will permanently delete all your learning data and preferences. This cannot be undone."
-                )
             }
         }
         .alert("Pause Learning?", isPresented: $showingWithdrawConfirmation) {
@@ -445,16 +401,6 @@ package struct LearningsView: View {
         showingWithdrawConfirmation = true
     }
 
-    func confirmDeleteAllLearningData() {
-        requestSensitiveAction(
-            reason: "Authenticate to delete all learning data.",
-            pendingAction: .deleteData
-        ) {
-            HapticFeedbackManager.shared.error()
-            showingDeleteConfirmation = true
-        }
-    }
-
     func withdrawConsent() {
         showPendingControlAction(.withdrawConsent)
         HapticFeedbackManager.shared.light()
@@ -467,34 +413,6 @@ package struct LearningsView: View {
                 icon: "pause.circle.fill",
                 iconColor: SortyDesignSystem.Colors.success
             )
-        }
-    }
-
-    func deleteAllLearningData() {
-        showPendingControlAction(.deleteData)
-        HapticFeedbackManager.shared.error()
-        Task { @MainActor in
-            let didClear = await manager.clearAllData()
-            if didClear {
-                HapticFeedbackManager.shared.success()
-                withAnimation(reduceMotion ? nil : .sortySmooth) {
-                    appState.hasCompletedOnboarding = false
-                }
-                finishPendingControlAction(
-                    title: "Learnings data deleted",
-                    message: "Your learnings profile, consent, and learning settings were removed.",
-                    icon: "checkmark.circle.fill",
-                    iconColor: SortyDesignSystem.Colors.success
-                )
-            } else {
-                HapticFeedbackManager.shared.error()
-                finishPendingControlAction(
-                    title: "Delete failed",
-                    message: manager.error ?? "Sorty could not delete all learnings data.",
-                    icon: "exclamationmark.triangle.fill",
-                    iconColor: SortyDesignSystem.Colors.error
-                )
-            }
         }
     }
 
