@@ -30,9 +30,7 @@ struct OrganizationStrategySettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            scanningOptions
-            // Vision AI Section
-            visionOptions
+            analysisOptions
             // Renaming Section
             renamingOptions
         }
@@ -70,8 +68,10 @@ struct OrganizationStrategySettingsView: View {
         ModelCatalog.shared.supportsVision(modelId: viewModel.config.model, provider: viewModel.config.provider)
     }
 
-    private var scanningOptions: some View {
-        SettingsCard(title: "Scanning Options", icon: "doc.text.magnifyingglass", color: .blue) {
+    /// Fast Mode and AI Vision share one card: both decide how deeply Sorty
+    /// reads files before organizing them.
+    private var analysisOptions: some View {
+        SettingsCard(title: "Analysis", icon: "doc.text.magnifyingglass", color: .blue) {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     SettingsToggle(
@@ -98,40 +98,38 @@ struct OrganizationStrategySettingsView: View {
                             .padding(.leading, 32)
                     }
                 }
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: 4) {
+                    SettingsToggle(
+                        isOn: Binding(
+                            get: { viewModel.config.enableVision && isVisionSupportedByCurrentModel },
+                            set: { viewModel.config.enableVision = $0 }
+                        ),
+                        title: "Use AI Vision for Images",
+                        description: "Analyze image content for stronger visual grouping, even in Fast Mode",
+                        focusTarget: .strategyVision
+                    )
+                    .disabled(!isVisionSupportedByCurrentModel)
+
+                    if !isVisionSupportedByCurrentModel {
+                        HStack(spacing: 4) {
+                            Image(systemName: "info.circle")
+                                .font(.caption2)
+                                .foregroundColor(SortyDesignSystem.Colors.info)
+                            Text("Switch to a vision model (e.g., gpt-4o, claude-3-5-sonnet) to enable.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
             }
         }
         .onAppear(perform: enforceProviderScanMode)
         .onChange(of: viewModel.config.provider) { _, _ in
             withAnimation(reduceMotion ? nil : .sortyFade) {
                 enforceProviderScanMode()
-            }
-        }
-    }
-
-    private var visionOptions: some View {
-        SettingsCard(title: "AI Vision", icon: "eye", color: .teal) {
-            VStack(alignment: .leading, spacing: 12) {
-                SettingsToggle(
-                    isOn: Binding(
-                        get: { viewModel.config.enableVision && isVisionSupportedByCurrentModel },
-                        set: { viewModel.config.enableVision = $0 }
-                    ),
-                    title: "Use AI Vision for Images",
-                    description: "Analyze image content for stronger visual grouping, even in Fast Mode",
-                    focusTarget: .strategyVision
-                )
-                .disabled(!isVisionSupportedByCurrentModel)
-
-                if !isVisionSupportedByCurrentModel {
-                    HStack(spacing: 4) {
-                        Image(systemName: "info.circle")
-                            .font(.caption2)
-                            .foregroundColor(SortyDesignSystem.Colors.info)
-                        Text("Switch to a vision model (e.g., gpt-4o, claude-3-5-sonnet) to enable.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
             }
         }
     }

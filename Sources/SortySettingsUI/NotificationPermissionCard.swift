@@ -43,147 +43,147 @@ struct NotificationPermissionCard: View {
         }
     }
     
+    /// Renders as the first row of the Delivery Method card, since the macOS
+    /// permission only governs System Notifications.
     var body: some View {
-        SettingsCard(title: "macOS Notification Permission", icon: "bell.badge.circle", color: .cyan) {
-            VStack(alignment: .leading, spacing: 12) {
-                // Status indicator
-                HStack(spacing: 12) {
-                    Image(systemName: statusInfo.icon)
-                        .font(.title2)
-                        .foregroundStyle(statusInfo.color)
-                        .symbolReplaceTransition(animationValue: statusInfo.icon)
-                    
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(LocalizedStringKey(statusInfo.title))
-                            .font(.subheadline.weight(.medium))
-                            .numericTextTransition(animationValue: statusInfo.title)
-                        Text(LocalizedStringKey(statusInfo.description))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .numericTextTransition(animationValue: statusInfo.description)
-                    }
-                    
-                    Spacer()
+        VStack(alignment: .leading, spacing: 12) {
+            // Status indicator
+            HStack(spacing: 12) {
+                Image(systemName: statusInfo.icon)
+                    .font(.title3)
+                    .foregroundStyle(statusInfo.color)
+                    .symbolReplaceTransition(animationValue: statusInfo.icon)
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("macOS Permission: \(Text(LocalizedStringKey(statusInfo.title)))")
+                        .font(.subheadline.weight(.medium))
+                        .numericTextTransition(animationValue: statusInfo.title)
+                    Text(LocalizedStringKey(statusInfo.description))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .numericTextTransition(animationValue: statusInfo.description)
+                }
+                
+                Spacer()
 
-                    if notificationManager.notificationPermissionStatus != .authorized {
-                        Button {
-                            HapticFeedbackManager.shared.tap()
-                            isShowingPermissionInfo = true
-                        } label: {
-                            Image(systemName: "info.circle")
-                        }
-                        .buttonStyle(.plain)
-                        .help("Show what Sorty asks for")
-                        .accessibilityLabel("Notification permission information")
-                        .onHover { hovering in
-                            if hovering {
-                                HapticFeedbackManager.shared.selection()
-                            }
-                        }
+                if notificationManager.notificationPermissionStatus != .authorized {
+                    Button {
+                        HapticFeedbackManager.shared.tap()
+                        isShowingPermissionInfo = true
+                    } label: {
+                        Image(systemName: "info.circle")
                     }
-                    
-                    // Action button based on status
-                    switch notificationManager.notificationPermissionStatus {
-                    case .notDetermined:
-                        Button {
-                            requestPermission()
-                        } label: {
-                            HStack(spacing: 4) {
-                                if isRequestingPermission {
-                                    SortyGradientCircularLoader(size: 12, lineWidth: 2.2)
-                                } else {
-                                    Image(systemName: "bell.badge")
-                                }
-                                Text("Enable")
-                            }
+                    .buttonStyle(.plain)
+                    .help("Show what Sorty asks for")
+                    .accessibilityLabel("Notification permission information")
+                    .onHover { hovering in
+                        if hovering {
+                            HapticFeedbackManager.shared.selection()
                         }
-                        .buttonStyle(.sortyProminent)
-                        .disabled(isRequestingPermission)
-                        .background(
-                            ScreenFrameReader(frameInScreen: $settingsButtonFrameInScreen)
-                                .allowsHitTesting(false)
-                        )
-                        
-                    case .denied:
-                        Button {
-                            openSystemSettings(
-                                sourceFrameInScreen: settingsButtonFrameInScreen.isEmpty
-                                    ? nil
-                                    : settingsButtonFrameInScreen.integral
-                            )
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "gear")
-                                Text("Open Settings")
-                            }
-                        }
-                        .buttonStyle(.sortyBordered)
-                        .background(
-                            ScreenFrameReader(frameInScreen: $settingsButtonFrameInScreen)
-                                .allowsHitTesting(false)
-                        )
-                        
-                    case .authorized, .provisional:
-                        Button(action: openMacOSSettings) {
-                            Label {
-                                Text("macOS Settings")
-                            } icon: {
-                                Image(
-                                    systemName: showsMacOSSettingsChevron
-                                        ? "arrow.up.right"
-                                        : "gearshape"
-                                )
-                                .contentTransition(.symbolEffect(.replace))
-                                .transaction { transaction in
-                                    if reduceMotion {
-                                        transaction.disablesAnimations = true
-                                    }
-                                }
-                            }
-                        }
-                        .buttonStyle(.sortyBordered)
-                        .controlSize(.small)
-                        .help("Open macOS notification settings")
-                        .onHover { hovering in
-                            macOSSettingsHoverTask?.cancel()
-                            macOSSettingsHoverTask = nil
-                            guard hovering else {
-                                withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                    isHoveringMacOSSettings = false
-                                }
-                                return
-                            }
-                            guard !isHoveringMacOSSettings else { return }
-                            // Ignore brief passes; leaving cancels the pending hover swap.
-                            macOSSettingsHoverTask = Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(120))
-                                guard !Task.isCancelled else { return }
-                                HapticFeedbackManager.shared.selection()
-                                withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                    isHoveringMacOSSettings = true
-                                }
-                                macOSSettingsHoverTask = nil
-                            }
-                        }
-                        
-                    default:
-                        EmptyView()
                     }
                 }
                 
-                // Note about HUD notifications
-                if notificationManager.notificationPermissionStatus != .authorized {
-                    HStack(spacing: 6) {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(SortyDesignSystem.Colors.info)
-                        Text("In-app HUD notifications work regardless of this setting.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                // Action button based on status
+                switch notificationManager.notificationPermissionStatus {
+                case .notDetermined:
+                    Button {
+                        requestPermission()
+                    } label: {
+                        HStack(spacing: 4) {
+                            if isRequestingPermission {
+                                SortyGradientCircularLoader(size: 12, lineWidth: 2.2)
+                            } else {
+                                Image(systemName: "bell.badge")
+                            }
+                            Text("Enable")
+                        }
                     }
+                    .buttonStyle(.sortyProminent)
+                    .disabled(isRequestingPermission)
+                    .background(
+                        ScreenFrameReader(frameInScreen: $settingsButtonFrameInScreen)
+                            .allowsHitTesting(false)
+                    )
+                    
+                case .denied:
+                    Button {
+                        openSystemSettings(
+                            sourceFrameInScreen: settingsButtonFrameInScreen.isEmpty
+                                ? nil
+                                : settingsButtonFrameInScreen.integral
+                        )
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "gear")
+                            Text("Open Settings")
+                        }
+                    }
+                    .buttonStyle(.sortyBordered)
+                    .background(
+                        ScreenFrameReader(frameInScreen: $settingsButtonFrameInScreen)
+                            .allowsHitTesting(false)
+                    )
+                    
+                case .authorized, .provisional:
+                    Button(action: openMacOSSettings) {
+                        Label {
+                            Text("macOS Settings")
+                        } icon: {
+                            Image(
+                                systemName: showsMacOSSettingsChevron
+                                    ? "arrow.up.right"
+                                    : "gearshape"
+                            )
+                            .contentTransition(.symbolEffect(.replace))
+                            .transaction { transaction in
+                                if reduceMotion {
+                                    transaction.disablesAnimations = true
+                                }
+                            }
+                        }
+                    }
+                    .buttonStyle(.sortyBordered)
+                    .controlSize(.small)
+                    .help("Open macOS notification settings")
+                    .onHover { hovering in
+                        macOSSettingsHoverTask?.cancel()
+                        macOSSettingsHoverTask = nil
+                        guard hovering else {
+                            withAnimation(reduceMotion ? nil : .sortySnappy) {
+                                isHoveringMacOSSettings = false
+                            }
+                            return
+                        }
+                        guard !isHoveringMacOSSettings else { return }
+                        // Ignore brief passes; leaving cancels the pending hover swap.
+                        macOSSettingsHoverTask = Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(120))
+                            guard !Task.isCancelled else { return }
+                            HapticFeedbackManager.shared.selection()
+                            withAnimation(reduceMotion ? nil : .sortySnappy) {
+                                isHoveringMacOSSettings = true
+                            }
+                            macOSSettingsHoverTask = nil
+                        }
+                    }
+                    
+                default:
+                    EmptyView()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            
+            // Note about HUD notifications
+            if notificationManager.notificationPermissionStatus != .authorized {
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(SortyDesignSystem.Colors.info)
+                    Text("In-app HUD notifications work regardless of this setting.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .task {
             await notificationManager.checkNotificationPermission()
         }

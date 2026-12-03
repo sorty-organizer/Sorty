@@ -14,13 +14,14 @@ struct NotificationsSettingsView: View {
     
     var body: some View {
         VStack(spacing: 16) {
-            // Permission Status
-            NotificationPermissionCard()
-                .settingsFocusable(.notificationsPermission)
-            
-            // Delivery Method
+            // Delivery Method, led by the macOS permission that gates System Notifications
             SettingsCard(title: "Delivery Method", icon: "bell.badge", color: .pink) {
                 VStack(alignment: .leading, spacing: 12) {
+                    NotificationPermissionCard()
+                        .settingsFocusableSetting(.notificationsPermission)
+
+                    Divider()
+
                     SettingsToggle(
                         isOn: $notificationSettings.settings.inAppHUD,
                         title: "In-App HUD",
