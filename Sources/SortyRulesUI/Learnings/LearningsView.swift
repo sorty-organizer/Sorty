@@ -26,7 +26,6 @@ package struct LearningsView: View {
     @State var emptyExampleFoldersHasAppeared = false
     @State var pendingControlAction: PendingControlAction?
     @State var selectedLearningRecordsCategory: LearningRecordsCategory?
-    @AppStorage("learnings.activePatternsExpanded.v2") var isActivePatternsExpanded = false
 
     package init() {}
 

@@ -16,10 +16,6 @@ extension LearningsView {
             }
 
             if let profile = manager.currentProfile {
-                let topRules = profile.inferredRules
-                    .filter { $0.isEnabled }
-                    .sorted { $0.priority > $1.priority }
-                    .prefix(5)
                 let profileSummary = LearningsProfileArchiveSummary(profile: profile)
                 let metrics = learningDataMetrics(for: profileSummary)
                 let totalRecordCount = profileSummary.totalRecordCount
@@ -30,72 +26,13 @@ extension LearningsView {
                     learningDataSummary(
                         metrics: metrics,
                         totalRecordCount: totalRecordCount,
-                        topRules: Array(topRules)
+                        hasActivePatterns: profile.inferredRules.contains { $0.isEnabled }
                     )
                 }
             } else {
                 emptyLearningsPlaceholder
             }
         }
-    }
-
-    /// Collapsible list of the learned rules Sorty applies, shown inside the
-    /// stored-records card.
-    func activePatternsSection(topRules: [InferredRule]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                HapticFeedbackManager.shared.light()
-                withAnimation(
-                    reduceMotion
-                        ? .sortyQuick
-                        : .sortySnappy
-                ) {
-                    isActivePatternsExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Text("Active patterns")
-                        .font(.subheadline.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    Text("\(topRules.count)")
-                        .sortyBadge()
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isActivePatternsExpanded ? 0 : -90))
-                        .accessibilityHidden(true)
-                }
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("ActivePatternsDisclosureButton")
-            .accessibilityHint(
-                isActivePatternsExpanded
-                    ? "Collapses the active patterns list"
-                    : "Expands the active patterns list"
-            )
-
-            if isActivePatternsExpanded {
-                VStack(spacing: 0) {
-                    ForEach(Array(topRules.enumerated()), id: \.element.id) { index, rule in
-                        LearningInsightRow(rule: rule, manager: manager)
-                            .animatedAppearance(delay: Double(index) * 0.05)
-                        if index < topRules.count - 1 {
-                            Divider().padding(.leading, 36)
-                        }
-                    }
-                }
-                .padding(.top, 4)
-                .transition(
-                    reduceMotion
-                        ? .opacity
-                        : .opacity.combined(with: .move(edge: .top))
-                )
-            }
-        }
-        .clipped()
     }
 
     func learningDataMetrics(
@@ -128,15 +65,15 @@ extension LearningsView {
     func learningDataSummary(
         metrics: [LearningDataMetric],
         totalRecordCount: Int,
-        topRules: [InferredRule]
+        hasActivePatterns: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(totalRecordCount.formatted()) stored learning record\(totalRecordCount == 1 ? "" : "s")")
                     .font(.subheadline.bold())
                 Text(
-                    !topRules.isEmpty
-                        ? "Sorty uses the active patterns below when organizing."
+                    hasActivePatterns
+                        ? "Sorty uses its active patterns when organizing."
                         : "Sorty has learning evidence saved, but has not formed an active pattern from it yet."
                 )
                 .font(.caption)
@@ -178,11 +115,6 @@ extension LearningsView {
                     .sortyInsetSurface()
                     .accessibilityHint("Shows the stored \(metric.category.title.lowercased()) records")
                 }
-            }
-
-            if !topRules.isEmpty {
-                Divider()
-                activePatternsSection(topRules: topRules)
             }
         }
         .sortyCard()
