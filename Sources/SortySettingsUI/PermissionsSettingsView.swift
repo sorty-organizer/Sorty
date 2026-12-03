@@ -101,6 +101,10 @@ struct PermissionsSettingsView: View {
                 .disabled(internetPrivacyModeEnabled)
                 .animation(.sortyFade, value: internetPrivacyModeEnabled)
                 .accessibilityIdentifier("AnonymousAnalyticsToggle")
+
+                Divider()
+
+                LearningsDataSettingsRow()
             }
         }
         .settingsFocusable(.privacySettings)
@@ -109,8 +113,6 @@ struct PermissionsSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             privacySection
-
-            LearningsDataSettingsCard()
 
             SettingsCard(
                 title: "Permission Status",

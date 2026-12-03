@@ -2,9 +2,9 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Privacy controls for the Learnings profile: how long records are kept, and
-/// moving the profile in or out of Sorty. Lives beside the Privacy card.
-struct LearningsDataSettingsCard: View {
+/// One Privacy-card row for the Learnings profile: how long records are kept,
+/// plus a menu to import, export, or delete the profile.
+struct LearningsDataSettingsRow: View {
     @SortyHotReload private var hotReload
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var learningsManager: LearningsManager
@@ -14,80 +14,37 @@ struct LearningsDataSettingsCard: View {
     private static let profileType = UTType(filenameExtension: "learnings", conformingTo: .json) ?? .json
 
     var body: some View {
-        SettingsCard(title: "Learnings Data", icon: "brain.head.profile", color: .pink) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 16) {
-                    rowLabel(
-                        title: "Keep Learning Records",
-                        description: "Older records are removed automatically after this period"
-                    )
-                    Spacer()
-                    Picker("Keep Learning Records", selection: $learningsManager.dataRetentionDays) {
-                        Text("30 days").tag(30)
-                        Text("90 days").tag(90)
-                        Text("1 year").tag(365)
-                        Text("Forever").tag(0)
-                    }
-                    .pickerStyle(.menu)
-                    .tint(.primary)
-                    .labelsHidden()
-                    .fixedSize()
-                    .onChange(of: learningsManager.dataRetentionDays) {
-                        HapticFeedbackManager.shared.selection()
-                    }
-                }
-                .settingsFocusableSetting(.privacyLearningsRetention)
-
-                Divider()
-
-                HStack(alignment: .center, spacing: 16) {
-                    rowLabel(
-                        title: "Learnings Profile",
-                        description: "Move your learning profile to another Mac, or delete it"
-                    )
-                    Spacer()
-                    HStack(spacing: 8) {
-                        Button("Import") {
-                            appState.authenticateForSensitiveAction(
-                                reason: "Authenticate to import a learnings profile."
-                            ) {
-                                HapticFeedbackManager.shared.tap()
-                                isImportingProfile = true
-                            }
-                        }
-                        .accessibilityIdentifier("SettingsImportLearningsButton")
-
-                        Button("Export") {
-                            appState.authenticateForSensitiveAction(
-                                reason: "Authenticate to export your learnings profile."
-                            ) {
-                                exportProfile()
-                            }
-                        }
-                        .accessibilityIdentifier("SettingsExportLearningsButton")
-
-                        Button(role: .destructive) {
-                            appState.authenticateForSensitiveAction(
-                                reason: "Authenticate to delete all learning data."
-                            ) {
-                                HapticFeedbackManager.shared.error()
-                                isConfirmingDelete = true
-                            }
-                        } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                        .buttonStyle(.sortyBordered(intent: .destructive, size: .small))
-                        .accessibilityHint("Permanently deletes all learning data")
-                        .accessibilityIdentifier("SettingsDeleteLearningsButton")
-                    }
-                    .buttonStyle(.sortyBordered(size: .small))
-                    // Keep button labels on one line; the description wraps instead.
-                    .fixedSize()
-                }
-                .settingsFocusableSetting(.privacyLearningsProfile)
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Keep Learning Records")
+                    .font(.subheadline.weight(.medium))
+                Text("Older learning records are removed after this period")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
+
+            Spacer()
+
+            Picker("Keep Learning Records", selection: $learningsManager.dataRetentionDays) {
+                Text("30 days").tag(30)
+                Text("90 days").tag(90)
+                Text("1 year").tag(365)
+                Text("Forever").tag(0)
+            }
+            .pickerStyle(.menu)
+            .tint(.primary)
+            .labelsHidden()
+            .fixedSize()
+            .onChange(of: learningsManager.dataRetentionDays) {
+                HapticFeedbackManager.shared.selection()
+            }
+
+            profileMenu
         }
-        .settingsFocusable(.privacyLearningsData)
+        .padding(.vertical, 4)
+        .settingsFocusableSetting(.privacyLearningsData)
         .fileImporter(
             isPresented: $isImportingProfile,
             allowedContentTypes: [Self.profileType],
@@ -104,16 +61,45 @@ struct LearningsDataSettingsCard: View {
         }
     }
 
-    private func rowLabel(title: String, description: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(LocalizedStringKey(title))
-                .font(.subheadline.weight(.medium))
-            Text(LocalizedStringKey(description))
-                .font(.caption)
+    /// Import, export, and delete are rare, so they sit behind one menu
+    /// instead of three buttons.
+    private var profileMenu: some View {
+        Menu {
+            Button("Import Learnings Profile…", systemImage: "square.and.arrow.down") {
+                appState.authenticateForSensitiveAction(
+                    reason: "Authenticate to import a learnings profile."
+                ) {
+                    isImportingProfile = true
+                }
+            }
+            Button("Export Learnings Profile…", systemImage: "square.and.arrow.up") {
+                appState.authenticateForSensitiveAction(
+                    reason: "Authenticate to export your learnings profile."
+                ) {
+                    exportProfile()
+                }
+            }
+            Divider()
+            Button("Delete All Learning Data…", systemImage: "trash", role: .destructive) {
+                appState.authenticateForSensitiveAction(
+                    reason: "Authenticate to delete all learning data."
+                ) {
+                    HapticFeedbackManager.shared.error()
+                    isConfirmingDelete = true
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 15))
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Circle())
         }
-        .accessibilityElement(children: .combine)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Import, export, or delete your learnings profile")
+        .accessibilityLabel("Learnings profile actions")
+        .accessibilityIdentifier("SettingsLearningsProfileMenu")
     }
 
     private func exportProfile() {
