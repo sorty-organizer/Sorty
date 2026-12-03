@@ -119,7 +119,11 @@ struct PermissionsSettingsView: View {
                 icon: "hand.raised.fill",
                 color: .blue,
                 headerAccessory: {
-                    statusSummary
+                    HStack(spacing: 8) {
+                        statusSummary
+                        Spacer(minLength: 12)
+                        statusActions
+                    }
                 }
             ) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -195,76 +199,6 @@ struct PermissionsSettingsView: View {
                             shape: RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous)
                         )
                     }
-
-                    Divider()
-                        .opacity(0.35)
-
-                    HStack(spacing: 10) {
-                        Button {
-                            HapticFeedbackManager.shared.tap()
-                            refreshStatusAnimationTrigger += 1
-                            refreshPermissions()
-                        } label: {
-                            Label {
-                                Text("Refresh Status")
-                                    .lineLimit(1)
-                            } icon: {
-                                Image(systemName: "arrow.clockwise")
-                                    .symbolEffect(.rotate, options: .speed(1.5), value: refreshStatusAnimationTrigger)
-                            }
-                        }
-                        .buttonStyle(.sortyBordered(size: .regular))
-                        .onHover { hovering in
-                            if hovering && !isHoveringRefreshStatus {
-                                HapticFeedbackManager.shared.selection()
-                            }
-                            isHoveringRefreshStatus = hovering
-                        }
-
-                        Spacer(minLength: 16)
-
-                        Button(action: openPrivacySettings) {
-                            Label {
-                                Text("Open Privacy & Security")
-                                    .lineLimit(1)
-                            } icon: {
-                                Image(
-                                    systemName: showsOpenPrivacySettingsChevron
-                                        ? "arrow.up.right"
-                                        : "gearshape"
-                                )
-                                .contentTransition(.symbolEffect(.replace))
-                                .transaction { transaction in
-                                    if reduceMotion {
-                                        transaction.disablesAnimations = true
-                                    }
-                                }
-                            }
-                        }
-                        .buttonStyle(.sortyBordered(size: .regular))
-                        .onHover { hovering in
-                            privacyHoverSettleTask?.cancel()
-                            privacyHoverSettleTask = nil
-                            if hovering {
-                                guard !isHoveringOpenPrivacySettings else { return }
-                                // Ignore brief passes; leaving cancels the pending hover feedback.
-                                privacyHoverSettleTask = Task { @MainActor in
-                                    try? await Task.sleep(for: .milliseconds(120))
-                                    guard !Task.isCancelled else { return }
-                                    HapticFeedbackManager.shared.selection()
-                                    withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                        isHoveringOpenPrivacySettings = true
-                                    }
-                                    privacyHoverSettleTask = nil
-                                }
-                            } else {
-                                withAnimation(reduceMotion ? nil : .sortySnappy) {
-                                    isHoveringOpenPrivacySettings = false
-                                }
-                            }
-                        }
-                    }
-                    .settingsFocusableSetting(.permissionsStatusActions)
                 }
             }
         }
@@ -304,6 +238,75 @@ struct PermissionsSettingsView: View {
         .alert(item: $activeAlert) { alert in
             permissionAlert(for: alert)
         }
+    }
+
+    /// Refresh and System Settings shortcuts, kept in the card header so the
+    /// page fits without scrolling.
+    private var statusActions: some View {
+        HStack(spacing: 6) {
+            Button {
+                HapticFeedbackManager.shared.tap()
+                refreshStatusAnimationTrigger += 1
+                refreshPermissions()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .symbolEffect(.rotate, options: .speed(1.5), value: refreshStatusAnimationTrigger)
+            }
+            .buttonStyle(.sortyBordered(size: .mini))
+            .help("Refresh permission status")
+            .accessibilityLabel("Refresh Status")
+            .onHover { hovering in
+                if hovering && !isHoveringRefreshStatus {
+                    HapticFeedbackManager.shared.selection()
+                }
+                isHoveringRefreshStatus = hovering
+            }
+
+            Button(action: openPrivacySettings) {
+                Label {
+                    Text("Privacy & Security")
+                        .lineLimit(1)
+                } icon: {
+                    Image(
+                        systemName: showsOpenPrivacySettingsChevron
+                            ? "arrow.up.right"
+                            : "gearshape"
+                    )
+                    .contentTransition(.symbolEffect(.replace))
+                    .transaction { transaction in
+                        if reduceMotion {
+                            transaction.disablesAnimations = true
+                        }
+                    }
+                }
+            }
+            .buttonStyle(.sortyBordered(size: .mini))
+            .help("Open Privacy & Security in System Settings")
+            .accessibilityLabel("Open Privacy & Security")
+            .onHover { hovering in
+                privacyHoverSettleTask?.cancel()
+                privacyHoverSettleTask = nil
+                if hovering {
+                    guard !isHoveringOpenPrivacySettings else { return }
+                    // Ignore brief passes; leaving cancels the pending hover feedback.
+                    privacyHoverSettleTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(120))
+                        guard !Task.isCancelled else { return }
+                        HapticFeedbackManager.shared.selection()
+                        withAnimation(reduceMotion ? nil : .sortySnappy) {
+                            isHoveringOpenPrivacySettings = true
+                        }
+                        privacyHoverSettleTask = nil
+                    }
+                } else {
+                    withAnimation(reduceMotion ? nil : .sortySnappy) {
+                        isHoveringOpenPrivacySettings = false
+                    }
+                }
+            }
+        }
+        .fixedSize()
+        .settingsFocusableSetting(.permissionsStatusActions)
     }
 
     private var statusSummary: some View {

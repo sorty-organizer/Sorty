@@ -60,10 +60,13 @@ struct PermissionSettingsCard: View {
                     footer
                 }
             } else {
-                VStack(spacing: 8) {
-                    permissionIcon
-
-                    title
+                // Icon beside the title keeps the three tiles short enough
+                // for the Privacy & Permissions page to fit without scrolling.
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        permissionIcon
+                        title
+                    }
 
                     permissionDescription
 
@@ -75,7 +78,7 @@ struct PermissionSettingsCard: View {
         }
         .padding(.horizontal, isFeatured ? 16 : 12)
         .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: isFeatured ? 76 : 148)
+        .frame(maxWidth: .infinity, minHeight: isFeatured ? 76 : 104)
         .background(cardFill)
         .overlay {
             RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous)
@@ -110,10 +113,10 @@ struct PermissionSettingsCard: View {
             type: type,
             state: state,
             grantAnimationTrigger: grantAnimationTrigger,
-            size: isFeatured ? 27 : 23
+            size: isFeatured ? 27 : 16
         )
             .foregroundStyle(isHovering ? type.color : .secondary)
-            .frame(width: isFeatured ? 40 : nil, height: isFeatured ? 40 : 28)
+            .frame(width: isFeatured ? 40 : 20, height: isFeatured ? 40 : 20)
             .accessibilityHidden(true)
     }
 
