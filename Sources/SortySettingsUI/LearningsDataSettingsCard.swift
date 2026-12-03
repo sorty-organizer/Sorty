@@ -81,6 +81,8 @@ struct LearningsDataSettingsCard: View {
                         .accessibilityIdentifier("SettingsDeleteLearningsButton")
                     }
                     .buttonStyle(.sortyBordered(size: .small))
+                    // Keep button labels on one line; the description wraps instead.
+                    .fixedSize()
                 }
                 .settingsFocusableSetting(.privacyLearningsProfile)
             }
