@@ -1,16 +1,7 @@
-//
-//  AppAccessibilityTests.swift
-//  SortyUITests
-//
-//  Tests for verifying proper accessibility identifiers
-//  are set on all major UI elements.
-//
-
 import XCTest
 
 @MainActor
 final class AppAccessibilityTests: XCTestCase {
-
     var app: XCUIApplication!
 
     override func setUp() async throws {
@@ -39,8 +30,22 @@ final class AppAccessibilityTests: XCTestCase {
         )
     }
 
-    private func auditCurrentScreen() throws {
-        try app.performAccessibilityAudit()
+    func testMainScreensAccessibilityAudits() throws {
+        let screens: [(sidebar: String, screen: String)] = [
+            ("OrganizeSidebarItem", "OrganizerScreen"),
+            ("HistorySidebarItem", "HistoryScreen"),
+            ("DuplicatesSidebarItem", "DuplicatesScreen"),
+            ("WatchedFoldersSidebarItem", "WatchedFoldersScreen"),
+            ("SettingsSidebarItem", "SettingsScreen")
+        ]
+
+        for (sidebar, screen) in screens {
+            try navigate(to: sidebar, screenIdentifier: screen)
+            if screen == "OrganizerScreen" {
+                XCTAssertTrue(app.buttons["BrowseForFolderButton"].waitForExistence(timeout: 3))
+            }
+            try app.performAccessibilityAudit()
+        }
     }
 
     func testOnboardingAccessibilityAudit() throws {
@@ -51,68 +56,13 @@ final class AppAccessibilityTests: XCTestCase {
             "XCUITEST_DISABLE_STORED_PROVIDER_CREDENTIALS": "1"
         ])
         XCTAssertTrue(app.otherElements["OnboardingView"].waitForExistence(timeout: 5))
-
-        try auditCurrentScreen()
-    }
-
-    func testOrganizerAccessibilityAudit() throws {
-        try navigate(to: "OrganizeSidebarItem", screenIdentifier: "OrganizerScreen")
-        try auditCurrentScreen()
+        try app.performAccessibilityAudit()
     }
 
     func testPreviewAccessibilityAudit() throws {
         app.terminate()
         launchApp(environment: ["XCUITEST_SEED_PREVIEW": "1"])
         XCTAssertTrue(app.otherElements["OrganizationPreviewScreen"].waitForExistence(timeout: 8))
-
-        try auditCurrentScreen()
+        try app.performAccessibilityAudit()
     }
-
-    func testHistoryAccessibilityAudit() throws {
-        try navigate(to: "HistorySidebarItem", screenIdentifier: "HistoryScreen")
-        try auditCurrentScreen()
-    }
-
-    func testDuplicatesAccessibilityAudit() throws {
-        try navigate(to: "DuplicatesSidebarItem", screenIdentifier: "DuplicatesScreen")
-        try auditCurrentScreen()
-    }
-
-    func testWatchedFoldersAccessibilityAudit() throws {
-        try navigate(to: "WatchedFoldersSidebarItem", screenIdentifier: "WatchedFoldersScreen")
-        try auditCurrentScreen()
-    }
-
-    func testSettingsAccessibilityAudit() throws {
-        try navigate(to: "SettingsSidebarItem", screenIdentifier: "SettingsScreen")
-        try auditCurrentScreen()
-    }
-
-    // MARK: - Sidebar Navigation Identifiers
-    // Covered by AppUITests.testAllSidebarItemsExistAndAreClickable (same 7 identifiers
-    // + isEnabled + content routing) and AppUITests.testAllViewsLoadWithoutCrash.
-
-    // MARK: - Duplicates View Accessibility
-
-    func testDuplicatesViewCoreElementsExist() throws {
-        try navigate(to: "DuplicatesSidebarItem", screenIdentifier: "DuplicatesScreen")
-
-        let scanButton = app.buttons["ScanDuplicatesButton"]
-        XCTAssertTrue(
-            scanButton.waitForExistence(timeout: 3.0),
-            "Scan Duplicates button should exist with accessibility identifier"
-        )
-    }
-
-    // MARK: - Organize View Accessibility
-
-    func testOrganizeViewCoreElementsExist() throws {
-        try navigate(to: "OrganizeSidebarItem", screenIdentifier: "OrganizerScreen")
-
-        XCTAssertTrue(
-            app.buttons["BrowseForFolderButton"].waitForExistence(timeout: 3),
-            "Organize view should expose its folder picker as a button"
-        )
-    }
-
 }

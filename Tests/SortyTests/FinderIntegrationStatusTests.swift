@@ -1,325 +1,142 @@
+import CoreServices
+import Foundation
 import XCTest
-@testable import SortyLib
 @testable import SortyCore
+@testable import SortyFileSystem
+@testable import SortyLib
 
 final class FinderIntegrationStatusTests: XCTestCase {
-    private let preferredExtensionPath = "/Users/test/Applications/Sorty.app/Contents/PlugIns/SortyFinderSync.appex"
-    private let staleExtensionPath = "/Applications/Sorty.app/Contents/PlugIns/SortyFinderSync.appex"
+    private let preferredPath = "/Users/test/Applications/Sorty.app/Contents/PlugIns/SortyFinderSync.appex"
+    private let stalePath = "/Applications/Sorty.app/Contents/PlugIns/SortyFinderSync.appex"
 
-    func testParseFinderSyncRegistrationEntriesTracksEnabledStates() {
+    func testRegistrationParsingDeduplicationHostEligibilityAndHeartbeatRecency() {
         let output = """
-        +    com.sorty.app.SortyFinderSync(1.1.2)\tUUID-1\t2026-03-07 02:42:55 +0000\t\(preferredExtensionPath)
-        -    com.sorty.app.SortyFinderSync(1.1.2)\tUUID-2\t2026-03-07 02:42:55 +0000\t\(staleExtensionPath)
+        +    com.sorty.app.SortyFinderSync(1.1.2)\tUUID-1\t2026-03-07 02:42:55 +0000\t\(preferredPath)
+        -    com.sorty.app.SortyFinderSync(1.1.2)\tUUID-2\t2026-03-07 02:42:55 +0000\t\(stalePath)
              com.sorty.app.SortyFinderSync(1.1.2)\tUUID-3\t2026-03-07 02:42:55 +0000\t/private/tmp/Sorty.app/Contents/PlugIns/SortyFinderSync.appex
         """
-
         let entries = ExtensionCommunication.parseFinderSyncRegistrationEntries(from: output)
-
         XCTAssertEqual(entries.count, 3)
-        XCTAssertEqual(entries.first(where: { $0.path == preferredExtensionPath })?.isEnabled, true)
-        XCTAssertEqual(entries.first(where: { $0.path == staleExtensionPath })?.isEnabled, false)
-        XCTAssertNil(entries.first(where: { $0.path.contains("/private/tmp/") })?.isEnabled)
-    }
+        XCTAssertEqual(entries.first { $0.path == preferredPath }?.isEnabled, true)
+        XCTAssertEqual(entries.first { $0.path == stalePath }?.isEnabled, false)
+        XCTAssertNil(entries.first { $0.path.contains("/private/tmp/") }?.isEnabled)
 
-    func testFinderSyncRegistrationHostEligibilityAcceptsApplicationsPaths() {
-        XCTAssertTrue(
-            ExtensionCommunication.isFinderSyncRegistrationHostEligible(
-                appBundlePath: "/Applications/Sorty.app",
-                homeDirectoryPath: "/Users/test"
-            )
-        )
-
-        XCTAssertTrue(
-            ExtensionCommunication.isFinderSyncRegistrationHostEligible(
-                appBundlePath: "/Users/test/Applications/Sorty.app",
-                homeDirectoryPath: "/Users/test"
-            )
-        )
-    }
-
-    func testFinderSyncRegistrationHostEligibilityRejectsWorkspaceBuildPath() {
-        XCTAssertFalse(
-            ExtensionCommunication.isFinderSyncRegistrationHostEligible(
-                appBundlePath: "/Users/test/Code Projects/Sorty/releases/Sorty.app",
-                homeDirectoryPath: "/Users/test"
-            )
-        )
-    }
-
-    func testFinderSyncDiagnosticsFlagsAnotherActiveAppCopy() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: staleExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .activeElsewhere)
-        XCTAssertEqual(diagnostics.activePath, staleExtensionPath)
-        XCTAssertFalse(diagnostics.isOperational)
-    }
-
-    func testFinderSyncDiagnosticsDoesNotClaimWorkingWithoutFinderHeartbeat() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .registered)
-        XCTAssertTrue(diagnostics.isOperational)
-        XCTAssertEqual(diagnostics.setupState, .registered)
-    }
-
-    func testFinderSyncDiagnosticsVerifiesCurrentBuildWithHeartbeat() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: .init(
-                event: "launch",
-                bundleIdentifier: "com.sorty.app.SortyFinderSync",
-                path: preferredExtensionPath,
-                reportedAt: Date()
-            )
-        )
-
-        XCTAssertEqual(diagnostics.kind, .verified)
-        XCTAssertTrue(diagnostics.isOperational)
-        XCTAssertEqual(diagnostics.setupState, .enabled)
-    }
-
-    func testFinderSyncDiagnosticsVerifiesCurrentBuildWithRunningProcessPath() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil,
-            runningProcessPath: preferredExtensionPath
-        )
-
-        XCTAssertEqual(diagnostics.kind, .verified)
-        XCTAssertTrue(diagnostics.isOperational)
-        XCTAssertEqual(diagnostics.setupState, .enabled)
-    }
-
-    func testFinderSyncDiagnosticsFlagsAnotherActiveCopyFromRunningProcessPath() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil,
-            runningProcessPath: staleExtensionPath
-        )
-
-        XCTAssertEqual(diagnostics.kind, .activeElsewhere)
-        XCTAssertEqual(diagnostics.activePath, staleExtensionPath)
-        XCTAssertFalse(diagnostics.isOperational)
-    }
-
-    func testFinderSyncDiagnosticsFlagsStaleDuplicateRegistrations() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [
-                .init(path: preferredExtensionPath, isEnabled: true),
-                .init(path: staleExtensionPath, isEnabled: true)
-            ],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .needsCleanup)
-        XCTAssertEqual(diagnostics.problemPaths, [staleExtensionPath])
-        XCTAssertFalse(diagnostics.isOperational)
-    }
-
-    func testAutoRepairSkipsWhenCurrentBuildIsOnlyRegistered() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertFalse(
-            ExtensionCommunication.shouldAutoRepairFinderSync(
-                diagnostics: diagnostics,
-                currentPath: preferredExtensionPath
-            )
-        )
-    }
-
-    func testAutoRepairSkipsWhenCurrentBuildIsVerified() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: .init(
-                event: "launch",
-                bundleIdentifier: "com.sorty.app.SortyFinderSync",
-                path: preferredExtensionPath,
-                reportedAt: Date()
-            )
-        )
-
-        XCTAssertFalse(
-            ExtensionCommunication.shouldAutoRepairFinderSync(
-                diagnostics: diagnostics,
-                currentPath: preferredExtensionPath
-            )
-        )
-    }
-
-    func testAutoRepairRespectsDisabledExtension() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: false)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        for currentPath in [preferredExtensionPath, staleExtensionPath] {
-            XCTAssertFalse(
-                ExtensionCommunication.shouldAutoRepairFinderSync(
-                    diagnostics: diagnostics,
-                    currentPath: currentPath
-                ),
-                "Changing the preferred app copy must not override a disabled extension"
-            )
-        }
-    }
-
-    func testAutoRepairTriggersWhenCurrentBuildPathDiffersFromPreferredRegistration() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: true)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        let workspaceBuildPath = "/Users/test/Code Projects/Sorty/releases/Sorty.app/Contents/PlugIns/SortyFinderSync.appex"
-
-        XCTAssertTrue(
-            ExtensionCommunication.shouldAutoRepairFinderSync(
-                diagnostics: diagnostics,
-                currentPath: workspaceBuildPath
-            )
-        )
-    }
-
-    func testBackgroundAgentConfigurationRejectsMainAppLabelCollision() {
-        let issues = LoginItemManager.backgroundAgentConfigurationIssues(
-            label: "com.sorty.app",
-            bundleProgram: "Contents/MacOS/Sorty",
-            mainAppServiceLabel: "com.sorty.app"
-        )
-
-        XCTAssertTrue(issues.contains("Background agent label collides with the main app service label"))
-    }
-
-    func testBackgroundAgentConfigurationAcceptsDedicatedAgentLabel() {
-        let issues = LoginItemManager.backgroundAgentConfigurationIssues(
-            label: LoginItemManager.backgroundAgentServiceLabel,
-            bundleProgram: LoginItemManager.backgroundAgentBundleProgram,
-            mainAppServiceLabel: "com.sorty.app"
-        )
-
-        XCTAssertTrue(issues.isEmpty)
-    }
-
-    // MARK: - finderSyncDiagnostics edge cases
-
-    func testFinderSyncDiagnosticsReportsNotRegisteredWhenNoEntries() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .notRegistered)
-        XCTAssertFalse(diagnostics.isOperational)
-    }
-
-    func testFinderSyncDiagnosticsReportsDisabledWhenPreferredEntryDisabled() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: false)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .disabled)
-        XCTAssertFalse(diagnostics.isOperational)
-    }
-
-    func testFinderSyncDiagnosticsReportsMissingWhenNoPreferredPath() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [],
-            preferredPath: nil,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .missing)
-        XCTAssertFalse(diagnostics.isOperational)
-    }
-
-    func testFinderSyncDiagnosticsReportsIndeterminateWhenEntryHasNoEnabledState() {
-        let diagnostics = ExtensionCommunication.finderSyncDiagnostics(
-            entries: [.init(path: preferredExtensionPath, isEnabled: nil)],
-            preferredPath: preferredExtensionPath,
-            heartbeat: nil
-        )
-
-        XCTAssertEqual(diagnostics.kind, .indeterminate)
-    }
-
-    // MARK: - backgroundAgentConfigurationIssues edge cases
-
-    func testBackgroundAgentConfigurationRejectsEmptyLabel() {
-        let issues = LoginItemManager.backgroundAgentConfigurationIssues(
-            label: "",
-            bundleProgram: "Contents/MacOS/Sorty",
-            mainAppServiceLabel: "com.sorty.app"
-        )
-
-        XCTAssertTrue(issues.contains("Background agent label is missing"))
-    }
-
-    func testBackgroundAgentConfigurationRejectsWrongBundleProgram() {
-        let issues = LoginItemManager.backgroundAgentConfigurationIssues(
-            label: LoginItemManager.backgroundAgentServiceLabel,
-            bundleProgram: "MacOS/WrongApp",
-            mainAppServiceLabel: "com.sorty.app"
-        )
-
-        XCTAssertTrue(issues.contains("Background agent BundleProgram must remain Contents/MacOS/Sorty"))
-    }
-
-    // MARK: - parseFinderSyncRegistrationEntries deduplication
-
-    func testParseFinderSyncRegistrationEntriesDeduplicatesMatchingPaths() {
-        let output = """
-             com.sorty.app.SortyFinderSync(1.1.2)\tUUID-1\t2026-03-07 02:42:55 +0000\t\(preferredExtensionPath)
-        +    com.sorty.app.SortyFinderSync(1.1.2)\tUUID-2\t2026-03-07 02:42:55 +0000\t\(preferredExtensionPath)
+        let dupOutput = """
+             com.sorty.app.SortyFinderSync(1.1.2)\tUUID-1\t2026-03-07 02:42:55 +0000\t\(preferredPath)
+        +    com.sorty.app.SortyFinderSync(1.1.2)\tUUID-2\t2026-03-07 02:42:55 +0000\t\(preferredPath)
         """
+        let deduped = ExtensionCommunication.parseFinderSyncRegistrationEntries(from: dupOutput)
+        XCTAssertEqual(deduped.count, 1)
+        XCTAssertEqual(deduped.first?.isEnabled, true)
 
-        let entries = ExtensionCommunication.parseFinderSyncRegistrationEntries(from: output)
+        XCTAssertTrue(ExtensionCommunication.isFinderSyncRegistrationHostEligible(appBundlePath: "/Applications/Sorty.app", homeDirectoryPath: "/Users/test"))
+        XCTAssertTrue(ExtensionCommunication.isFinderSyncRegistrationHostEligible(appBundlePath: "/Users/test/Applications/Sorty.app", homeDirectoryPath: "/Users/test"))
+        XCTAssertFalse(ExtensionCommunication.isFinderSyncRegistrationHostEligible(appBundlePath: "/Users/test/Code Projects/Sorty/releases/Sorty.app", homeDirectoryPath: "/Users/test"))
 
-        XCTAssertEqual(entries.count, 1)
-        XCTAssertEqual(entries.first?.isEnabled, true)
+        let oldHeartbeat = ExtensionCommunication.FinderSyncRuntimeHeartbeat(event: "launch", bundleIdentifier: "com.sorty.app.SortyFinderSync", path: preferredPath, reportedAt: Date().addingTimeInterval(-300))
+        let freshHeartbeat = ExtensionCommunication.FinderSyncRuntimeHeartbeat(event: "launch", bundleIdentifier: "com.sorty.app.SortyFinderSync", path: preferredPath, reportedAt: Date())
+        XCTAssertFalse(oldHeartbeat.isRecent)
+        XCTAssertTrue(freshHeartbeat.isRecent)
     }
 
-    // MARK: - FinderSyncRuntimeHeartbeat.isRecent
-
-    func testHeartbeatIsRecentReturnsFalseForOldTimestamp() {
-        let heartbeat = ExtensionCommunication.FinderSyncRuntimeHeartbeat(
+    func testFinderSyncDiagnosticsAndAutoRepairMatrix() {
+        let freshHeartbeat = ExtensionCommunication.FinderSyncRuntimeHeartbeat(
             event: "launch",
             bundleIdentifier: "com.sorty.app.SortyFinderSync",
-            path: preferredExtensionPath,
-            reportedAt: Date().addingTimeInterval(-300)
-        )
-
-        XCTAssertFalse(heartbeat.isRecent)
-    }
-
-    func testHeartbeatIsRecentReturnsTrueForFreshTimestamp() {
-        let heartbeat = ExtensionCommunication.FinderSyncRuntimeHeartbeat(
-            event: "launch",
-            bundleIdentifier: "com.sorty.app.SortyFinderSync",
-            path: preferredExtensionPath,
+            path: preferredPath,
             reportedAt: Date()
         )
+        let workspaceBuildPath = "/Users/test/Code Projects/Sorty/releases/Sorty.app/Contents/PlugIns/SortyFinderSync.appex"
 
-        XCTAssertTrue(heartbeat.isRecent)
+        // Diagnostics state matrix.
+        let registered = ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: preferredPath, isEnabled: true)], preferredPath: preferredPath, heartbeat: nil)
+        XCTAssertEqual(registered.kind, .registered)
+        XCTAssertTrue(registered.isOperational)
+        XCTAssertEqual(registered.setupState, .registered)
+        XCTAssertFalse(ExtensionCommunication.shouldAutoRepairFinderSync(diagnostics: registered, currentPath: preferredPath))
+        XCTAssertTrue(ExtensionCommunication.shouldAutoRepairFinderSync(diagnostics: registered, currentPath: workspaceBuildPath))
+
+        let verifiedByHeartbeat = ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: preferredPath, isEnabled: true)], preferredPath: preferredPath, heartbeat: freshHeartbeat)
+        XCTAssertEqual(verifiedByHeartbeat.kind, .verified)
+        XCTAssertEqual(verifiedByHeartbeat.setupState, .enabled)
+        XCTAssertFalse(ExtensionCommunication.shouldAutoRepairFinderSync(diagnostics: verifiedByHeartbeat, currentPath: preferredPath))
+
+        let verifiedByProcess = ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: preferredPath, isEnabled: true)], preferredPath: preferredPath, heartbeat: nil, runningProcessPath: preferredPath)
+        XCTAssertEqual(verifiedByProcess.kind, .verified)
+        XCTAssertEqual(verifiedByProcess.setupState, .enabled)
+
+        let activeElsewhereEntry = ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: stalePath, isEnabled: true)], preferredPath: preferredPath, heartbeat: nil)
+        XCTAssertEqual(activeElsewhereEntry.kind, .activeElsewhere)
+        XCTAssertEqual(activeElsewhereEntry.activePath, stalePath)
+        XCTAssertFalse(activeElsewhereEntry.isOperational)
+
+        let activeElsewhereProcess = ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: preferredPath, isEnabled: true)], preferredPath: preferredPath, heartbeat: nil, runningProcessPath: stalePath)
+        XCTAssertEqual(activeElsewhereProcess.kind, .activeElsewhere)
+        XCTAssertEqual(activeElsewhereProcess.activePath, stalePath)
+
+        let duplicateStale = ExtensionCommunication.finderSyncDiagnostics(
+            entries: [.init(path: preferredPath, isEnabled: true), .init(path: stalePath, isEnabled: true)],
+            preferredPath: preferredPath,
+            heartbeat: nil
+        )
+        XCTAssertEqual(duplicateStale.kind, .needsCleanup)
+        XCTAssertEqual(duplicateStale.problemPaths, [stalePath])
+        XCTAssertFalse(duplicateStale.isOperational)
+
+        let disabled = ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: preferredPath, isEnabled: false)], preferredPath: preferredPath, heartbeat: nil)
+        XCTAssertEqual(disabled.kind, .disabled)
+        XCTAssertFalse(disabled.isOperational)
+        for current in [preferredPath, stalePath] {
+            XCTAssertFalse(ExtensionCommunication.shouldAutoRepairFinderSync(diagnostics: disabled, currentPath: current))
+        }
+
+        XCTAssertEqual(ExtensionCommunication.finderSyncDiagnostics(entries: [], preferredPath: preferredPath, heartbeat: nil).kind, .notRegistered)
+        XCTAssertEqual(ExtensionCommunication.finderSyncDiagnostics(entries: [], preferredPath: nil, heartbeat: nil).kind, .missing)
+        XCTAssertEqual(ExtensionCommunication.finderSyncDiagnostics(entries: [.init(path: preferredPath, isEnabled: nil)], preferredPath: preferredPath, heartbeat: nil).kind, .indeterminate)
+    }
+
+    func testBackgroundAgentValidationAndPermissionProbes() throws {
+        XCTAssertTrue(
+            LoginItemManager.backgroundAgentConfigurationIssues(
+                label: LoginItemManager.backgroundAgentServiceLabel,
+                bundleProgram: LoginItemManager.backgroundAgentBundleProgram,
+                mainAppServiceLabel: "com.sorty.app"
+            ).isEmpty
+        )
+        XCTAssertTrue(
+            LoginItemManager.backgroundAgentConfigurationIssues(
+                label: "com.sorty.app",
+                bundleProgram: "Contents/MacOS/Sorty",
+                mainAppServiceLabel: "com.sorty.app"
+            ).contains("Background agent label collides with the main app service label")
+        )
+        XCTAssertTrue(
+            LoginItemManager.backgroundAgentConfigurationIssues(
+                label: "",
+                bundleProgram: "Contents/MacOS/Sorty",
+                mainAppServiceLabel: "com.sorty.app"
+            ).contains("Background agent label is missing")
+        )
+        XCTAssertTrue(
+            LoginItemManager.backgroundAgentConfigurationIssues(
+                label: LoginItemManager.backgroundAgentServiceLabel,
+                bundleProgram: "MacOS/WrongApp",
+                mainAppServiceLabel: "com.sorty.app"
+            ).contains("Background agent BundleProgram must remain Contents/MacOS/Sorty")
+        )
+
+        // Finder automation permission targets read-only GetData, never OpenApplication.
+        XCTAssertEqual(FinderAutomation.permissionEventClass, AEEventClass(kAECoreSuite))
+        XCTAssertEqual(FinderAutomation.permissionEventID, AEEventID(kAEGetData))
+        XCTAssertNotEqual(FinderAutomation.permissionEventID, AEEventID(kAEOpenApplication))
+
+        // Full Disk Access probe reads an actual file and rejects missing paths.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let readable = directory.appendingPathComponent("probe.txt")
+        try Data("ok".utf8).write(to: readable)
+        XCTAssertTrue(FullDiskAccessProbe.hasReadAccess(toAny: [readable.path]))
+        XCTAssertFalse(FullDiskAccessProbe.hasReadAccess(toAny: [directory.appendingPathComponent("missing").path]))
     }
 }

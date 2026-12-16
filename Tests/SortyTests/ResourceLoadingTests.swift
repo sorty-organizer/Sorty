@@ -1,55 +1,41 @@
-//
-//  ResourceLoadingTests.swift
-//  SortyTests
-//
-//  Tests to ensure resources load correctly and prevent launch crashes
-//  from Bundle.module issues in non-SPM builds.
-//
-
 import XCTest
-@testable import SortyLib
 @testable import SortyCore
+@testable import SortyLib
 
 @MainActor
 final class ResourceLoadingTests: XCTestCase {
+    func testBundledAssetsBundleResolverAndProviderMetadataLoadSafely() {
+        XCTAssertNil(SortyResources.image(named: "NonExistentImage12345"))
 
-    // MARK: - Image Resource Loading Tests
-
-    func testSortyResourcesImageLoadingReturnsNilForInvalidImages() {
-        // Non-existent images should return nil, not crash
-        let invalidImage = SortyResources.image(named: "NonExistentImage12345")
-        XCTAssertNil(invalidImage, "Non-existent image should return nil")
-    }
-
-    func testWhatsNewAppIconLoadsWithoutBundleModule() {
-        // The What's New tour shows AppIcon-Release.png from Resources/AppIcons.
-        // Loading must use safe bundle lookups only — Bundle.module traps with
-        // EXC_BREAKPOINT in Xcode-built apps where the SPM bundle is absent.
         for iconName in ["AppIcon-Release", "AppIcon-Debug"] {
             let image = SortyResources.image(named: iconName, withExtension: "png")
-            XCTAssertNotNil(image, "\(iconName) should load from AppIcons without Bundle.module")
-            XCTAssertGreaterThan(image?.size.width ?? 0, 2, "\(iconName) should have a valid width")
+            XCTAssertNotNil(image, "\(iconName) should load without Bundle.module")
+            XCTAssertGreaterThan(image?.size.width ?? 0, 2)
         }
-    }
 
-    func testMenuBarLabelImageUsesNonTemplateMascot() {
-        let image = SortyResources.menuBarLabelNSImage()
-        XCTAssertGreaterThan(image.size.width, 0, "Menu bar label image should load with a valid width")
-        XCTAssertGreaterThan(image.size.height, 0, "Menu bar label image should load with a valid height")
-        XCTAssertFalse(image.isTemplate, "Menu bar label image should remain full-color (non-template)")
-    }
+        let labelImage = SortyResources.menuBarLabelNSImage()
+        XCTAssertGreaterThan(labelImage.size.width, 0)
+        XCTAssertGreaterThan(labelImage.size.height, 0)
+        XCTAssertFalse(labelImage.isTemplate)
 
-    func testMenuBarActivityImagesLoad() {
         for activity in MenuBarActivity.allCases {
-            let image = SortyResources.image(
-                named: activity.resourceName,
-                withExtension: "png"
+            XCTAssertNotNil(
+                SortyResources.image(named: activity.resourceName, withExtension: "png"),
+                "\(activity.rawValue) should have a bundled menu bar image"
             )
-            XCTAssertNotNil(image, "\(activity.rawValue) should have a bundled menu bar image")
+        }
+
+        let bundle = SortyResources.bundle
+        XCTAssertFalse(bundle.bundlePath.isEmpty)
+        XCTAssertNotNil(bundle.resourceURL)
+
+        for provider in AIProvider.allCases {
+            XCTAssertFalse(provider.displayName.isEmpty)
+            XCTAssertFalse(provider.logoImageName.isEmpty)
         }
     }
 
-    func testMenuBarControllerShowsMostRecentlyStartedActivity() {
+    func testMenuBarControllerActivityPrecedenceModesAndGreeting() async {
         let controller = MenuBarController()
         XCTAssertEqual(controller.activity, .idle)
 
@@ -59,78 +45,21 @@ final class ResourceLoadingTests: XCTestCase {
 
         controller.setActivity(.learning, sourceID: "organization")
         XCTAssertEqual(controller.activity, .learning)
-
         controller.setActivity(nil, sourceID: "organization")
         XCTAssertEqual(controller.activity, .duplicateScanning)
-
         controller.setActivity(nil, sourceID: "duplicates")
         XCTAssertEqual(controller.activity, .idle)
-    }
 
-    func testMenuBarControllerMapsOrganizationModesAndStopsAtReady() {
-        let controller = MenuBarController()
-
-        controller.updateOrganizationActivity(
-            state: .scanning,
-            mode: .renameOnly,
-            sourceID: "manual"
-        )
+        controller.updateOrganizationActivity(state: .scanning, mode: .renameOnly, sourceID: "manual")
         XCTAssertEqual(controller.activity, .renaming)
-
-        controller.updateOrganizationActivity(
-            state: .organizing,
-            mode: .organize,
-            sourceID: "watched",
-            isWatchedFolder: true
-        )
+        controller.updateOrganizationActivity(state: .organizing, mode: .organize, sourceID: "watched", isWatchedFolder: true)
         XCTAssertEqual(controller.activity, .watchedFolder)
-
-        controller.updateOrganizationActivity(
-            state: .ready,
-            mode: .organize,
-            sourceID: "watched",
-            isWatchedFolder: true
-        )
+        controller.updateOrganizationActivity(state: .ready, mode: .organize, sourceID: "watched", isWatchedFolder: true)
         XCTAssertEqual(controller.activity, .renaming)
-    }
-
-    func testMenuBarGreetingTemporarilyOverridesAndRestoresActivity() async {
-        let controller = MenuBarController()
-        controller.setActivity(.organizing, sourceID: "organization")
 
         controller.showGreeting(for: .milliseconds(20))
         XCTAssertEqual(controller.activity, .greeting)
-
         try? await Task.sleep(for: .milliseconds(40))
-        XCTAssertEqual(controller.activity, .organizing)
-    }
-    
-    // MARK: - Bundle Resolver Robustness Tests
-
-    func testBundleResolverMultiLayerDetection() {
-        // SortyResources uses multi-layer detection:
-        // 1. Bundle.module (when available)
-        // 2. Class-based bundle lookup
-        // 3. Dynamic SPM bundle discovery
-        // 4. Main bundle (final fallback)
-        //
-        // This test ensures at least one strategy works
-        let bundle = SortyResources.bundle
-        XCTAssertNotNil(bundle, "Bundle resolver should find a valid bundle")
-        XCTAssertFalse(bundle.bundlePath.isEmpty, "Resolved bundle should have a valid path")
-        XCTAssertNotNil(bundle.resourceURL, "Bundle should have a resource URL")
-    }
-}
-
-// MARK: - Integration Tests
-
-final class ResourceLoadingIntegrationTests: XCTestCase {
-    
-    func testAIProviderDisplayMetadataAreValid() {
-        // Ensure all providers have valid display names and logo image names for UI
-        for provider in AIProvider.allCases {
-            XCTAssertFalse(provider.displayName.isEmpty, "\(provider) should have a non-empty display name")
-            XCTAssertFalse(provider.logoImageName.isEmpty, "\(provider) should have a non-empty logo image name")
-        }
+        XCTAssertEqual(controller.activity, .renaming)
     }
 }

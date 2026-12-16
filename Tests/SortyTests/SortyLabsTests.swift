@@ -1,10 +1,3 @@
-//
-//  SortyLabsTests.swift
-//  SortyTests
-//
-//  Project clusters and expiring files (Labs).
-//
-
 import Foundation
 import XCTest
 @testable import SortyAI
@@ -26,56 +19,58 @@ final class SortyLabsTests: XCTestCase {
         try? FileManager.default.removeItem(at: tempDirectory)
     }
 
-    // MARK: - Project Detection
-
-    func testClustersNeedSharedWordAcrossFileKinds() {
+    func testProjectClusterAndRootDetection() throws {
         let files = [
-            file("Tokyo-Day1.jpg"), file("Tokyo-Day2.heic"), file("Tokyo Hotel Booking.pdf"),
-            file("invoice-1.pdf"), file("invoice-2.pdf"), file("invoice-3.pdf"),
-            file("IMG_0001.jpg"), file("IMG_0002.jpg"), file("IMG_0003.png"),
-        ]
+            "Tokyo-Day1.jpg", "Tokyo-Day2.heic", "Tokyo Hotel Booking.pdf",
+            "invoice-1.pdf", "invoice-2.pdf", "invoice-3.pdf",
+            "IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.png"
+        ].map { name -> FileItem in
+            let url = URL(fileURLWithPath: "/tmp/\(name)")
+            return FileItem(path: url.path, name: url.deletingPathExtension().lastPathComponent, extension: url.pathExtension)
+        }
         let clusters = ProjectClusterDetector.detect(in: files)
         XCTAssertEqual(clusters.map(\.label), ["tokyo"])
         XCTAssertEqual(clusters.first?.fileNames.count, 3)
-    }
 
-    func testProjectRootsAreRecognizedByMarkers() throws {
         let repo = tempDirectory.appendingPathComponent("App", isDirectory: true)
         try FileManager.default.createDirectory(at: repo.appendingPathComponent(".git"), withIntermediateDirectories: true)
         let plain = tempDirectory.appendingPathComponent("Photos", isDirectory: true)
         try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
-
         XCTAssertTrue(ProjectFolderDetector.isProjectRoot(repo))
         XCTAssertFalse(ProjectFolderDetector.isProjectRoot(plain))
     }
 
-    // MARK: - Expiring Files
-
-    func testOnlyShortLivedKindsExpireAutomatically() {
+    func testExpiringFilesKindsMarksRecentlyOpenedAndKeepKey() throws {
         XCTAssertEqual(ExpiringFilesManager.reasonForKind(of: URL(fileURLWithPath: "/x/Setup.dmg")), .installer)
         XCTAssertEqual(ExpiringFilesManager.reasonForKind(of: URL(fileURLWithPath: "/x/Archive.zip")), .archive)
         XCTAssertEqual(ExpiringFilesManager.reasonForKind(of: URL(fileURLWithPath: "/x/Screenshot 1.png")), .screenshot)
         XCTAssertNil(ExpiringFilesManager.reasonForKind(of: URL(fileURLWithPath: "/x/Report.pdf")))
-    }
 
-    func testMarkedFilesExpireRegardlessOfKind() {
-        let url = tempDirectory.appendingPathComponent("Notes.txt")
-        FileManager.default.createFile(atPath: url.path, contents: Data("x".utf8))
-        let candidates = ExpiringFilesManager.scan(
+        let notes = tempDirectory.appendingPathComponent("Notes.txt")
+        FileManager.default.createFile(atPath: notes.path, contents: Data("x".utf8))
+        let marked = ExpiringFilesManager.scan(
             folders: [tempDirectory],
             cutoff: Date().addingTimeInterval(-14 * 86_400),
             kept: [],
-            marks: [ExpiringFilesManager.key(for: url): Date().addingTimeInterval(-60)]
+            marks: [ExpiringFilesManager.key(for: notes): Date().addingTimeInterval(-60)]
         )
-        XCTAssertEqual(candidates.map(\.reason), [.markedByYou])
-    }
+        XCTAssertEqual(marked.map(\.reason), [.markedByYou])
 
-    private func file(_ name: String) -> FileItem {
-        let url = URL(fileURLWithPath: "/tmp/\(name)")
-        return FileItem(path: url.path, name: url.deletingPathExtension().lastPathComponent, extension: url.pathExtension)
-    }
+        try FileManager.default.removeItem(at: notes)
+        let shot = tempDirectory.appendingPathComponent("Screenshot 1.png")
+        FileManager.default.createFile(atPath: shot.path, contents: Data("x".utf8))
+        let cutoff = Date().addingTimeInterval(3_600)
 
-    // MARK: - Finished Downloads
+        let candidate = try XCTUnwrap(ExpiringFilesManager.scan(folders: [tempDirectory], cutoff: cutoff, kept: [], marks: [:]).first)
+        XCTAssertEqual(candidate.reason, .screenshot)
+
+        let openedLater = FileSignals(lastOpened: { _ in cutoff.addingTimeInterval(60) }, isScreenCapture: { _ in false })
+        XCTAssertTrue(ExpiringFilesManager.scan(folders: [tempDirectory], cutoff: cutoff, kept: [], marks: [:], signals: openedLater).isEmpty)
+        XCTAssertTrue(ExpiringFilesManager.scan(folders: [tempDirectory], cutoff: cutoff, kept: [candidate.keepKey], marks: [:]).isEmpty)
+
+        let otherCopy = ExpiringFilesManager.keepKey(for: shot, added: candidate.dateAdded.addingTimeInterval(-86_400))
+        XCTAssertEqual(ExpiringFilesManager.scan(folders: [tempDirectory], cutoff: cutoff, kept: [otherCopy], marks: [:]).count, 1)
+    }
 
     func testFinishedDownloadsNeedAnOpenAndAMatchingResult() throws {
         let added = Date().addingTimeInterval(-3_600)
@@ -88,44 +83,16 @@ final class SortyLabsTests: XCTestCase {
 
         XCTAssertEqual(FinishedDownloadDetector.productName(of: dmg), "slack")
 
-        let detector = FinishedDownloadDetector(
-            installedApps: [.init(name: "Slack", added: Date())]
-        ) { $0 == untouched ? nil : Date() }
+        let detector = FinishedDownloadDetector(installedApps: [.init(name: "Slack", added: Date())]) { $0 == untouched ? nil : Date() }
         XCTAssertEqual(detector.reason(for: dmg, addedOn: added, siblings: []), .installed)
         XCTAssertEqual(detector.reason(for: zip, addedOn: added, siblings: [zip, folder]), .extracted)
         XCTAssertNil(detector.reason(for: zip, addedOn: added, siblings: [zip]))
-        // Another archive with the same name isn't an extraction, and neither is a folder older than the download.
         XCTAssertNil(detector.reason(for: zip, addedOn: added, siblings: [zip, otherArchive]))
         XCTAssertNil(detector.reason(for: zip, addedOn: Date().addingTimeInterval(3_600), siblings: [zip, folder]))
         XCTAssertNil(detector.reason(for: untouched, addedOn: added, siblings: [untouched, folder]))
 
-        let olderApp = FinishedDownloadDetector(
-            installedApps: [.init(name: "Slack", added: added.addingTimeInterval(-86_400))]
-        ) { _ in Date() }
+        let olderApp = FinishedDownloadDetector(installedApps: [.init(name: "Slack", added: added.addingTimeInterval(-86_400))]) { _ in Date() }
         XCTAssertNil(olderApp.reason(for: dmg, addedOn: added, siblings: []))
         XCTAssertFalse(FinishedDownloadDetector.namesMatch("archiver", "Arc"))
-    }
-
-    func testRecentlyOpenedFilesWaitAndKeepSticksToOneCopy() throws {
-        let url = tempDirectory.appendingPathComponent("Screenshot 1.png")
-        FileManager.default.createFile(atPath: url.path, contents: Data("x".utf8))
-        let cutoff = Date().addingTimeInterval(3_600)
-
-        let due = ExpiringFilesManager.scan(folders: [tempDirectory], cutoff: cutoff, kept: [], marks: [:])
-        let candidate = try XCTUnwrap(due.first)
-        XCTAssertEqual(candidate.reason, .screenshot)
-
-        let openedLater = FileSignals(lastOpened: { _ in cutoff.addingTimeInterval(60) }, isScreenCapture: { _ in false })
-        XCTAssertTrue(ExpiringFilesManager.scan(
-            folders: [tempDirectory], cutoff: cutoff, kept: [], marks: [:], signals: openedLater
-        ).isEmpty)
-
-        XCTAssertTrue(ExpiringFilesManager.scan(
-            folders: [tempDirectory], cutoff: cutoff, kept: [candidate.keepKey], marks: [:]
-        ).isEmpty)
-        let otherCopy = ExpiringFilesManager.keepKey(for: url, added: candidate.dateAdded.addingTimeInterval(-86_400))
-        XCTAssertEqual(ExpiringFilesManager.scan(
-            folders: [tempDirectory], cutoff: cutoff, kept: [otherCopy], marks: [:]
-        ).count, 1)
     }
 }

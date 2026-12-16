@@ -1,6 +1,6 @@
 import XCTest
-@testable import SortyLib
 @testable import SortyCore
+@testable import SortyLib
 
 @MainActor
 final class WindowSessionTests: XCTestCase {
@@ -38,90 +38,50 @@ final class WindowSessionTests: XCTestCase {
         learningsManager = nil
     }
 
-    func testExternalDeeplinkDeduplicatesRapidCalls() {
-        let url = URL(string: "sorty://watched?action=add&path=/tmp/test")!
-        XCTAssertTrue(ExternalDeeplinkDeduper.shouldHandle(url))
-        XCTAssertFalse(ExternalDeeplinkDeduper.shouldHandle(url))
-    }
+    func testWindowSessionSharingDeduperAndScopedNotifications() {
+        let dedupeURL = URL(string: "sorty://watched?action=add&path=/tmp/test")!
+        XCTAssertTrue(ExternalDeeplinkDeduper.shouldHandle(dedupeURL))
+        XCTAssertFalse(ExternalDeeplinkDeduper.shouldHandle(dedupeURL))
 
-    func testWindowSessionUsesInjectedSharedUpdateManager() {
         let updateManager = SparkleUpdateManager()
-        let session = WindowSession(updateManager: updateManager)
+        let sharedSession = WindowSession(updateManager: updateManager)
+        XCTAssertTrue(sharedSession.appState.updateManager === updateManager)
+        XCTAssertEqual(sharedSession.appState.windowSessionID, sharedSession.id)
 
-        XCTAssertTrue(session.appState.updateManager === updateManager)
-        XCTAssertEqual(session.appState.windowSessionID, session.id)
-    }
-
-    func testWindowSessionUsesInjectedSharedHistory() {
         let suiteName = "WindowSessionHistoryTests-\(UUID().uuidString)"
-        let userDefaults = UserDefaults(suiteName: suiteName)!
-        let storageDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(suiteName, isDirectory: true)
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let storageDir = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
         defer {
-            userDefaults.removePersistentDomain(forName: suiteName)
-            try? FileManager.default.removeItem(at: storageDirectory)
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: storageDir)
         }
-        let history = OrganizationHistory(
-            userDefaults: userDefaults,
-            storageDirectory: storageDirectory
-        )
+        let history = OrganizationHistory(userDefaults: defaults, storageDirectory: storageDir)
+        XCTAssertTrue(WindowSession(history: history).organizer.history === history)
+        XCTAssertTrue(WindowSession(history: history).organizer.history === history)
 
-        let firstSession = WindowSession(history: history)
-        let secondSession = WindowSession(history: history)
-
-        XCTAssertTrue(firstSession.organizer.history === history)
-        XCTAssertTrue(secondSession.organizer.history === history)
-    }
-
-    func testWindowScopedNotificationMatchesOnlyTargetWindowSession() {
-        let targetSessionID = UUID()
-        let otherSessionID = UUID()
-        let notification = Notification(
+        let targetID = UUID()
+        let otherID = UUID()
+        let scopedNote = Notification(
             name: .importLearningsProfile,
             object: nil,
-            userInfo: MainWindowRouter.scopedUserInfo(targetSessionID: targetSessionID)
+            userInfo: MainWindowRouter.scopedUserInfo(targetSessionID: targetID)
         )
+        XCTAssertTrue(scopedNote.targetsWindowSession(targetID))
+        XCTAssertFalse(scopedNote.targetsWindowSession(otherID))
 
-        XCTAssertTrue(notification.targetsWindowSession(targetSessionID))
-        XCTAssertFalse(notification.targetsWindowSession(otherSessionID))
-    }
-
-    func testImportLearningsProfilePostsTargetedNotification() {
-        final class TargetCapture: @unchecked Sendable {
-            var value: String?
-        }
-
-        let targetSessionID = UUID()
-        let defaultsSuiteName = "WindowSessionTests-\(UUID().uuidString)"
-        let userDefaults = UserDefaults(suiteName: defaultsSuiteName)!
-        defer {
-            userDefaults.removePersistentDomain(forName: defaultsSuiteName)
-        }
-
-        let appState = AppState(
-            windowSessionID: targetSessionID,
-            updateManager: SparkleUpdateManager(),
-            userDefaults: userDefaults
-        )
-
-        let expectation = expectation(description: "import notification posted")
+        final class TargetCapture: @unchecked Sendable { var value: String? }
+        let appState = AppState(windowSessionID: targetID, updateManager: updateManager, userDefaults: defaults)
+        let exp = expectation(description: "import notification")
         let capture = TargetCapture()
-        let observer = NotificationCenter.default.addObserver(
-            forName: .importLearningsProfile,
-            object: nil,
-            queue: .main
-        ) { notification in
-            capture.value = notification.userInfo?[WindowRoutingUserInfoKey.targetSessionID] as? String
-            expectation.fulfill()
+        let observer = NotificationCenter.default.addObserver(forName: .importLearningsProfile, object: nil, queue: .main) { note in
+            capture.value = note.userInfo?[WindowRoutingUserInfoKey.targetSessionID] as? String
+            exp.fulfill()
         }
-        defer {
-            NotificationCenter.default.removeObserver(observer)
-        }
+        defer { NotificationCenter.default.removeObserver(observer) }
 
         appState.importLearningsProfile()
-
-        wait(for: [expectation], timeout: 1.0)
-        XCTAssertEqual(capture.value, targetSessionID.uuidString)
+        wait(for: [exp], timeout: 1.0)
+        XCTAssertEqual(capture.value, targetID.uuidString)
     }
 
     func testExternalAutostartLinksNeverPrepareOrganization() async throws {
@@ -129,11 +89,11 @@ final class WindowSessionTests: XCTestCase {
             .appendingPathComponent("sorty-scan-deeplink-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
+
         session.appState.organizer = session.organizer
         var preparationCount = 0
-        session.appState.prepareManualOrganizationAction = { _ in
-            preparationCount += 1
-        }
+        session.appState.prepareManualOrganizationAction = { _ in preparationCount += 1 }
+
         for rawURL in [
             "sorty://scan?path=\(directory.path)",
             "sorty://organize?path=\(directory.path)&autostart=true",
@@ -144,79 +104,57 @@ final class WindowSessionTests: XCTestCase {
             DeeplinkHandler.shared.clearPending()
             XCTAssertEqual(session.appState.selectedDirectory?.standardizedFileURL, directory.standardizedFileURL)
         }
-        // Beyond the old delayed-start deadline: neither explicit nor retained
-        // folder selection grants permission to prepare a provider request.
+
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(preparationCount, 0)
         XCTAssertEqual(session.appState.currentView, .organize)
     }
 
-    func testWatchedAddDeeplinkRejectsMissingFolder() {
-        let missingPath = "/tmp/sorty-missing-\(UUID().uuidString)"
-
-        handle(.watched(action: "add", path: missingPath))
-
+    func testWatchedExclusionsAndLearningsDeeplinkSafety() throws {
+        // Missing watched folder is rejected.
+        handle(.watched(action: "add", path: "/tmp/sorty-missing-\(UUID().uuidString)"))
         XCTAssertEqual(session.appState.currentView, .watchedFolders)
         XCTAssertTrue(watchedFoldersManager.folders.isEmpty)
         XCTAssertNil(session.appState.highlightedWatchedFolderID)
-    }
 
-    func testWatchedAddDeeplinkCreatesDisabledReviewOnlyFolder() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sorty-watch-deeplink-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        // New watched folder is created disabled and review-only.
+        let newDir = FileManager.default.temporaryDirectory.appendingPathComponent("sorty-watch-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: newDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: newDir) }
 
-        handle(.watched(action: "add", path: directory.path))
+        handle(.watched(action: "add", path: newDir.path))
+        let created = try XCTUnwrap(watchedFoldersManager.folders.first)
+        XCTAssertEqual(created.path, newDir.standardizedFileURL.path)
+        XCTAssertEqual(session.appState.highlightedWatchedFolderID, created.id)
+        XCTAssertFalse(created.isEnabled)
+        XCTAssertFalse(created.autoOrganize)
+        XCTAssertEqual(created.effectiveApplyPolicy, .notifyAndReview)
 
-        XCTAssertEqual(session.appState.currentView, .watchedFolders)
-        XCTAssertEqual(watchedFoldersManager.folders.map(\.path), [directory.standardizedFileURL.path])
-        XCTAssertEqual(session.appState.highlightedWatchedFolderID, watchedFoldersManager.folders.first?.id)
-        let folder = try XCTUnwrap(watchedFoldersManager.folders.first)
-        XCTAssertFalse(folder.isEnabled)
-        XCTAssertFalse(folder.autoOrganize)
-        XCTAssertEqual(folder.effectiveApplyPolicy, .notifyAndReview)
-    }
-
-    func testWatchedAddDeeplinkHighlightsExistingStandardizedPath() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sorty-watch-duplicate-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let existingFolder = WatchedFolder(path: directory.standardizedFileURL.path)
-        watchedFoldersManager.addFolder(existingFolder)
-
-        handle(.watched(action: "add", path: directory.appendingPathComponent(".").path))
-
+        // Existing watched folder is highlighted via standardized path without resetting policy.
+        watchedFoldersManager.clearAll()
+        let existing = WatchedFolder(path: newDir.standardizedFileURL.path)
+        watchedFoldersManager.addFolder(existing)
+        handle(.watched(action: "add", path: newDir.appendingPathComponent(".").path))
         XCTAssertEqual(watchedFoldersManager.folders.count, 1)
-        XCTAssertEqual(watchedFoldersManager.folders.first?.path, directory.standardizedFileURL.path)
-        XCTAssertEqual(session.appState.highlightedWatchedFolderID, existingFolder.id)
+        XCTAssertEqual(session.appState.highlightedWatchedFolderID, existing.id)
         XCTAssertTrue(watchedFoldersManager.folders[0].isEnabled)
         XCTAssertEqual(watchedFoldersManager.folders[0].effectiveApplyPolicy, .autoApply)
-    }
 
-    func testExclusionsAddDeeplinkSavesRuleTurnedOff() throws {
+        // Exclusion rule added via deeplink is saved disabled.
         let pattern = "sorty-link-pattern-\(UUID().uuidString)"
-
         handle(.exclusions(action: "add", pattern: "  \(pattern)  "))
-
         let rule = try XCTUnwrap(exclusionRules.rules.first { $0.pattern == pattern })
         defer { exclusionRules.removeRule(rule) }
         XCTAssertFalse(rule.isEnabled)
         XCTAssertEqual(session.appState.currentView, .exclusions)
-    }
 
-    func testLearningsClearDeeplinkRequiresDeletionConfirmation() {
+        // Learnings clear requires explicit deletion confirmation.
         handle(.learnings(action: .clear, project: nil))
-
         XCTAssertEqual(session.appState.currentView, .learnings)
         XCTAssertTrue(session.appState.showDeleteUsageDataConfirmation)
     }
 
     func testSettingsSectionRoutingAppliesExpectedViewAndFocus() async {
-        // (input section, expected settings section after yield). Rows run in
-        // order on one session so the unknown/nil rows prove clearing a
-        // previously applied selection.
         let rows: [(String?, SettingsCategory?)] = [
             ("provider", .provider),
             ("watched", .automation),
@@ -225,13 +163,11 @@ final class WindowSessionTests: XCTestCase {
             ("storage-locations", .rules),
             ("totally-unknown-section", nil),
             ("provider", .provider),
-            (nil, nil),
+            (nil, nil)
         ]
-
         for (section, expected) in rows {
             handle(.settings(section: section))
-
-            await spinMainActor()
+            for _ in 0..<6 { await Task.yield() }
             XCTAssertEqual(session.appState.currentView, .settings)
             XCTAssertEqual(session.appState.selectedSettingsSection, expected)
             XCTAssertNil(session.appState.settingsFocusTarget)
@@ -249,11 +185,5 @@ final class WindowSessionTests: XCTestCase {
             storageLocationsManager: storageLocationsManager,
             learningsManager: learningsManager
         )
-    }
-
-    private func spinMainActor(iterations: Int = 6) async {
-        for _ in 0..<iterations {
-            await Task.yield()
-        }
     }
 }

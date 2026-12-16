@@ -1,11 +1,10 @@
 import XCTest
-@testable import SortyOrganizer
-@testable import SortyLib
 @testable import SortyCore
+@testable import SortyLib
+@testable import SortyOrganizer
 
-/// Restart recovery for a Full Disk Access relaunch: the manual folder and its
-/// ready preview must survive, interruptions must restore the folder without
-/// auto-reapplying, and stale or corrupt snapshots must be discarded.
+/// Restart recovery for Full Disk Access relaunch: ready/completed/interrupted sessions,
+/// legacy prompt-marker sanitization, write coalescing, and stale/corrupt snapshot guards.
 @MainActor
 final class ManualSessionRestoreTests: XCTestCase {
     private var tempDirectory: URL!
@@ -32,42 +31,65 @@ final class ManualSessionRestoreTests: XCTestCase {
     }
 
     private func makePlan() -> OrganizationPlan {
-        OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: "Receipts", files: [])],
-            notes: "test plan"
-        )
+        OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Receipts", files: [])], notes: "test plan")
     }
 
-    func testReadyPlanRoundTripsWithDirectoryAndState() async {
-        let organizer = makeOrganizer()
+    func testStateRoundTripsSelectedDirectoryResetAndDisabledDefault() async {
+        // Disabled by default.
+        let defaultOrg = FolderOrganizer()
+        XCTAssertFalse(defaultOrg.isManualSessionPersistenceEnabled)
+        defaultOrg.persistManualSession(directory: tempDirectory, plan: makePlan(), stateHint: .ready, instructions: "")
+        let defaultRestored = await defaultOrg.restorePersistedManualSession()
+        XCTAssertNil(defaultRestored)
+
+        // Ready plan round-trips with directory, state, and instructions; reset clears file.
         let plan = makePlan()
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: plan,
-            stateHint: .ready,
-            instructions: "sort receipts"
-        )
+        let writer = makeOrganizer()
+        writer.persistManualSession(directory: tempDirectory, plan: plan, stateHint: .ready, instructions: "sort receipts")
+        let ready = makeOrganizer()
+        let restoredReady = await ready.restorePersistedManualSession()
+        XCTAssertEqual(restoredReady?.standardizedFileURL.path, tempDirectory.standardizedFileURL.path)
+        XCTAssertEqual(ready.currentDirectory?.standardizedFileURL.path, tempDirectory.standardizedFileURL.path)
+        XCTAssertEqual(ready.currentPlan?.id, plan.id)
+        XCTAssertEqual(ready.state, .ready)
+        XCTAssertEqual(ready.customInstructions, "sort receipts")
 
-        let relaunched = makeOrganizer()
-        let restored = await relaunched.restorePersistedManualSession()
+        writer.reset()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sessionURL.path))
+        let afterReset = await makeOrganizer().restorePersistedManualSession()
+        XCTAssertNil(afterReset)
 
-        XCTAssertEqual(restored?.standardizedFileURL.path, tempDirectory.standardizedFileURL.path)
-        XCTAssertEqual(relaunched.currentDirectory?.standardizedFileURL.path, tempDirectory.standardizedFileURL.path)
-        XCTAssertEqual(relaunched.currentPlan?.id, plan.id)
-        XCTAssertEqual(relaunched.state, .ready)
-        XCTAssertEqual(relaunched.customInstructions, "sort receipts")
+        // Interrupted, completed, and selected-directory-only states.
+        writer.persistManualSession(directory: tempDirectory, plan: nil, stateHint: .interrupted, instructions: "")
+        let interrupted = makeOrganizer()
+        let restoredInterrupted = await interrupted.restorePersistedManualSession()
+        XCTAssertNotNil(restoredInterrupted)
+        XCTAssertNil(interrupted.currentPlan)
+        XCTAssertEqual(interrupted.state, .idle)
+
+        writer.persistManualSession(directory: tempDirectory, plan: plan, stateHint: .completed, instructions: "")
+        let completed = makeOrganizer()
+        _ = await completed.restorePersistedManualSession()
+        XCTAssertEqual(completed.state, .completed)
+        XCTAssertEqual(completed.currentPlan?.id, plan.id)
+
+        writer.persistSelectedDirectoryForRestart(tempDirectory)
+        let dirOnly = makeOrganizer()
+        let restoredDirOnly = await dirOnly.restorePersistedManualSession()
+        XCTAssertNotNil(restoredDirOnly)
+        XCTAssertNil(dirOnly.currentPlan)
+        XCTAssertEqual(dirOnly.state, .idle)
     }
 
-    func testReadyRunRestoresOnlyDirectUserInstructions() async throws {
+    func testLiveOrganizeRunAndLegacyVsVersionedInstructionSanitization() async throws {
+        // Live organize run saves only direct user instructions; reset keeps user instructions intact.
         let organizer = makeOrganizer()
         try Data("Receipt".utf8).write(to: tempDirectory.appendingPathComponent("receipt.txt"))
         let config = AIConfig(provider: .openAI, apiKey: "test", model: "gpt-4o")
         try await organizer.configure(with: config)
         let client = MockAIClient(config: config)
         await client.setHandler { files in
-            OrganizationPlan(suggestions: [FolderSuggestion(
-                folderName: "Receipts", files: files, reasoning: "Receipt records"
-            )])
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Receipts", files: files, reasoning: "Receipts")])
         }
         organizer.setAIClientForTesting(client)
         try await organizer.organize(directory: tempDirectory, customPrompt: "sort receipts")
@@ -78,11 +100,10 @@ final class ManualSessionRestoreTests: XCTestCase {
         XCTAssertEqual(relaunched.state, .ready)
         relaunched.reset()
         XCTAssertEqual(relaunched.customInstructions, "sort receipts")
-    }
 
-    func testLegacyRequestSnapshotsRecoverUserTextWithoutGeneratedContext() async throws {
+        // Legacy unversioned snapshots strip generated context blocks; versioned snapshots preserve literal markers.
         let exclusion = "IMPORTANT: The following patterns are STRICTLY EXCLUDED and must NOT be moved, renamed, or modified:"
-        let cases: [(String, String)] = [
+        let legacyCases: [(String, String)] = [
             ("<user_instructions>\nsort receipts\n</user_instructions>\n\n" + exclusion + "\n- private", "sort receipts"),
             ("<user_instructions>\n<user_instructions>\nsort receipts\n</user_instructions>\n" + exclusion + "\n</user_instructions>", "sort receipts"),
             ("<user_instructions>\n" + exclusion + "\n- private\n</user_instructions>", ""),
@@ -92,181 +113,60 @@ final class ManualSessionRestoreTests: XCTestCase {
             ("DUPLICATE FILES DETECTED:\nInternal duplicate list", ""),
             ("sort receipts", "sort receipts")
         ]
-        for (leaked, expected) in cases {
-            let organizer = makeOrganizer()
-            organizer.persistManualSession(directory: tempDirectory, plan: makePlan(), stateHint: .ready, instructions: leaked)
+        for (leaked, expected) in legacyCases {
+            let writer = makeOrganizer()
+            writer.persistManualSession(directory: tempDirectory, plan: makePlan(), stateHint: .ready, instructions: leaked)
             var snapshot = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: sessionURL)) as? [String: Any])
             snapshot.removeValue(forKey: "instructionsFormatVersion")
             try JSONSerialization.data(withJSONObject: snapshot).write(to: sessionURL)
 
-            let relaunched = makeOrganizer()
-            _ = await relaunched.restorePersistedManualSession()
-            XCTAssertEqual(relaunched.customInstructions, expected)
+            let reader = makeOrganizer()
+            _ = await reader.restorePersistedManualSession()
+            XCTAssertEqual(reader.customInstructions, expected)
         }
+
+        let literalMarkers = "  Keep <user_instructions> as a filename.\n## SOURCE FOLDER CONTEXT is my folder name.  "
+        let versionedWriter = makeOrganizer()
+        versionedWriter.persistManualSession(directory: tempDirectory, plan: makePlan(), stateHint: .ready, instructions: literalMarkers)
+        let versionedReader = makeOrganizer()
+        _ = await versionedReader.restorePersistedManualSession()
+        XCTAssertEqual(versionedReader.customInstructions, literalMarkers)
     }
 
-    func testVersionedSnapshotsPreserveLiteralPromptMarkers() async {
-        let instructions = "  Keep <user_instructions> as a filename.\n## SOURCE FOLDER CONTEXT is my folder name.  "
-        let organizer = makeOrganizer()
-        organizer.persistManualSession(directory: tempDirectory, plan: makePlan(), stateHint: .ready, instructions: instructions)
-        let relaunched = makeOrganizer()
-        _ = await relaunched.restorePersistedManualSession()
-        XCTAssertEqual(relaunched.customInstructions, instructions)
-    }
-
-    func testInterruptedRestoresFolderWithoutPlanOrWork() async {
-        let organizer = makeOrganizer()
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: nil,
-            stateHint: .interrupted,
-            instructions: ""
-        )
-
-        let relaunched = makeOrganizer()
-        let restored = await relaunched.restorePersistedManualSession()
-
-        XCTAssertNotNil(restored)
-        XCTAssertEqual(relaunched.currentDirectory?.standardizedFileURL.path, tempDirectory.standardizedFileURL.path)
-        XCTAssertNil(relaunched.currentPlan)
-        XCTAssertEqual(relaunched.state, .idle)
-    }
-
-    func testCompletedPlanRestoresCompletedState() async {
+    func testCoalescingMissingDirectoryActiveWorkGuardAndCorruptSnapshot() async throws {
         let organizer = makeOrganizer()
         let plan = makePlan()
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: plan,
-            stateHint: .completed,
-            instructions: ""
-        )
-
-        let relaunched = makeOrganizer()
-        _ = await relaunched.restorePersistedManualSession()
-
-        XCTAssertEqual(relaunched.state, .completed)
-        XCTAssertEqual(relaunched.currentPlan?.id, plan.id)
-    }
-
-    func testResetClearsPersistedSession() async {
-        let organizer = makeOrganizer()
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: makePlan(),
-            stateHint: .ready,
-            instructions: ""
-        )
-        XCTAssertTrue(FileManager.default.fileExists(atPath: sessionURL.path))
-
-        organizer.reset()
-
-        XCTAssertFalse(FileManager.default.fileExists(atPath: sessionURL.path))
-        let relaunched = makeOrganizer()
-        let restoredAfterReset = await relaunched.restorePersistedManualSession()
-        XCTAssertNil(restoredAfterReset)
-    }
-
-    func testSelectedDirectoryPersistsWithoutPlan() async {
-        let organizer = makeOrganizer()
-        organizer.persistSelectedDirectoryForRestart(tempDirectory)
-
-        let relaunched = makeOrganizer()
-        let restored = await relaunched.restorePersistedManualSession()
-
-        XCTAssertNotNil(restored)
-        XCTAssertNil(relaunched.currentPlan)
-        XCTAssertEqual(relaunched.state, .idle)
-    }
-
-    func testSnapshotWriteCoalescing() async throws {
-        let organizer = makeOrganizer()
-        let plan = makePlan()
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: plan,
-            stateHint: .ready,
-            instructions: "sort receipts"
-        )
+        organizer.persistManualSession(directory: tempDirectory, plan: plan, stateHint: .ready, instructions: "sort receipts")
         let firstData = try Data(contentsOf: sessionURL)
 
-        // Unchanged snapshot must not rewrite the session file.
         try await Task.sleep(for: .milliseconds(20))
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: plan,
-            stateHint: .ready,
-            instructions: "sort receipts"
-        )
-
+        organizer.persistManualSession(directory: tempDirectory, plan: plan, stateHint: .ready, instructions: "sort receipts")
         XCTAssertEqual(try Data(contentsOf: sessionURL), firstData)
 
-        // Changed snapshot must rewrite the session file.
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: plan,
-            stateHint: .completed,
-            instructions: "sort receipts"
-        )
-
+        organizer.persistManualSession(directory: tempDirectory, plan: plan, stateHint: .completed, instructions: "sort receipts")
         XCTAssertNotEqual(try Data(contentsOf: sessionURL), firstData)
-    }
 
-    func testRestoreDiscardsMissingDirectory() async {
+        // Restore must not clobber active work.
+        let active = makeOrganizer()
+        active.currentDirectory = tempDirectory
+        let clobbered = await active.restorePersistedManualSession()
+        XCTAssertNil(clobbered)
+        XCTAssertNil(active.currentPlan)
+
+        // Missing directory discards snapshot file.
         let missing = tempDirectory.appendingPathComponent("gone-\(UUID().uuidString)")
-        let organizer = makeOrganizer()
-        organizer.persistManualSession(
-            directory: missing,
-            plan: makePlan(),
-            stateHint: .ready,
-            instructions: ""
-        )
-
-        let relaunched = makeOrganizer()
-        let restored = await relaunched.restorePersistedManualSession()
-
-        XCTAssertNil(restored)
-        XCTAssertNil(relaunched.currentDirectory)
-        XCTAssertNil(relaunched.currentPlan)
+        organizer.persistManualSession(directory: missing, plan: makePlan(), stateHint: .ready, instructions: "")
+        let missingReader = makeOrganizer()
+        let restoredMissing = await missingReader.restorePersistedManualSession()
+        XCTAssertNil(restoredMissing)
+        XCTAssertNil(missingReader.currentDirectory)
         XCTAssertFalse(FileManager.default.fileExists(atPath: sessionURL.path))
-    }
 
-    func testRestoreDoesNotClobberActiveWork() async {
-        let organizer = makeOrganizer()
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: makePlan(),
-            stateHint: .ready,
-            instructions: ""
-        )
-
-        let relaunched = makeOrganizer()
-        relaunched.currentDirectory = tempDirectory
-        let restored = await relaunched.restorePersistedManualSession()
-
-        XCTAssertNil(restored)
-        XCTAssertNil(relaunched.currentPlan)
-    }
-
-    func testCorruptSnapshotReturnsNil() async {
-        try? Data("not-json".utf8).write(to: sessionURL)
-        let relaunched = makeOrganizer()
-        let restored = await relaunched.restorePersistedManualSession()
-
-        XCTAssertNil(restored)
-        XCTAssertNil(relaunched.currentDirectory)
-    }
-
-    func testPersistenceDisabledByDefault() async {
-        let organizer = FolderOrganizer()
-        XCTAssertFalse(organizer.isManualSessionPersistenceEnabled)
-        organizer.persistManualSession(
-            directory: tempDirectory,
-            plan: makePlan(),
-            stateHint: .ready,
-            instructions: ""
-        )
-        let restored = await organizer.restorePersistedManualSession()
-        XCTAssertNil(restored)
+        // Corrupt JSON returns nil cleanly.
+        try Data("not-json".utf8).write(to: sessionURL)
+        let corruptReader = makeOrganizer()
+        let restoredCorrupt = await corruptReader.restorePersistedManualSession()
+        XCTAssertNil(restoredCorrupt)
+        XCTAssertNil(corruptReader.currentDirectory)
     }
 }

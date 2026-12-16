@@ -309,4 +309,33 @@ class HistoryTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(small.components(separatedBy: sep).last?.count ?? 0, 4)
         XCTAssertGreaterThanOrEqual(standard.components(separatedBy: sep).last?.count ?? 0, 2)
     }
+
+    func testWidgetSnapshotSummarizesRecentActivity() {
+        let newer = OrganizationHistoryEntry(timestamp: Date(timeIntervalSince1970: 200), directoryPath: "/Users/test/Downloads", filesOrganized: 18, foldersCreated: 4, success: true, status: .completed)
+        let older = OrganizationHistoryEntry(timestamp: Date(timeIntervalSince1970: 100), directoryPath: "/Users/test/Desktop", filesOrganized: 3, foldersCreated: 1, success: false, status: .failed, errorMessage: "Boom")
+        let snapshot = SortyWidgetSnapshotStore.makeSnapshot(
+            entries: [older, newer],
+            watchedFolders: [
+                WatchedFolder(path: "/Users/test/Downloads", isEnabled: true, autoOrganize: true),
+                WatchedFolder(path: "/Users/test/Desktop", isEnabled: true, autoOrganize: false),
+                WatchedFolder(path: "/Users/test/Documents", isEnabled: false, autoOrganize: true)
+            ],
+            storageLocations: [
+                StorageLocation(path: "/Volumes/Archive", isEnabled: true),
+                StorageLocation(path: "/Volumes/Cold", isEnabled: false)
+            ],
+            now: Date(timeIntervalSince1970: 300)
+        )
+        XCTAssertEqual(snapshot.generatedAt, Date(timeIntervalSince1970: 300))
+        XCTAssertEqual(snapshot.totalSessions, 2)
+        XCTAssertEqual(snapshot.totalFilesOrganized, 18)
+        XCTAssertEqual(snapshot.successCount, 1)
+        XCTAssertEqual(snapshot.failedCount, 1)
+        XCTAssertEqual(snapshot.activeWatchedFolderCount, 1)
+        XCTAssertEqual(snapshot.enabledStorageLocationCount, 1)
+        XCTAssertEqual(snapshot.lastRunFolderName, "Downloads")
+        XCTAssertEqual(snapshot.lastRunFilesOrganized, 18)
+        XCTAssertEqual(snapshot.lastRunStatus, .completed)
+        XCTAssertEqual(snapshot.lastRunDate, Date(timeIntervalSince1970: 200))
+    }
 }

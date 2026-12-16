@@ -141,27 +141,14 @@ final class DeeplinkTests: XCTestCase {
     // MARK: - Pending-State Side Effects
     
     @MainActor
-    func testUnknownDeeplinkClearsPriorDestination() {
+    func testUnknownOrWrongSchemeClearsPriorDestination() {
         let handler = DeeplinkHandler.shared
-        
-        handler.handle(url: URL(string: "sorty://history")!)
-        XCTAssertEqual(handler.pendingDestination, .history())
-        
-        handler.handle(url: URL(string: "sorty://unknown")!)
-        XCTAssertNil(handler.pendingDestination)
-    }
-    
-    @MainActor
-    func testWrongScheme() {
-        let handler = DeeplinkHandler.shared
-        
-        handler.handle(url: URL(string: "sorty://history")!)
-        XCTAssertEqual(handler.pendingDestination, .history())
-        
-        let url = URL(string: "https://organize")!
-        handler.handle(url: url)
-        
-        XCTAssertNil(handler.pendingDestination)
+        for invalid in ["sorty://unknown", "https://organize"] {
+            handler.handle(url: URL(string: "sorty://history")!)
+            XCTAssertEqual(handler.pendingDestination, .history())
+            handler.handle(url: URL(string: invalid)!)
+            XCTAssertNil(handler.pendingDestination, invalid)
+        }
     }
     
     // MARK: - URL Generation Round-Trip
