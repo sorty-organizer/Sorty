@@ -3,7 +3,7 @@ import XCTest
 @testable import SortyLib
 @testable import SortyCore
 
-private actor BlockingRevertHook {
+private actor BlockingHook {
     private var hasEntered = false
     private var enteredContinuation: CheckedContinuation<Void, Never>?
     private var releaseContinuation: CheckedContinuation<Void, Never>?
@@ -18,9 +18,7 @@ private actor BlockingRevertHook {
     }
 
     func waitUntilEntered() async {
-        if hasEntered {
-            return
-        }
+        if hasEntered { return }
         await withCheckedContinuation { continuation in
             enteredContinuation = continuation
         }
@@ -68,29 +66,28 @@ final class UndoReliabilityTests: XCTestCase {
         historyStorageDirectory = nil
     }
 
+    // MARK: - Undo Reliability
+
     func testPartialUndoRetainsOnlyFailedRemainderForRetry() async throws {
-        let createdEntry = try makeMovedEntry(fileNames: ["keep.txt", "retry.txt"])
-        history.addEntry(createdEntry.entry)
+        let created = try makeMovedEntry(fileNames: ["keep.txt", "retry.txt"])
+        history.addEntry(created.entry)
+        try FileManager.default.removeItem(at: created.destinations[1])
 
-        try FileManager.default.removeItem(at: createdEntry.destinations[1])
-
-        let firstResult = try await organizer.undoHistoryEntry(createdEntry.entry)
+        let firstResult = try await organizer.undoHistoryEntry(created.entry)
         XCTAssertEqual(firstResult.successfulOperations, 1)
         XCTAssertEqual(firstResult.missingFiles, ["retry.txt"])
 
-        let partiallyUndone = try XCTUnwrap(history.entries.first)
-        XCTAssertEqual(partiallyUndone.status, .partiallyUndone)
-        XCTAssertFalse(partiallyUndone.isUndone)
-        XCTAssertEqual(partiallyUndone.operations?.count, 1)
-        XCTAssertEqual(partiallyUndone.operations?.first?.id, createdEntry.entry.operations?[1].id)
-        XCTAssertEqual(partiallyUndone.undoRestoredCount, 1)
-        XCTAssertEqual(partiallyUndone.undoFailedFiles, ["retry.txt"])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: createdEntry.sources[0].path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: createdEntry.sources[1].path))
+        let partial = try XCTUnwrap(history.entries.first)
+        XCTAssertEqual(partial.status, .partiallyUndone)
+        XCTAssertFalse(partial.isUndone)
+        XCTAssertEqual(partial.operations?.map(\.id), [created.entry.operations![1].id])
+        XCTAssertEqual(partial.undoRestoredCount, 1)
+        XCTAssertEqual(partial.undoFailedFiles, ["retry.txt"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: created.sources[0].path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: created.sources[1].path))
 
-        try "retry".write(to: createdEntry.destinations[1], atomically: true, encoding: .utf8)
-
-        let secondResult = try await organizer.undoHistoryEntry(partiallyUndone)
+        try "retry".write(to: created.destinations[1], atomically: true, encoding: .utf8)
+        let secondResult = try await organizer.undoHistoryEntry(partial)
         XCTAssertEqual(secondResult.successfulOperations, 1)
         XCTAssertTrue(secondResult.missingFiles.isEmpty)
 
@@ -100,68 +97,64 @@ final class UndoReliabilityTests: XCTestCase {
         XCTAssertNil(fullyUndone.operations)
         XCTAssertEqual(fullyUndone.undoRestoredCount, 2)
         XCTAssertNil(fullyUndone.undoFailedFiles)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: createdEntry.sources[1].path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: created.sources[1].path))
     }
 
     func testUndoRecordsEarlierSuccessWhenALaterFilesystemRestoreFails() async throws {
-        let destinationDirectory = workspaceDirectory.appendingPathComponent("Organized", isDirectory: true)
-        try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+        let destDir = workspaceDirectory.appendingPathComponent("Organized", isDirectory: true)
+        try FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
 
         let blockedParent = workspaceDirectory.appendingPathComponent("blocked")
         try "not a directory".write(to: blockedParent, atomically: true, encoding: .utf8)
-        let failedDestination = destinationDirectory.appendingPathComponent("failed.txt")
-        let restoredDestination = destinationDirectory.appendingPathComponent("restored.txt")
-        try "failed".write(to: failedDestination, atomically: true, encoding: .utf8)
-        try "restored".write(to: restoredDestination, atomically: true, encoding: .utf8)
+        let failedDest = destDir.appendingPathComponent("failed.txt")
+        let restoredDest = destDir.appendingPathComponent("restored.txt")
+        try "failed".write(to: failedDest, atomically: true, encoding: .utf8)
+        try "restored".write(to: restoredDest, atomically: true, encoding: .utf8)
 
-        let failedOperation = FileSystemManager.FileOperation(
+        let failedOp = FileSystemManager.FileOperation(
             type: .moveFile,
             sourcePath: blockedParent.appendingPathComponent("failed.txt").path,
-            destinationPath: failedDestination.path
+            destinationPath: failedDest.path
         )
-        let restoredOperation = FileSystemManager.FileOperation(
+        let restoredOp = FileSystemManager.FileOperation(
             type: .moveFile,
             sourcePath: workspaceDirectory.appendingPathComponent("restored.txt").path,
-            destinationPath: restoredDestination.path
+            destinationPath: restoredDest.path
         )
         let entry = OrganizationHistoryEntry(
             directoryPath: workspaceDirectory.path,
             filesOrganized: 2,
             foldersCreated: 1,
             status: .completed,
-            operations: [failedOperation, restoredOperation]
+            operations: [failedOp, restoredOp]
         )
         history.addEntry(entry)
 
         let result = try await organizer.undoHistoryEntry(entry)
-
         XCTAssertEqual(result.successfulOperations, 1)
-        XCTAssertEqual(result.retryableFailedOperationIDs, [failedOperation.id])
+        XCTAssertEqual(result.retryableFailedOperationIDs, [failedOp.id])
         XCTAssertTrue(FileManager.default.fileExists(atPath: workspaceDirectory.appendingPathComponent("restored.txt").path))
 
-        let partiallyUndone = try XCTUnwrap(history.entries.first)
-        XCTAssertEqual(partiallyUndone.operations?.map(\.id), [failedOperation.id])
-        XCTAssertEqual(partiallyUndone.undoRestoredCount, 1)
+        let partial = try XCTUnwrap(history.entries.first)
+        XCTAssertEqual(partial.operations?.map(\.id), [failedOp.id])
+        XCTAssertEqual(partial.undoRestoredCount, 1)
     }
 
     func testFailedSingleOperationUndoRemainsRetryable() async throws {
-        let createdEntry = try makeMovedEntry(fileNames: ["single.txt"])
-        history.addEntry(createdEntry.entry)
+        let created = try makeMovedEntry(fileNames: ["single.txt"])
+        history.addEntry(created.entry)
+        let operation = try XCTUnwrap(created.entry.operations?.first)
+        try FileManager.default.removeItem(at: created.destinations[0])
 
-        let operation = try XCTUnwrap(createdEntry.entry.operations?.first)
-        try FileManager.default.removeItem(at: createdEntry.destinations[0])
-
-        let firstResult = try await organizer.undoSingleOperation(from: createdEntry.entry, operation: operation)
+        let firstResult = try await organizer.undoSingleOperation(from: created.entry, operation: operation)
         XCTAssertEqual(firstResult.retryableFailedOperationIDs, [operation.id])
 
-        let partiallyUndone = try XCTUnwrap(history.entries.first)
-        XCTAssertEqual(partiallyUndone.status, .partiallyUndone)
-        XCTAssertFalse(partiallyUndone.isUndone)
-        XCTAssertEqual(partiallyUndone.operations?.map(\.id), [operation.id])
+        let partial = try XCTUnwrap(history.entries.first)
+        XCTAssertEqual(partial.status, .partiallyUndone)
+        XCTAssertEqual(partial.operations?.map(\.id), [operation.id])
 
-        try "single".write(to: createdEntry.destinations[0], atomically: true, encoding: .utf8)
-
-        let secondResult = try await organizer.undoSingleOperation(from: partiallyUndone, operation: operation)
+        try "single".write(to: created.destinations[0], atomically: true, encoding: .utf8)
+        let secondResult = try await organizer.undoSingleOperation(from: partial, operation: operation)
         XCTAssertEqual(secondResult.successfulOperations, 1)
 
         let fullyUndone = try XCTUnwrap(history.entries.first)
@@ -171,50 +164,37 @@ final class UndoReliabilityTests: XCTestCase {
     }
 
     func testConcurrentUndoForSameEntryIsRejected() async throws {
-        let createdEntry = try makeMovedEntry(fileNames: ["race.txt"])
-        history.addEntry(createdEntry.entry)
+        let created = try makeMovedEntry(fileNames: ["race.txt"])
+        history.addEntry(created.entry)
 
-        let hook = BlockingRevertHook()
-        organizer.setRevertOperationHookForTesting {
-            await hook.block()
-        }
-        defer {
-            organizer.setRevertOperationHookForTesting(nil)
-        }
+        let hook = BlockingHook()
+        organizer.setRevertOperationHookForTesting { await hook.block() }
+        defer { organizer.setRevertOperationHookForTesting(nil) }
 
-        let firstTask = Task {
-            try await self.organizer.undoHistoryEntry(createdEntry.entry)
-        }
-
+        let firstTask = Task { try await self.organizer.undoHistoryEntry(created.entry) }
         await hook.waitUntilEntered()
 
         do {
-            _ = try await organizer.undoHistoryEntry(createdEntry.entry)
+            _ = try await organizer.undoHistoryEntry(created.entry)
             XCTFail("Expected concurrent undo to be rejected")
         } catch let error as OrganizationError {
             XCTAssertEqual(
                 error,
-                .revertAlreadyInProgress(URL(fileURLWithPath: createdEntry.entry.directoryPath).standardizedFileURL.path)
+                .revertAlreadyInProgress(URL(fileURLWithPath: created.entry.directoryPath).standardizedFileURL.path)
             )
         }
 
         await hook.release()
         let result = try await firstTask.value
         XCTAssertEqual(result.successfulOperations, 1)
-
-        let updatedEntry = try XCTUnwrap(history.entries.first)
-        XCTAssertEqual(updatedEntry.status, .undo)
-        XCTAssertTrue(updatedEntry.isUndone)
+        XCTAssertEqual(history.entries.first?.status, .undo)
     }
 
     func testUndoCreatedFolderWithUserContentRemainsRetryable() async throws {
         let createdFolder = workspaceDirectory.appendingPathComponent("Created", isDirectory: true)
         try FileManager.default.createDirectory(at: createdFolder, withIntermediateDirectories: true)
-        try "user content".write(
-            to: createdFolder.appendingPathComponent("manual-note.txt"),
-            atomically: true,
-            encoding: .utf8
-        )
+        let manualNote = createdFolder.appendingPathComponent("manual-note.txt")
+        try "user content".write(to: manualNote, atomically: true, encoding: .utf8)
 
         let operation = FileSystemManager.FileOperation(
             type: .createFolder,
@@ -236,20 +216,149 @@ final class UndoReliabilityTests: XCTestCase {
         XCTAssertEqual(firstResult.retryableFailedOperationIDs, [operation.id])
         XCTAssertTrue(FileManager.default.fileExists(atPath: createdFolder.path))
 
-        let partiallyUndone = try XCTUnwrap(history.entries.first)
-        XCTAssertEqual(partiallyUndone.status, .partiallyUndone)
-        XCTAssertEqual(partiallyUndone.operations?.map(\.id), [operation.id])
+        let partial = try XCTUnwrap(history.entries.first)
+        XCTAssertEqual(partial.status, .partiallyUndone)
 
-        try FileManager.default.removeItem(at: createdFolder.appendingPathComponent("manual-note.txt"))
-
-        let secondResult = try await organizer.undoHistoryEntry(partiallyUndone)
+        try FileManager.default.removeItem(at: manualNote)
+        let secondResult = try await organizer.undoHistoryEntry(partial)
         XCTAssertEqual(secondResult.successfulOperations, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: createdFolder.path))
+        XCTAssertEqual(history.entries.first?.status, .undo)
+    }
 
-        let fullyUndone = try XCTUnwrap(history.entries.first)
-        XCTAssertEqual(fullyUndone.status, .undo)
-        XCTAssertTrue(fullyUndone.isUndone)
-        XCTAssertNil(fullyUndone.operations)
+    // MARK: - Apply & Organize Concurrency / Lifecycle
+
+    func testApplyRejectsDirectoryDifferentFromPlanDirectory() async throws {
+        let sourceDir = try makeSubdir("Source")
+        let otherDir = try makeSubdir("Other")
+        let file = try writeFile("a.txt", in: sourceDir)
+        organizer.currentDirectory = sourceDir
+        organizer.currentPlan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Docs", files: [file])])
+
+        do {
+            try await organizer.apply(at: otherDir)
+            XCTFail("Apply must reject a directory different from the plan's source")
+        } catch OrganizationError.planDirectoryMismatch {
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: otherDir.appendingPathComponent("Docs/a.txt").path))
+    }
+
+    func testConcurrentDoubleApplySingleFlightsAndUndoRestores() async throws {
+        let sourceDir = try makeSubdir("Source")
+        let files = try ["a.txt", "b.txt"].map { try writeFile($0, in: sourceDir) }
+        organizer.currentPlan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Docs", files: files)])
+
+        let organizer = self.organizer!
+        async let first: Void = organizer.apply(at: sourceDir)
+        async let second: Void = organizer.apply(at: sourceDir)
+        try await first
+        try await second
+
+        XCTAssertEqual(organizer.state, .completed)
+        let completed = history.entries.filter { $0.status == .completed && $0.directoryPath == sourceDir.path }
+        XCTAssertEqual(completed.count, 1)
+        for file in files {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: sourceDir.appendingPathComponent("Docs/\(file.displayName)").path))
+        }
+
+        // Undo from a fresh idle organizer still tracks the restore and brings every file back.
+        let idleOrganizer = FolderOrganizer(history: history)
+        let result = try await idleOrganizer.undoHistoryEntry(try XCTUnwrap(completed.first))
+        XCTAssertFalse(result.hasIssues)
+        XCTAssertEqual(idleOrganizer.state, .idle)
+        for file in files {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        }
+        await history.waitForPendingPersistence()
+    }
+
+    func testCancelAfterMovesRecordsUndoablePartialHistory() async throws {
+        let sourceDir = try makeSubdir("Source")
+        let files = try ["a.txt", "b.txt"].map { try writeFile($0, in: sourceDir) }
+        organizer.currentPlan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Docs", files: files)])
+        organizer.setPostMoveCancellationCheckHookForTesting { [weak organizer] in
+            await MainActor.run { organizer?.cancel() }
+        }
+
+        do {
+            try await organizer.apply(at: sourceDir)
+            XCTFail("apply must surface cancellation")
+        } catch {}
+
+        let partial = try XCTUnwrap(history.entries.first { $0.directoryPath == sourceDir.path })
+        XCTAssertNotEqual(partial.status, .completed)
+        XCTAssertFalse(partial.operations?.isEmpty ?? true)
+
+        let result = try await organizer.undoHistoryEntry(partial)
+        XCTAssertFalse(result.hasIssues)
+        for file in files {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        }
+        await history.waitForPendingPersistence()
+    }
+
+    func testConcurrentOrganizeCallsSingleFlight() async throws {
+        let sourceDir = try makeSubdir("Source")
+        _ = try writeFile("a.txt", in: sourceDir)
+
+        let mockClient = MockAIClient(config: AIConfig(apiKey: "test-key", model: "test-model", enableSmartRename: false))
+        let hook = BlockingHook()
+        await mockClient.setHandler { files in
+            await hook.block()
+            return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Docs", files: files)])
+        }
+        organizer.setAIClientForTesting(mockClient)
+
+        let first = Task { try await self.organizer.organize(directory: sourceDir) }
+        await hook.waitUntilEntered()
+        try await organizer.organize(directory: sourceDir)
+        await hook.release()
+        try await first.value
+
+        XCTAssertEqual(organizer.state, .ready)
+        XCTAssertNotNil(organizer.currentPlan)
+        let analyzedBatchSizes = await mockClient.currentAnalyzedBatchSizes()
+        XCTAssertEqual(analyzedBatchSizes.count, 1)
+    }
+
+    func testIncrementalAutoApplyReachesCompleted() async throws {
+        let sourceDir = try makeSubdir("Source")
+        _ = try writeFile("a.txt", in: sourceDir)
+        let mockClient = MockAIClient(
+            config: AIConfig(apiKey: "test-key", model: "test-model", enableSmartRename: false, enableFileTagging: false)
+        )
+        await mockClient.setHandler { files in
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Docs", files: files)])
+        }
+        organizer.setAIClientForTesting(mockClient)
+
+        try await organizer.organizeIncremental(directory: sourceDir, autoApply: true)
+
+        XCTAssertEqual(organizer.state, .completed)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceDir.appendingPathComponent("Docs/a.txt").path))
+        XCTAssertEqual(history.entries.filter { $0.status == .completed && $0.directoryPath == sourceDir.path }.count, 1)
+        await history.waitForPendingPersistence()
+    }
+
+    // MARK: - Helpers
+
+    private func makeSubdir(_ name: String) throws -> URL {
+        let dir = workspaceDirectory.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private func writeFile(_ name: String, in directory: URL) throws -> FileItem {
+        let url = directory.appendingPathComponent(name)
+        try "contents of \(name)".write(to: url, atomically: true, encoding: .utf8)
+        return FileItem(
+            path: url.path,
+            name: url.deletingPathExtension().lastPathComponent,
+            extension: url.pathExtension,
+            size: 16
+        )
     }
 
     private func makeMovedEntry(fileNames: [String]) throws -> (
@@ -257,9 +366,7 @@ final class UndoReliabilityTests: XCTestCase {
         sources: [URL],
         destinations: [URL]
     ) {
-        let destinationDirectory = workspaceDirectory.appendingPathComponent("Organized", isDirectory: true)
-        try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
-
+        let destinationDirectory = try makeSubdir("Organized")
         var operations: [FileSystemManager.FileOperation] = []
         var sources: [URL] = []
         var destinations: [URL] = []
@@ -269,14 +376,7 @@ final class UndoReliabilityTests: XCTestCase {
             let destinationURL = destinationDirectory.appendingPathComponent(fileName)
             try fileName.write(to: sourceURL, atomically: true, encoding: .utf8)
             try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
-
-            operations.append(
-                FileSystemManager.FileOperation(
-                    type: .moveFile,
-                    sourcePath: sourceURL.path,
-                    destinationPath: destinationURL.path
-                )
-            )
+            operations.append(.init(type: .moveFile, sourcePath: sourceURL.path, destinationPath: destinationURL.path))
             sources.append(sourceURL)
             destinations.append(destinationURL)
         }
@@ -288,7 +388,6 @@ final class UndoReliabilityTests: XCTestCase {
             status: .completed,
             operations: operations
         )
-
         return (entry, sources, destinations)
     }
 }

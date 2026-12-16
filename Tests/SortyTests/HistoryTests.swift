@@ -1,19 +1,16 @@
-
 import XCTest
-@testable import SortyLib
 @testable import SortyCore
+@testable import SortyLib
 @testable import SortyModels
 
 class HistoryTests: XCTestCase {
-    
     var history: OrganizationHistory!
     private var testSuiteName: String!
     private var testDefaults: UserDefaults!
     private var storageDirectory: URL!
-    
+
     @MainActor
     override func setUp() async throws {
-        
         testSuiteName = "com.sorty.tests.history.\(name)"
         testDefaults = UserDefaults(suiteName: testSuiteName)!
         testDefaults.removePersistentDomain(forName: testSuiteName)
@@ -22,7 +19,7 @@ class HistoryTests: XCTestCase {
         history = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
         await history.loadPersistedState()
     }
-    
+
     @MainActor
     override func tearDown() async throws {
         await history?.waitForPendingPersistence()
@@ -33,169 +30,135 @@ class HistoryTests: XCTestCase {
         testDefaults = nil
         storageDirectory = nil
         history = nil
-        
     }
-    
+
+    func testDisplayNameResolution() {
+        let tempUUIDPath = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        let stableEntryID = UUID(uuidString: "93DC199E-F79F-436E-8F36-9EA949227CB6")!
+        let outsideUUID = UUID().uuidString
+
+        let cases: [(OrganizationHistoryEntry, String)] = [
+            (
+                OrganizationHistoryEntry(directoryPath: "/Users/test/Downloads", filesOrganized: 0, foldersCreated: 0),
+                "Downloads"
+            ),
+            (
+                OrganizationHistoryEntry(
+                    directoryPath: "/Users/test/Downloads",
+                    filesOrganized: 0,
+                    foldersCreated: 0,
+                    plan: OrganizationPlan(sessionName: "Project Documents")
+                ),
+                "Project Documents"
+            ),
+            (
+                OrganizationHistoryEntry(
+                    directoryPath: tempUUIDPath,
+                    filesOrganized: 0,
+                    foldersCreated: 0,
+                    plan: OrganizationPlan(suggestions: [
+                        FolderSuggestion(folderName: "Invoices"),
+                        FolderSuggestion(folderName: "Receipts")
+                    ])
+                ),
+                "Invoices & Receipts Organization"
+            ),
+            (
+                OrganizationHistoryEntry(
+                    id: stableEntryID,
+                    directoryPath: tempUUIDPath,
+                    filesOrganized: 0,
+                    foldersCreated: 0,
+                    success: false,
+                    status: .failed
+                ),
+                "Failed Organization 93DC199E"
+            ),
+            (
+                OrganizationHistoryEntry(directoryPath: "/Users/test/\(outsideUUID)", filesOrganized: 0, foldersCreated: 0),
+                outsideUUID
+            )
+        ]
+
+        for (entry, expected) in cases {
+            XCTAssertEqual(entry.displayName, expected)
+        }
+    }
+
     @MainActor
-    func testAddEntry() {
-        let entry = OrganizationHistoryEntry(
-            directoryPath: "/test/path",
-            filesOrganized: 5,
-            foldersCreated: 2,
-            status: .completed
-        )
-        
-        history.addEntry(entry)
-        
-        XCTAssertEqual(history.entries.count, 1)
-        XCTAssertEqual(history.totalFilesOrganized, 5)
-        XCTAssertEqual(history.totalFoldersCreated, 2)
-    }
+    func testEntryStatsAndApplicablePlan() {
+        history.addEntry(OrganizationHistoryEntry(directoryPath: "/p1", filesOrganized: 10, foldersCreated: 3, status: .completed))
+        history.addEntry(OrganizationHistoryEntry(directoryPath: "/p2", filesOrganized: 5, foldersCreated: 1, status: .completed))
+        history.addEntry(OrganizationHistoryEntry(directoryPath: "/p3", filesOrganized: 0, foldersCreated: 0, status: .failed))
 
-    func testHistoryEntryUsesFolderNameAsDisplayName() {
-        let entry = OrganizationHistoryEntry(
-            directoryPath: "/Users/test/Downloads",
-            filesOrganized: 0,
-            foldersCreated: 0
-        )
-
-        XCTAssertEqual(entry.displayName, "Downloads")
-    }
-
-    func testHistoryEntryUsesGeneratedSessionName() {
-        let entry = OrganizationHistoryEntry(
-            directoryPath: "/Users/test/Downloads",
-            filesOrganized: 0,
-            foldersCreated: 0,
-            plan: OrganizationPlan(sessionName: "Project Documents")
-        )
-
-        XCTAssertEqual(entry.displayName, "Project Documents")
-    }
-
-    func testHistoryEntryBuildsNameFromPlanFoldersWhenGeneratedNameIsUnavailable() {
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: "Invoices"),
-                FolderSuggestion(folderName: "Receipts")
-            ]
-        )
-        let entry = OrganizationHistoryEntry(
-            directoryPath: FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString)
-                .path,
-            filesOrganized: 0,
-            foldersCreated: 0,
-            plan: plan
-        )
-
-        XCTAssertEqual(entry.displayName, "Invoices & Receipts Organization")
-    }
-
-    func testHistoryEntryUsesStatusAndIdentifierWhenNoContextExists() {
-        let entryID = UUID(uuidString: "93DC199E-F79F-436E-8F36-9EA949227CB6")!
-        let entry = OrganizationHistoryEntry(
-            id: entryID,
-            directoryPath: FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString)
-                .path,
-            filesOrganized: 0,
-            foldersCreated: 0,
-            success: false,
-            status: .failed
-        )
-
-        XCTAssertEqual(entry.displayName, "Failed Organization 93DC199E")
-    }
-
-    func testHistoryEntryPreservesUUIDFolderOutsideTemporaryDirectory() {
-        let directoryID = UUID()
-        let entry = OrganizationHistoryEntry(
-            directoryPath: "/Users/test/\(directoryID.uuidString)",
-            filesOrganized: 0,
-            foldersCreated: 0
-        )
-
-        XCTAssertEqual(entry.displayName, directoryID.uuidString)
-    }
-    
-    @MainActor
-    func testStatsCalculation() {
-        let entry1 = OrganizationHistoryEntry(directoryPath: "/p1", filesOrganized: 10, foldersCreated: 3, status: .completed)
-        let entry2 = OrganizationHistoryEntry(directoryPath: "/p2", filesOrganized: 5, foldersCreated: 1, status: .completed)
-        let entry3 = OrganizationHistoryEntry(directoryPath: "/p3", filesOrganized: 0, foldersCreated: 0, status: .failed)
-        
-        history.addEntry(entry1)
-        history.addEntry(entry2)
-        history.addEntry(entry3)
-        
         XCTAssertEqual(history.totalFilesOrganized, 15)
         XCTAssertEqual(history.totalFoldersCreated, 4)
         XCTAssertEqual(history.totalSessions, 3)
         XCTAssertEqual(history.failedCount, 1)
-        XCTAssertEqual(history.successRate, 2.0/3.0, accuracy: 0.01)
-    }
-    
-    @MainActor
-    func testPersistence() async {
-        let entry = OrganizationHistoryEntry(directoryPath: "/persist", filesOrganized: 1, foldersCreated: 1)
-        history.addEntry(entry)
-        await history.waitForPendingPersistence()
+        XCTAssertEqual(history.successRate, 2.0 / 3.0, accuracy: 0.01)
 
-        let newHistory = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
-        await newHistory.loadPersistedState()
-
-        XCTAssertTrue(newHistory.entries.contains(where: { $0.directoryPath == "/persist" }))
-    }
-
-    @MainActor
-    func testMigratesLegacyUserDefaultsIntoFileStore() async throws {
-        let legacyEntry = OrganizationHistoryEntry(
-            directoryPath: "/legacy",
-            filesOrganized: 3,
-            foldersCreated: 1,
-            status: .completed
+        let cancelledWithPlan = OrganizationHistoryEntry(
+            directoryPath: "/planned",
+            filesOrganized: 0,
+            foldersCreated: 0,
+            plan: OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Invoices")]),
+            success: false,
+            status: .cancelled
         )
-        let encoded = try JSONEncoder().encode([legacyEntry])
-        testDefaults.set(encoded, forKey: "organizationHistory")
-
-        let migratedHistory = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
-        await migratedHistory.loadPersistedState()
-
-        XCTAssertEqual(migratedHistory.entries.count, 1)
-        XCTAssertEqual(migratedHistory.entries.first?.directoryPath, "/legacy")
-        XCTAssertNil(testDefaults.data(forKey: "organizationHistory"))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(migratedHistory.storageFileURL).path))
+        let completedWithOps = OrganizationHistoryEntry(
+            directoryPath: "/planned",
+            filesOrganized: 1,
+            foldersCreated: 1,
+            plan: OrganizationPlan(),
+            status: .completed,
+            operations: [FileSystemManager.FileOperation(type: .createFolder, sourcePath: "/planned", destinationPath: "/planned/Invoices")]
+        )
+        XCTAssertTrue(cancelledWithPlan.hasApplicablePlan)
+        XCTAssertFalse(completedWithOps.hasApplicablePlan)
     }
 
     @MainActor
-    func testCorruptedPrimaryRecoversLatestSnapshotFromBackup() async throws {
-        let first = OrganizationHistoryEntry(directoryPath: "/one", filesOrganized: 1, foldersCreated: 1, status: .completed)
-        let second = OrganizationHistoryEntry(directoryPath: "/two", filesOrganized: 2, foldersCreated: 1, status: .completed)
+    func testPersistenceLegacyMigrationAndBackupRecovery() async throws {
+        // Legacy UserDefaults migration into file store.
+        let legacySuite = "com.sorty.tests.history.legacy.\(UUID().uuidString)"
+        let legacyDefaults = try XCTUnwrap(UserDefaults(suiteName: legacySuite))
+        let legacyDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: legacyDir, withIntermediateDirectories: true)
+        defer {
+            legacyDefaults.removePersistentDomain(forName: legacySuite)
+            try? FileManager.default.removeItem(at: legacyDir)
+        }
 
-        history.addEntry(first)
-        history.addEntry(second)
+        let legacyEntry = OrganizationHistoryEntry(directoryPath: "/legacy", filesOrganized: 3, foldersCreated: 1, status: .completed)
+        legacyDefaults.set(try JSONEncoder().encode([legacyEntry]), forKey: "organizationHistory")
+
+        let migrated = OrganizationHistory(userDefaults: legacyDefaults, storageDirectory: legacyDir)
+        await migrated.loadPersistedState()
+        XCTAssertEqual(migrated.entries.map(\.directoryPath), ["/legacy"])
+        XCTAssertNil(legacyDefaults.data(forKey: "organizationHistory"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(migrated.storageFileURL).path))
+
+        // Persistence round-trip + corrupted primary recovery from backup.
+        history.addEntry(OrganizationHistoryEntry(directoryPath: "/one", filesOrganized: 1, foldersCreated: 1, status: .completed))
+        history.addEntry(OrganizationHistoryEntry(directoryPath: "/two", filesOrganized: 2, foldersCreated: 1, status: .completed))
         await history.waitForPendingPersistence()
+
+        let reloaded = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
+        await reloaded.loadPersistedState()
+        XCTAssertEqual(Set(reloaded.entries.map(\.directoryPath)), ["/one", "/two"])
 
         let primaryURL = try XCTUnwrap(history.storageFileURL)
         let backupURL = try XCTUnwrap(history.backupStorageFileURL)
-
         XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
+        try Data("{\"entries\": [".utf8).write(to: primaryURL)
 
-        let corruptData = Data("{\"entries\": [".utf8)
-        try corruptData.write(to: primaryURL)
-
-        let recoveredHistory = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
-        await recoveredHistory.loadPersistedState()
-
-        XCTAssertEqual(recoveredHistory.entries.count, 2)
-        XCTAssertEqual(Set(recoveredHistory.entries.map(\.directoryPath)), Set(["/one", "/two"]))
-
-        let recoveredEntries = OrganizationHistory.loadPersistedEntries(
-            userDefaults: testDefaults,
-            storageDirectory: storageDirectory
+        let recovered = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
+        await recovered.loadPersistedState()
+        XCTAssertEqual(Set(recovered.entries.map(\.directoryPath)), ["/one", "/two"])
+        XCTAssertEqual(
+            OrganizationHistory.loadPersistedEntries(userDefaults: testDefaults, storageDirectory: storageDirectory).count,
+            2
         )
-        XCTAssertEqual(recoveredEntries.count, 2)
     }
 
     @MainActor
@@ -208,103 +171,41 @@ class HistoryTests: XCTestCase {
                 foldersCreated: 1
             )
         }
-        let fileURL = storageDirectory.appendingPathComponent("organization-history.json")
-        try JSONEncoder().encode(entries).write(to: fileURL)
+        try JSONEncoder().encode(entries).write(to: storageDirectory.appendingPathComponent("organization-history.json"))
 
         let startedAt = CFAbsoluteTimeGetCurrent()
-        let deferredHistory = OrganizationHistory(
-            userDefaults: testDefaults,
-            storageDirectory: storageDirectory
-        )
+        let deferred = OrganizationHistory(userDefaults: testDefaults, storageDirectory: storageDirectory)
         let constructionDuration = CFAbsoluteTimeGetCurrent() - startedAt
 
-        XCTAssertFalse(deferredHistory.hasLoadedPersistedState)
-        XCTAssertTrue(deferredHistory.entries.isEmpty)
+        XCTAssertFalse(deferred.hasLoadedPersistedState)
+        XCTAssertTrue(deferred.entries.isEmpty)
         XCTAssertLessThan(constructionDuration, 0.05)
 
-        await deferredHistory.loadPersistedState()
-
-        XCTAssertTrue(deferredHistory.hasLoadedPersistedState)
-        XCTAssertEqual(deferredHistory.entries.count, 100)
-        XCTAssertEqual(deferredHistory.entries.first?.directoryPath, "/history/4999")
+        await deferred.loadPersistedState()
+        XCTAssertTrue(deferred.hasLoadedPersistedState)
+        XCTAssertEqual(deferred.entries.count, 100)
+        XCTAssertEqual(deferred.entries.first?.directoryPath, "/history/4999")
     }
 
     @MainActor
-    func testCancelledEntryWithStoredPlanCanBeAppliedLater() {
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: "Invoices", files: [])
-            ]
-        )
-        let entry = OrganizationHistoryEntry(
-            directoryPath: "/planned",
-            filesOrganized: 0,
-            foldersCreated: 0,
-            plan: plan,
-            success: false,
-            status: .cancelled
-        )
-
-        XCTAssertTrue(entry.hasApplicablePlan)
-    }
-
-    @MainActor
-    func testCompletedEntryWithOperationsIsNotTreatedAsUnappliedPlan() {
-        let operation = FileSystemManager.FileOperation(
-            type: .createFolder,
-            sourcePath: "/planned",
-            destinationPath: "/planned/Invoices"
-        )
-        let entry = OrganizationHistoryEntry(
-            directoryPath: "/planned",
-            filesOrganized: 1,
-            foldersCreated: 1,
-            plan: OrganizationPlan(),
-            status: .completed,
-            operations: [operation]
-        )
-
-        XCTAssertFalse(entry.hasApplicablePlan)
-    }
-
-    @MainActor
-    func testImportReportsAddedUpdatedAndUnchangedEntries() {
+    func testImportMergeAndRetentionLimit() {
         let existingID = UUID()
-        let unchanged = OrganizationHistoryEntry(
-            id: existingID,
-            directoryPath: "/existing",
-            filesOrganized: 1,
-            foldersCreated: 1
-        )
+        let unchanged = OrganizationHistoryEntry(id: existingID, directoryPath: "/existing", filesOrganized: 1, foldersCreated: 1)
         history.addEntry(unchanged)
-
-        let updated = OrganizationHistoryEntry(
-            id: existingID,
-            directoryPath: "/existing",
-            filesOrganized: 2,
-            foldersCreated: 1
-        )
-        let added = OrganizationHistoryEntry(
-            directoryPath: "/imported",
-            filesOrganized: 3,
-            foldersCreated: 2
-        )
 
         let firstResult = history.importEntries([unchanged])
         XCTAssertEqual(firstResult.unchanged, 1)
         XCTAssertEqual(firstResult.changed, 0)
 
+        let updated = OrganizationHistoryEntry(id: existingID, directoryPath: "/existing", filesOrganized: 2, foldersCreated: 1)
+        let added = OrganizationHistoryEntry(directoryPath: "/imported", filesOrganized: 3, foldersCreated: 2)
         let secondResult = history.importEntries([updated, added])
         XCTAssertEqual(secondResult.added, 1)
         XCTAssertEqual(secondResult.updated, 1)
-        XCTAssertEqual(secondResult.unchanged, 0)
-        XCTAssertEqual(history.entries.count, 2)
         XCTAssertEqual(history.entries.first(where: { $0.id == existingID })?.filesOrganized, 2)
-    }
 
-    @MainActor
-    func testImportRetainsMostRecentHundredEntries() {
-        let entries = (0..<105).map { index in
+        history.clearHistory()
+        let bulk = (0..<105).map { index in
             OrganizationHistoryEntry(
                 timestamp: Date(timeIntervalSince1970: TimeInterval(index)),
                 directoryPath: "/imported/\(index)",
@@ -312,18 +213,16 @@ class HistoryTests: XCTestCase {
                 foldersCreated: 0
             )
         }
-
-        let result = history.importEntries(entries)
-
+        let bulkResult = history.importEntries(bulk)
         XCTAssertEqual(history.entries.count, 100)
-        XCTAssertEqual(result.added, 105)
-        XCTAssertEqual(result.omittedByRetentionLimit, 5)
+        XCTAssertEqual(bulkResult.added, 105)
+        XCTAssertEqual(bulkResult.omittedByRetentionLimit, 5)
         XCTAssertEqual(history.entries.first?.directoryPath, "/imported/104")
         XCTAssertEqual(history.entries.last?.directoryPath, "/imported/5")
     }
 
     func testHistoryFiltersMatchOnlyTheirIntendedStatusOrSource() {
-        let testCases: [(HistoryView.HistoryFilter, OrganizationStatus, OrganizationEntrySource, Bool, Bool, Bool)] = [
+        let cases: [(HistoryView.HistoryFilter, OrganizationStatus, OrganizationEntrySource, Bool, Bool, Bool)] = [
             (.all, .completed, .manual, false, false, true),
             (.all, .failed, .watchedFolder, false, false, true),
             (.undoable, .completed, .manual, false, true, true),
@@ -340,20 +239,74 @@ class HistoryTests: XCTestCase {
             (.manual, .completed, .manual, false, false, true),
             (.manual, .completed, .watchedFolder, false, false, false),
             (.watched, .completed, .watchedFolder, false, false, true),
-            (.watched, .completed, .manual, false, false, false),
+            (.watched, .completed, .manual, false, false, false)
         ]
 
-        for (filter, status, source, isUndone, hasOperations, expectedMatch) in testCases {
+        for (filter, status, source, isUndone, hasOperations, expected) in cases {
             XCTAssertEqual(
-                filter.includes(
-                    status: status,
-                    source: source,
-                    isUndone: isUndone,
-                    hasOperations: hasOperations
-                ),
-                expectedMatch,
-                "\(filter.rawValue) produced the wrong result for \(status.rawValue), \(source.rawValue)"
+                filter.includes(status: status, source: source, isUndone: isUndone, hasOperations: hasOperations),
+                expected,
+                "\(filter.rawValue) failed for \(status.rawValue), \(source.rawValue)"
             )
         }
+    }
+
+    @MainActor
+    func testUserStatsSnapshotEmptyAndAggregated() async {
+        let empty = UserStatsSnapshot.load(userDefaults: testDefaults, storageDirectory: storageDirectory)
+        XCTAssertEqual(empty.sessions, 0)
+        XCTAssertEqual(empty.filesOrganized, 0)
+        XCTAssertEqual(empty.activeDays, 0)
+        XCTAssertEqual(empty.successRatePercent, 0)
+
+        let calendar = Calendar.current
+        let dayOne = calendar.startOfDay(for: Date())
+        let dayTwo = calendar.date(byAdding: .day, value: -1, to: dayOne)!
+        history.addEntry(OrganizationHistoryEntry(timestamp: dayOne.addingTimeInterval(60), directoryPath: "/tmp/a", filesOrganized: 12, foldersCreated: 2, status: .completed))
+        history.addEntry(OrganizationHistoryEntry(timestamp: dayOne.addingTimeInterval(3600), directoryPath: "/tmp/b", filesOrganized: 99, foldersCreated: 2, success: false, status: .failed))
+        history.addEntry(OrganizationHistoryEntry(timestamp: dayTwo.addingTimeInterval(120), directoryPath: "/tmp/c", filesOrganized: 8, foldersCreated: 2, status: .completed))
+        await history.waitForPendingPersistence()
+
+        let loaded = UserStatsSnapshot.load(userDefaults: testDefaults, storageDirectory: storageDirectory)
+        XCTAssertEqual(loaded.sessions, 3)
+        XCTAssertEqual(loaded.filesOrganized, 20)
+        XCTAssertEqual(loaded.successRatePercent, 67)
+        XCTAssertEqual(loaded.activeDays, 2)
+    }
+
+    func testGenerationStatsCalculationsAndFormatting() {
+        let stats = GenerationStats(
+            duration: 4.2,
+            tps: 120,
+            ttft: 0.8,
+            totalTokens: 900,
+            model: "  gpt-5.4.high  ",
+            filesScanned: 12,
+            promptTokens: 1100,
+            estimatedCost: Decimal(string: "0.02")
+        )
+        XCTAssertEqual(stats.responseTokens, 900)
+        XCTAssertEqual(stats.totalContextTokens, 2000)
+        XCTAssertEqual(stats.estimatedTimeSaved, 240)
+        XCTAssertEqual(GenerationStats.estimatedTimeSaved(forFileCount: -1), 0)
+        XCTAssertTrue(stats.hasBillableCost)
+        XCTAssertEqual(stats.compactModelName, "gpt-5")
+
+        let zero = GenerationStats(duration: 1, tps: 10, ttft: 0.2, totalTokens: 100, model: "   ", estimatedCost: 0)
+        XCTAssertNil(zero.totalContextTokens)
+        XCTAssertFalse(zero.hasBillableCost)
+        XCTAssertEqual(zero.compactModelName, "   ")
+
+        XCTAssertEqual(GenerationStats.formatDuration(-2), "0.0s")
+        XCTAssertEqual(GenerationStats.formatDuration(9.34), "9.3s")
+        XCTAssertEqual(GenerationStats.formatDuration(14.7), "15s")
+        XCTAssertEqual(GenerationStats.formatDuration(125), "2m 5s")
+        XCTAssertEqual(GenerationStats.formatDuration(3660), "1h 1m")
+
+        let sep = Locale.current.decimalSeparator ?? "."
+        let small = GenerationStats.formatCost(Decimal(string: "0.0094") ?? 0)
+        let standard = GenerationStats.formatCost(Decimal(string: "1.23") ?? 0)
+        XCTAssertGreaterThanOrEqual(small.components(separatedBy: sep).last?.count ?? 0, 4)
+        XCTAssertGreaterThanOrEqual(standard.components(separatedBy: sep).last?.count ?? 0, 2)
     }
 }

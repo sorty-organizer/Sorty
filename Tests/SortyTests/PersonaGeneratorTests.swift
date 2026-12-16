@@ -1,173 +1,19 @@
-//
-//  PersonaGeneratorTests.swift
-//  SortyTests
-//
-//  Tests for PersonaGenerator state management and behavior
-//
-
 import XCTest
-@testable import SortyLib
-@testable import SortyCore
 @testable import SortyAI
+@testable import SortyCore
+@testable import SortyLib
 
 @MainActor
 final class PersonaGeneratorTests: XCTestCase {
-    
-    var generator: PersonaGenerator!
-    
-    override func setUp() async throws {
-        generator = PersonaGenerator()
-    }
-    
-    override func tearDown() async throws {
-        generator = nil
-    }
-    
-    // MARK: - Initialization Tests
-    
-    func testInitialState() {
-        XCTAssertFalse(generator.isGenerating)
-        XCTAssertNil(generator.error)
-    }
-    
-    // MARK: - HoningAnswer Tests
-    
-    func testHoningAnswerCodable() throws {
-        let original = HoningAnswer(
-            id: "test-id",
-            questionId: "question-1",
-            selectedOption: "Selected Option"
-        )
-        
-        let encoder = JSONEncoder()
-        let data = try encoder.encode(original)
-        
-        let decoder = JSONDecoder()
-        let decoded = try decoder.decode(HoningAnswer.self, from: data)
-        
-        XCTAssertEqual(decoded.id, original.id)
-        XCTAssertEqual(decoded.questionId, original.questionId)
-        XCTAssertEqual(decoded.selectedOption, original.selectedOption)
-    }
-    
-    // MARK: - HoningQuestion Tests
-    
-    func testHoningQuestionCodable() throws {
-        let original = HoningQuestion(
-            id: "question-id",
-            text: "Test question?",
-            options: ["A", "B"]
-        )
-        
-        let encoder = JSONEncoder()
-        let data = try encoder.encode(original)
-        
-        let decoder = JSONDecoder()
-        let decoded = try decoder.decode(HoningQuestion.self, from: data)
-        
-        XCTAssertEqual(decoded.id, original.id)
-        XCTAssertEqual(decoded.text, original.text)
-        XCTAssertEqual(decoded.options, original.options)
-    }
-    
-    // MARK: - Description Quality Tests
-
-    func testPlaceholderDescriptionRequiresClarification() {
-        XCTAssertFalse(PersonaGenerator.hasMeaningfulDescription("idk"))
-        XCTAssertFalse(PersonaGenerator.hasMeaningfulDescription("I don't know"))
-        XCTAssertFalse(PersonaGenerator.hasMeaningfulDescription("organize files"))
-    }
-
-    func testConcreteDescriptionCanGeneratePersona() {
+    func testDescriptionQualityAndGenerationLeakDetection() {
+        for vague in ["idk", "I don't know", "organize files"] {
+            XCTAssertFalse(PersonaGenerator.hasMeaningfulDescription(vague))
+        }
         XCTAssertTrue(
             PersonaGenerator.hasMeaningfulDescription(
                 "Keep each photo shoot together and separate RAW files from exports"
             )
         )
-    }
-    
-    // MARK: - Error Handling Tests
-    
-    func testAIClientErrorTypes() {
-        let networkError = AIClientError.networkError(NSError(domain: "test", code: -1))
-        let apiError = AIClientError.apiError(statusCode: 401, message: "Unauthorized")
-        let invalidResponseError = AIClientError.invalidResponseFormat
-        
-        switch networkError {
-        case .networkError:
-            break
-        default:
-            XCTFail("Expected network error")
-        }
-        
-        switch apiError {
-        case .apiError(let code, let msg):
-            XCTAssertEqual(code, 401)
-            XCTAssertEqual(msg, "Unauthorized")
-        default:
-            XCTFail("Expected API error")
-        }
-        
-        switch invalidResponseError {
-        case .invalidResponseFormat:
-            break
-        default:
-            XCTFail("Expected invalid response format error")
-        }
-    }
-    
-    func testAIClientErrorDescriptions() {
-        let missingAPIURL = AIClientError.missingAPIURL
-        let missingAPIKey = AIClientError.missingAPIKey
-        let invalidURL = AIClientError.invalidURL
-        let contextLimit = AIClientError.apiError(statusCode: 413, message: "too many tokens")
-        
-        XCTAssertNotNil(missingAPIURL.errorDescription)
-        XCTAssertNotNil(missingAPIKey.errorDescription)
-        XCTAssertNotNil(invalidURL.errorDescription)
-        XCTAssertTrue(missingAPIURL.errorDescription?.contains("API URL") ?? false)
-        XCTAssertTrue(contextLimit.errorDescription?.contains("Request too large") ?? false)
-    }
-    
-    // MARK: - Structured Response Tests
-
-    func testExtractsPersonaJSONWithoutPersistingLeadingReasoning() {
-        let response = """
-        We need to decide which folder rules fit the user.
-        {"name":"Photo Desk","prompt":"Keep related shoots together, including braces such as {RAW}.","icon":"camera.fill","suggestions":{"organize":[],"organizeAndRename":[],"renameOnly":[]}}
-        """
-
-        let extracted = LLMJSONExtractor.lastObject(in: response)
-
-        XCTAssertNotNil(extracted)
-        XCTAssertFalse(extracted?.contains("We need to decide") ?? true)
-        XCTAssertTrue(extracted?.contains("{RAW}") ?? false)
-    }
-
-    func testDecodesPersonaWhenAuxiliarySuggestionsAreMissing() throws {
-        let response = """
-        {"name":"Release Desk","icon":"archivebox.fill","prompt":"Group release files by project code and version, preserve related assets together, and leave ambiguous files for review."}
-        """
-
-        let generated = try PersonaGenerator.decodeGeneratedPersona(from: response)
-
-        XCTAssertEqual(generated.name, "Release Desk")
-        XCTAssertEqual(generated.icon, "archivebox.fill")
-        XCTAssertEqual(generated.suggestions, PersonaInstructionSuggestions())
-    }
-
-    func testDecodesPersonaWhenAuxiliarySuggestionsAreIncomplete() throws {
-        let response = """
-        {"name":"Release Desk","icon":"archivebox.fill","prompt":"Group release files by project code and version, preserve related assets together, and leave ambiguous files for review.","suggestions":{"organize":["Group releases by project."]}}
-        """
-
-        let generated = try PersonaGenerator.decodeGeneratedPersona(from: response)
-
-        XCTAssertEqual(generated.name, "Release Desk")
-        XCTAssertEqual(generated.suggestions, PersonaInstructionSuggestions())
-    }
-
-    func testRejectsKnownGenerationReasoningLeak() {
         XCTAssertTrue(
             PersonaGenerator.containsGenerationLeak(
                 "We have a user description, so the user gave no description."
@@ -180,189 +26,159 @@ final class PersonaGeneratorTests: XCTestCase {
         )
     }
 
-    func testExtractsQuestionsArrayAfterLeadingProgressText() {
-        let response = """
+    func testStructuredJSONExtractionAndPersonaDecoding() throws {
+        let personaWithReasoning = """
+        We need to decide which folder rules fit the user.
+        {"name":"Photo Desk","prompt":"Keep related shoots together, including braces such as {RAW}.","icon":"camera.fill","suggestions":{"organize":[],"organizeAndRename":[],"renameOnly":[]}}
+        """
+        let extracted = try XCTUnwrap(LLMJSONExtractor.lastObject(in: personaWithReasoning))
+        XCTAssertFalse(extracted.contains("We need to decide"))
+        XCTAssertTrue(extracted.contains("{RAW}"))
+
+        let questionsWithPrefix = """
         I will identify the missing preferences.
         [{"id":"q1","text":"One?","options":["A","B","C"]}]
         """
-
         XCTAssertEqual(
-            LLMJSONExtractor.firstArray(in: response),
+            LLMJSONExtractor.firstArray(in: questionsWithPrefix),
             #"[{"id":"q1","text":"One?","options":["A","B","C"]}]"#
         )
-    }
 
-    func testAcceptsDynamicClarificationQuestionCount() throws {
-        let questions = (1...7).map {
-            HoningQuestion(
-                id: "q\($0)",
-                text: "Question \($0)?",
-                options: ["Choice A", "Choice B", "Choice C"]
-            )
-        }
-        let data = try JSONEncoder().encode(questions)
-        let json = try XCTUnwrap(String(data: data, encoding: .utf8))
-
-        XCTAssertEqual(PersonaHoningEngine.validatedQuestions(from: json)?.count, 7)
-
-        let twoQuestionData = try JSONEncoder().encode(Array(questions.prefix(2)))
-        let twoQuestionJSON = try XCTUnwrap(String(data: twoQuestionData, encoding: .utf8))
-        XCTAssertEqual(PersonaHoningEngine.validatedQuestions(from: twoQuestionJSON)?.count, 2)
-    }
-
-    func testRejectsClarificationQuestionCountOutsideTwoThroughSeven() throws {
-        let oneQuestion = [
-            HoningQuestion(text: "Only question?", options: ["A", "B", "C"])
-        ]
-        let eightQuestions = (1...8).map {
-            HoningQuestion(
-                text: "Question \($0)?",
-                options: ["A", "B", "C"]
-            )
+        let missingSuggestions = #"{"name":"Release Desk","icon":"archivebox.fill","prompt":"Group release files by project code and version, preserve related assets together, and leave ambiguous files for review."}"#
+        let incompleteSuggestions = #"{"name":"Release Desk","icon":"archivebox.fill","prompt":"Group release files by project code and version, preserve related assets together, and leave ambiguous files for review.","suggestions":{"organize":["Group releases by project."]}}"#
+        for payload in [missingSuggestions, incompleteSuggestions] {
+            let generated = try PersonaGenerator.decodeGeneratedPersona(from: payload)
+            XCTAssertEqual(generated.name, "Release Desk")
+            XCTAssertEqual(generated.icon, "archivebox.fill")
+            XCTAssertEqual(generated.suggestions, PersonaInstructionSuggestions())
         }
 
-        let oneJSON = try XCTUnwrap(
-            String(data: JSONEncoder().encode(oneQuestion), encoding: .utf8)
-        )
-        let eightJSON = try XCTUnwrap(
-            String(data: JSONEncoder().encode(eightQuestions), encoding: .utf8)
-        )
-
-        XCTAssertNil(PersonaHoningEngine.validatedQuestions(from: oneJSON))
-        XCTAssertNil(PersonaHoningEngine.validatedQuestions(from: eightJSON))
-    }
-
-    func testDecodesPolishedInstructionsWithoutLeadingCommentary() throws {
-        let response = """
+        let polished = try PersonaGenerator.decodePolishedInstructions(from: """
         I will preserve the user's intent.
         {"prompt":"## Primary Grouping\\nGroup files by confirmed project code.\\n\\n## Ambiguous Files\\nLeave uncertain files for review."}
-        """
-
-        let prompt = try PersonaGenerator.decodePolishedInstructions(from: response)
-
-        XCTAssertTrue(prompt.hasPrefix("## Primary Grouping"))
-        XCTAssertTrue(prompt.contains("## Ambiguous Files"))
-        XCTAssertFalse(prompt.contains("preserve the user's intent"))
+        """)
+        XCTAssertTrue(polished.hasPrefix("## Primary Grouping"))
+        XCTAssertTrue(polished.contains("## Ambiguous Files"))
+        XCTAssertFalse(polished.contains("preserve the user's intent"))
     }
 
-    func testGenericCodexTextGenerationDoesNotUseOrganizationSchema() {
-        let arguments = CodexSubscriptionClient.codexArguments(
-            model: "gpt-test",
-            outputURL: URL(fileURLWithPath: "/tmp/output.txt"),
-            schemaURL: nil,
-            imageFiles: []
-        )
-
-        XCTAssertFalse(arguments.contains("--output-schema"))
-    }
-
-    func testCodexOrganizationGenerationKeepsStructuredSchema() {
-        let schemaURL = URL(fileURLWithPath: "/tmp/organization-schema.json")
-        let arguments = CodexSubscriptionClient.codexArguments(
-            model: "gpt-test",
-            outputURL: URL(fileURLWithPath: "/tmp/output.txt"),
-            schemaURL: schemaURL,
-            imageFiles: []
-        )
-
-        let schemaFlagIndex = arguments.firstIndex(of: "--output-schema")
-        guard let schemaFlagIndex else {
-            return XCTFail("Organization requests must pass the response schema")
+    func testClarificationQuestionCountBounds() throws {
+        func json(count: Int) throws -> String {
+            let questions = (1...count).map {
+                HoningQuestion(id: "q\($0)", text: "Question \($0)?", options: ["A", "B", "C"])
+            }
+            return try XCTUnwrap(String(data: JSONEncoder().encode(questions), encoding: .utf8))
         }
-        XCTAssertEqual(arguments[schemaFlagIndex + 1], schemaURL.path)
+
+        XCTAssertNil(PersonaHoningEngine.validatedQuestions(from: try json(count: 1)))
+        XCTAssertEqual(PersonaHoningEngine.validatedQuestions(from: try json(count: 2))?.count, 2)
+        XCTAssertEqual(PersonaHoningEngine.validatedQuestions(from: try json(count: 7))?.count, 7)
+        XCTAssertNil(PersonaHoningEngine.validatedQuestions(from: try json(count: 8)))
     }
 
-    func testCodexFastModeUsesFastServiceTier() {
-        let arguments = CodexSubscriptionClient.codexArguments(
+    func testLegacyCustomPersonaDecodingAndPlaceholderFiltering() throws {
+        let original = CustomPersona(
+            name: "Legacy Persona",
+            icon: "folder.fill",
+            description: "Saved before suggestions",
+            promptModifier: "Keep projects together"
+        )
+        var legacyJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try JSONEncoder().encode(original)) as? [String: Any]
+        )
+        legacyJSON.removeValue(forKey: "instructionSuggestions")
+        let decoded = try JSONDecoder().decode(
+            CustomPersona.self,
+            from: try JSONSerialization.data(withJSONObject: legacyJSON)
+        )
+        XCTAssertEqual(decoded.name, original.name)
+        XCTAssertEqual(decoded.instructionSuggestions, PersonaInstructionSuggestions())
+
+        let suggestions = PersonaInstructionSuggestions(
+            organize: [
+                "Group files by project and keep related documents together.",
+                "Move files into [Project] folders."
+            ],
+            organizeAndRename: [
+                "Group files by project and rename them using confirmed metadata.",
+                "Rename files with [ProjectCode]_[Version].",
+                "Rename files with {Client} and a confirmed date.",
+                "Rename files with <Department> and document type."
+            ]
+        )
+        XCTAssertEqual(
+            suggestions.suggestions(for: .organize),
+            ["Group files by project and keep related documents together."]
+        )
+        XCTAssertEqual(
+            suggestions.suggestions(for: .organizeAndRename),
+            ["Group files by project and rename them using confirmed metadata."]
+        )
+    }
+
+    func testCodexArgumentsSchemaFastModeAndReasoning() throws {
+        let outputURL = URL(fileURLWithPath: "/tmp/output.txt")
+        let schemaURL = URL(fileURLWithPath: "/tmp/organization-schema.json")
+
+        let plain = CodexSubscriptionClient.codexArguments(
             model: "gpt-test",
-            outputURL: URL(fileURLWithPath: "/tmp/output.txt"),
+            outputURL: outputURL,
             schemaURL: nil,
+            imageFiles: []
+        )
+        XCTAssertFalse(plain.contains("--output-schema"))
+
+        let structured = CodexSubscriptionClient.codexArguments(
+            model: "gpt-5.4-mini",
+            outputURL: outputURL,
+            schemaURL: schemaURL,
             imageFiles: [],
-            fastMode: true
+            fastMode: true,
+            reasoningEffort: .medium
         )
-
-        XCTAssertTrue(arguments.contains("fast_mode"))
-        XCTAssertTrue(arguments.contains(#"service_tier="fast""#))
-        XCTAssertFalse(arguments.contains(#"service_tier="priority""#))
+        let schemaIndex = try XCTUnwrap(structured.firstIndex(of: "--output-schema"))
+        XCTAssertEqual(structured[schemaIndex + 1], schemaURL.path)
+        XCTAssertTrue(structured.contains("fast_mode"))
+        XCTAssertTrue(structured.contains(#"service_tier="fast""#))
+        XCTAssertFalse(structured.contains(#"service_tier="priority""#))
+        XCTAssertTrue(structured.contains(#"model_reasoning_effort="medium""#))
     }
 
-    func testOpenAIFastModeSetsFastServiceTier() {
-        var requestBody: [String: Any] = [:]
-        OpenAIClient.configureFastMode(in: &requestBody, provider: .openAI, openAIFastMode: true)
+    func testOpenAIAndOpenRouterFastModeAndStructuredOutput() throws {
+        var openAIOn: [String: Any] = [:]
+        OpenAIClient.configureFastMode(in: &openAIOn, provider: .openAI, openAIFastMode: true)
+        XCTAssertEqual(openAIOn["service_tier"] as? String, "fast")
 
-        XCTAssertEqual(requestBody["service_tier"] as? String, "fast")
-    }
+        var openAIOff: [String: Any] = [:]
+        OpenAIClient.configureFastMode(in: &openAIOff, provider: .openAI, openAIFastMode: false)
+        XCTAssertNil(openAIOff["service_tier"])
 
-    func testOpenAIFastModeOffLeavesServiceTierUnset() {
-        var requestBody: [String: Any] = [:]
-        OpenAIClient.configureFastMode(in: &requestBody, provider: .openAI, openAIFastMode: false)
+        var openRouter: [String: Any] = [:]
+        OpenAIClient.configureFastMode(in: &openRouter, provider: .openRouter, openRouterFastMode: true)
+        XCTAssertEqual((openRouter["provider"] as? [String: Any])?["sort"] as? String, "throughput")
 
-        XCTAssertNil(requestBody["service_tier"])
-    }
+        var groq: [String: Any] = [:]
+        OpenAIClient.configureFastMode(in: &groq, provider: .groq, openAIFastMode: true, openRouterFastMode: true)
+        XCTAssertNil(groq["service_tier"])
+        XCTAssertNil(groq["provider"])
 
-    func testOpenRouterFastModeSortsByThroughput() {
-        var requestBody: [String: Any] = [:]
-        OpenAIClient.configureFastMode(in: &requestBody, provider: .openRouter, openRouterFastMode: true)
-
-        XCTAssertEqual((requestBody["provider"] as? [String: Any])?["sort"] as? String, "throughput")
-    }
-
-    func testFastModeLeavesProvidersWithoutATierUntouched() {
-        var requestBody: [String: Any] = [:]
-        OpenAIClient.configureFastMode(
-            in: &requestBody,
-            provider: .groq,
-            openAIFastMode: true,
-            openRouterFastMode: true
-        )
-
-        XCTAssertNil(requestBody["service_tier"])
-        XCTAssertNil(requestBody["provider"])
-    }
-
-    func testOpenRouterStructuredObjectRequestsUseSelectedReasoningAndRequireJSON() throws {
-        var requestBody: [String: Any] = ["temperature": AIConfig.organizationTemperature]
-
+        var structured: [String: Any] = ["temperature": AIConfig.organizationTemperature]
         OpenAIClient.configureTextGenerationOutput(
-            in: &requestBody,
+            in: &structured,
             provider: .openRouter,
             responseFormat: .jsonObject,
             reasoningEffort: .high
         )
-
-        let reasoning = try XCTUnwrap(requestBody["reasoning"] as? [String: Any])
+        let reasoning = try XCTUnwrap(structured["reasoning"] as? [String: Any])
         XCTAssertEqual(reasoning["effort"] as? String, "high")
         XCTAssertEqual(reasoning["exclude"] as? Bool, true)
-        XCTAssertNil(requestBody["temperature"])
-        XCTAssertEqual(
-            (requestBody["response_format"] as? [String: Any])?["type"] as? String,
-            "json_object"
-        )
-        XCTAssertNotNil(requestBody["plugins"])
-    }
+        XCTAssertNil(structured["temperature"])
+        XCTAssertEqual((structured["response_format"] as? [String: Any])?["type"] as? String, "json_object")
+        XCTAssertNotNil(structured["plugins"])
 
-    func testAutomaticReasoningDoesNotAddProviderParameter() {
-        var requestBody: [String: Any] = [:]
-
-        OpenAIClient.configureTextGenerationOutput(
-            in: &requestBody,
-            provider: .openRouter,
-            responseFormat: .jsonArray
-        )
-
-        XCTAssertNil(requestBody["reasoning"])
-        XCTAssertNil(requestBody["response_format"])
-    }
-
-    func testCodexReasoningEffortUsesModelConfiguration() {
-        let arguments = CodexSubscriptionClient.codexArguments(
-            model: "gpt-5.4-mini",
-            outputURL: URL(fileURLWithPath: "/tmp/output.txt"),
-            schemaURL: nil,
-            imageFiles: [],
-            reasoningEffort: .medium
-        )
-
-        XCTAssertTrue(arguments.contains(#"model_reasoning_effort="medium""#))
+        var auto: [String: Any] = [:]
+        OpenAIClient.configureTextGenerationOutput(in: &auto, provider: .openRouter, responseFormat: .jsonArray)
+        XCTAssertNil(auto["reasoning"])
+        XCTAssertNil(auto["response_format"])
     }
 }

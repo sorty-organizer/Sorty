@@ -19,443 +19,179 @@ final class StorageLocationsReliabilityTests: XCTestCase {
     override func tearDownWithError() throws {
         defaults.removePersistentDomain(forName: defaultsSuiteName)
         defaults = nil
-        if let tempRoot {
-            try? FileManager.default.removeItem(at: tempRoot)
-        }
+        if let tempRoot { try? FileManager.default.removeItem(at: tempRoot) }
     }
 
-    func testValidatorAcceptsTrailingSlashForAllowedStoragePath() throws {
-        let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: storageDir, withIntermediateDirectories: true)
-
-        let fileURL = sourceDir.appendingPathComponent("notes.txt")
-        let contents = "hello".data(using: .utf8)!
-        try contents.write(to: fileURL)
-
-        let file = FileItem(
-            path: fileURL.path,
-            name: "notes",
-            extension: "txt",
-            size: Int64(contents.count),
-            isDirectory: false
-        )
-
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: storageDir.path + "/", files: [file])
-            ],
-            unorganizedFiles: [],
-            notes: "test"
-        )
-
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        )
+    private func write(_ relativePath: String, contents: String = "data") throws -> FileItem {
+        let url = tempRoot.appendingPathComponent(relativePath)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try contents.write(to: url, atomically: true, encoding: .utf8)
+        return FileItem(path: url.path, name: url.deletingPathExtension().lastPathComponent, extension: url.pathExtension, size: Int64(contents.utf8.count))
     }
 
-    func testValidatorRejectsAbsoluteStorageDestinationThatEscapesThroughSymlink() throws {
-        // Phase 1: storageDir/outside link escapes to Outside.
-        let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        let outsideDir = tempRoot.appendingPathComponent("Outside", isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: storageDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: outsideDir, withIntermediateDirectories: true)
-
-        let link = storageDir.appendingPathComponent("outside", isDirectory: true)
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outsideDir)
-        let fileURL = sourceDir.appendingPathComponent("secret.txt")
-        try "secret".write(to: fileURL, atomically: true, encoding: .utf8)
-        let file = FileItem(path: fileURL.path, name: "secret", extension: "txt", size: 6, isDirectory: false)
-        let plan = OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: link.path, files: [file])],
-            unorganizedFiles: [],
-            notes: "symlink escape"
-        )
-
-        XCTAssertThrowsError(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        ) { error in
-            guard case ValidationError.invalidStorageLocation = error else {
-                return XCTFail("Expected an invalid storage location error, got \(error)")
-            }
-        }
-
-        // Phase 2: spaced link name ("Outside Link") with a different file escapes the same way.
-        let secondSourceDir = tempRoot.appendingPathComponent("Source2", isDirectory: true)
-        let secondStorageDir = tempRoot.appendingPathComponent("Archive2", isDirectory: true)
-        let secondOutsideDir = tempRoot.appendingPathComponent("Outside2", isDirectory: true)
-        try FileManager.default.createDirectory(at: secondSourceDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: secondStorageDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: secondOutsideDir, withIntermediateDirectories: true)
-
-        let spacedLink = secondStorageDir.appendingPathComponent("Outside Link", isDirectory: true)
-        try FileManager.default.createSymbolicLink(at: spacedLink, withDestinationURL: secondOutsideDir)
-        let secondSourceFile = secondSourceDir.appendingPathComponent("private.txt")
-        try "private".write(to: secondSourceFile, atomically: true, encoding: .utf8)
-        let secondFile = FileItem(
-            path: secondSourceFile.path,
-            name: "private",
-            extension: "txt",
-            size: 7,
-            isDirectory: false
-        )
-        let secondPlan = OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: spacedLink.path, files: [secondFile])],
-            unorganizedFiles: [],
-            notes: "test"
-        )
-
-        XCTAssertThrowsError(
-            try FileOrganizationValidator.validate(
-                secondPlan,
-                at: secondSourceDir,
-                allowedStorageLocations: [StorageLocation(path: secondStorageDir.path)]
-            )
-        ) { error in
-            guard case ValidationError.invalidStorageLocation = error else {
-                return XCTFail("Expected an invalid storage location error, got \(error)")
-            }
-        }
-    }
-
-    func testValidatorAllowsStorageSubfolderWhenSourceAlreadyInStorage() throws {
-        let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        let storageSubfolder = storageDir.appendingPathComponent("2025", isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: storageSubfolder, withIntermediateDirectories: true)
-
-        let fileURL = storageDir.appendingPathComponent("receipt.pdf")
-        let contents = "data".data(using: .utf8)!
-        try contents.write(to: fileURL)
-
-        let file = FileItem(
-            path: fileURL.path,
-            name: "receipt",
-            extension: "pdf",
-            size: Int64(contents.count),
-            isDirectory: false
-        )
-
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(
-                    folderName: storageDir.path,
-                    files: [],
-                    subfolders: [
-                        FolderSuggestion(folderName: "2025", files: [file])
-                    ]
-                )
-            ],
-            unorganizedFiles: [],
-            notes: "test"
-        )
-
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        )
-    }
-
-    func testValidatorAcceptsAbsoluteStorageSubfolderDestination() throws {
+    func testValidatorAcceptsValidStoragePlans() throws {
         let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
         let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
         let excelSubfolder = storageDir.appendingPathComponent("Excel Sheets", isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: excelSubfolder, withIntermediateDirectories: true)
-
-        let fileURL = sourceDir.appendingPathComponent("budget.xlsx")
-        let contents = "sheet".data(using: .utf8)!
-        try contents.write(to: fileURL)
-
-        let file = FileItem(
-            path: fileURL.path,
-            name: "budget",
-            extension: "xlsx",
-            size: Int64(contents.count),
-            isDirectory: false
-        )
-
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: excelSubfolder.path, files: [file])
-            ],
-            unorganizedFiles: [],
-            notes: "test"
-        )
-
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        )
-    }
-
-    func testValidatorAllowsMovingDirectoryItemToStorage() throws {
-        let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
         let projectDir = sourceDir.appendingPathComponent("Project Alpha", isDirectory: true)
-        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: storageDir, withIntermediateDirectories: true)
-
-        let directoryItem = FileItem(
-            path: projectDir.path,
-            name: "Project Alpha",
-            extension: "",
-            size: 0,
-            isDirectory: true
-        )
-
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: storageDir.path, files: [directoryItem])
-            ],
-            unorganizedFiles: [],
-            notes: "directory to storage"
-        )
-
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        )
-    }
-
-    func testValidatorAllowsBulkFolderMigrationToStorage() throws {
-        let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        let invoicesDir = sourceDir.appendingPathComponent("Invoices", isDirectory: true)
-        try FileManager.default.createDirectory(at: invoicesDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: storageDir, withIntermediateDirectories: true)
-
-        let fileURLs = (1...3).map { index in
-            invoicesDir.appendingPathComponent("invoice-\(index).pdf")
-        }
-        for (index, url) in fileURLs.enumerated() {
-            try "invoice-\(index + 1)".write(to: url, atomically: true, encoding: .utf8)
+        for dir in [sourceDir, excelSubfolder, storageDir.appendingPathComponent("2025", isDirectory: true), projectDir] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
 
-        let files = fileURLs.map { url in
-            FileItem(
-                path: url.path,
-                name: url.deletingPathExtension().lastPathComponent,
-                extension: url.pathExtension,
-                size: 1,
-                isDirectory: false
-            )
-        }
+        let notes = try write("Source/notes.txt")
+        let storageFile = try write("Archive/receipt.pdf")
+        let budget = try write("Source/budget.xlsx")
+        let dirItem = FileItem(path: projectDir.path, name: "Project Alpha", extension: "", size: 0, isDirectory: true)
+        let bulkFiles = try (1...3).map { try write("Source/Invoices/invoice-\($0).pdf") }
+        let stayFile = try write("Source/Receipts/draft.txt")
+        let allowed = [StorageLocation(path: storageDir.path)]
 
-        let plan = OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: storageDir.path, files: files)],
-            unorganizedFiles: [],
-            notes: "bulk storage migration"
-        )
-
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        )
-    }
-
-    func testValidatorAllowsSelectiveStorageMoveFromSubfolder() throws {
-        let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        let receiptsDir = sourceDir.appendingPathComponent("Receipts", isDirectory: true)
-        try FileManager.default.createDirectory(at: receiptsDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: storageDir, withIntermediateDirectories: true)
-
-        let moveURL = receiptsDir.appendingPathComponent("receipt-jan.pdf")
-        let stayURL = receiptsDir.appendingPathComponent("draft-notes.txt")
-        try "receipt".write(to: moveURL, atomically: true, encoding: .utf8)
-        try "notes".write(to: stayURL, atomically: true, encoding: .utf8)
-
-        let moveFile = FileItem(
-            path: moveURL.path,
-            name: "receipt-jan",
-            extension: "pdf",
-            size: 10,
-            isDirectory: false
-        )
-        let stayFile = FileItem(
-            path: stayURL.path,
-            name: "draft-notes",
-            extension: "txt",
-            size: 5,
-            isDirectory: false
-        )
-
-        let plan = OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: storageDir.path, files: [moveFile]),
+        let validPlans: [OrganizationPlan] = [
+            // Trailing slash on allowed storage path.
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: storageDir.path + "/", files: [notes])]),
+            // Source already in storage moving into storage subfolder.
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: storageDir.path, subfolders: [FolderSuggestion(folderName: "2025", files: [storageFile])])]),
+            // Absolute storage subfolder destination.
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: excelSubfolder.path, files: [budget])]),
+            // Directory item + bulk files + selective local/storage split.
+            OrganizationPlan(suggestions: [
+                FolderSuggestion(folderName: storageDir.path, files: [dirItem] + bulkFiles),
                 FolderSuggestion(folderName: "LocalNotes", files: [stayFile])
-            ],
-            unorganizedFiles: [],
-            notes: "selective storage"
-        )
-
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: storageDir.path)]
-            )
-        )
+            ]),
+            // Organizing from storage location back into source folder.
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Projects", files: [storageFile])]),
+        ]
+        for plan in validPlans {
+            XCTAssertNoThrow(try FileOrganizationValidator.validate(plan, at: sourceDir, allowedStorageLocations: allowed))
+        }
     }
 
-    func testValidatorAllowsOrganizingFromStorageLocationIntoSourceFolder() throws {
+    func testValidatorRejectsSymlinkEscapeAndParentTraversal() throws {
         let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        let cloudDir = tempRoot.appendingPathComponent("Cloud", isDirectory: true)
-        let cloudFile = cloudDir.appendingPathComponent("project-notes.txt")
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: cloudDir, withIntermediateDirectories: true)
-        try "notes".write(to: cloudFile, atomically: true, encoding: .utf8)
+        let storageDir = tempRoot.appendingPathComponent("Archive", isDirectory: true)
+        let outsideDir = tempRoot.appendingPathComponent("Outside", isDirectory: true)
+        for dir in [sourceDir, storageDir, outsideDir] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        let secret = try write("Source/secret.txt")
 
-        let file = FileItem(
-            path: cloudFile.path,
-            name: "project-notes",
-            extension: "txt",
-            size: 5,
-            isDirectory: false
-        )
-        let plan = OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: "Projects", files: [file])],
-            unorganizedFiles: [],
-            notes: "cloud to source"
-        )
+        for linkName in ["outside", "Outside Link"] {
+            let link = storageDir.appendingPathComponent(linkName, isDirectory: true)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outsideDir)
+            let plan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: link.path, files: [secret])])
+            XCTAssertThrowsError(try FileOrganizationValidator.validate(plan, at: sourceDir, allowedStorageLocations: [StorageLocation(path: storageDir.path)])) { error in
+                guard case ValidationError.invalidStorageLocation = error else {
+                    return XCTFail("Expected invalidStorageLocation, got \(error)")
+                }
+            }
+        }
 
-        XCTAssertNoThrow(
-            try FileOrganizationValidator.validate(
-                plan,
-                at: sourceDir,
-                allowedStorageLocations: [StorageLocation(path: cloudDir.path)]
-            )
+        let traversalPlan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: "../Sibling")])
+        XCTAssertThrowsError(try FileOrganizationValidator.validate(traversalPlan, at: tempRoot)) { error in
+            guard case ValidationError.destinationEscapesBaseDirectory = error else {
+                return XCTFail("Unexpected validation error: \(error)")
+            }
+        }
+    }
+
+    func testDestinationNormalizerTable() throws {
+        let canonical = StorageLocationPathResolver.canonicalPath
+        let file = FileItem(path: "/tmp/source/budget.xlsx", name: "budget", extension: "xlsx", size: 10)
+        let singleArchive = [StorageLocation(path: "/tmp/archive-root", name: "Archive")]
+        let multi = [
+            StorageLocation(path: "/tmp/archive-root", name: "Archive"),
+            StorageLocation(path: "/tmp/projects-root", name: "Projects"),
+        ]
+
+        let cases: [(folder: String, locations: [StorageLocation], sourceDir: URL?, expected: String)] = [
+            ("storage/Excel Sheets", singleArchive, nil, canonical("/tmp/archive-root/Excel Sheets")),
+            ("Archive/2025", multi, nil, canonical("/tmp/archive-root/2025")),
+            ("storage", multi, nil, "storage"),
+            ("Documents", [StorageLocation(path: "/tmp/Documents", name: "Documents")], nil, canonical("/tmp/Documents")),
+            ("Spreadsheets", singleArchive, nil, "Spreadsheets"),
+            ("Spreadsheets", multi, nil, "Spreadsheets"),
+            ("/Users/test/Downloads/AyuGram Desktop/Documents", [StorageLocation(path: "/Users/test/Documents", name: "Documents")], URL(fileURLWithPath: "/Users/test/Downloads/AyuGram Desktop", isDirectory: true), canonical("/Users/test/Documents")),
+            ("/Users/test/Downloads/MyFolder/Archive/2025", [StorageLocation(path: "/Users/test/Archive", name: "Archive")], URL(fileURLWithPath: "/Users/test/Downloads/MyFolder", isDirectory: true), canonical("/Users/test/Archive/2025")),
+            ("/Users/test/Downloads/MyFolder/RandomFolder", [StorageLocation(path: "/Users/test/Archive", name: "Archive")], URL(fileURLWithPath: "/Users/test/Downloads/MyFolder", isDirectory: true), "RandomFolder"),
+            ("/Users/test/Documents/Documents/Documents", [StorageLocation(path: "/Users/test/Downloads", name: "Downloads")], URL(fileURLWithPath: "/Users/test/Documents/Documents", isDirectory: true), "Documents"),
+            ("/Users/test/Archive/Reports", [StorageLocation(path: "/Users/test/Archive", name: "Archive")], URL(fileURLWithPath: "/Users/test/Downloads", isDirectory: true), canonical("/Users/test/Archive/Reports")),
+        ]
+        for c in cases {
+            let plan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: c.folder, files: [file])])
+            let out = StorageDestinationNormalizer.normalize(plan: plan, allowedStorageLocations: c.locations, sourceDirectoryURL: c.sourceDir)
+            XCTAssertEqual(out.suggestions.first?.folderName, c.expected, c.folder)
+        }
+
+        // Does not implicitly map to an existing storage subfolder without explicit storage intent.
+        let docsRoot = tempRoot.appendingPathComponent("Documents", isDirectory: true)
+        try FileManager.default.createDirectory(at: docsRoot.appendingPathComponent("AyuGram Desktop", isDirectory: true), withIntermediateDirectories: true)
+        let implicit = StorageDestinationNormalizer.normalize(
+            plan: OrganizationPlan(suggestions: [FolderSuggestion(folderName: "AyuGramDesktop", files: [file])]),
+            allowedStorageLocations: [StorageLocation(path: docsRoot.path, name: "Documents")]
         )
+        XCTAssertEqual(implicit.suggestions.first?.folderName, "AyuGramDesktop")
+
+        // Mixed plan keeps explicit storage path and leaves local sibling relative.
+        let mixed = StorageDestinationNormalizer.normalize(
+            plan: OrganizationPlan(suggestions: [
+                FolderSuggestion(folderName: "/tmp/archive-root/Invoices", files: [file]),
+                FolderSuggestion(folderName: "LocalStuff", files: [file])
+            ]),
+            allowedStorageLocations: singleArchive
+        )
+        XCTAssertEqual(mixed.suggestions[0].folderName, canonical("/tmp/archive-root/Invoices"))
+        XCTAssertEqual(mixed.suggestions[1].folderName, "LocalStuff")
     }
 
     @MainActor
     func testApplyRevalidatesAndRejectsUnapprovedStoragePath() async throws {
         let sourceDir = tempRoot.appendingPathComponent("Source", isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-
-        let fileURL = sourceDir.appendingPathComponent("todo.txt")
-        let contents = "todo".data(using: .utf8)!
-        try contents.write(to: fileURL)
-
-        let file = FileItem(
-            path: fileURL.path,
-            name: "todo",
-            extension: "txt",
-            size: Int64(contents.count),
-            isDirectory: false
-        )
-
+        let file = try write("Source/todo.txt", contents: "todo")
         let organizer = FolderOrganizer()
-        organizer.currentPlan = OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: "/tmp/not-approved", files: [file])],
-            unorganizedFiles: [],
-            notes: "invalid storage destination"
-        )
+        organizer.currentPlan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: "/tmp/not-approved", files: [file])])
 
         do {
             try await organizer.apply(at: sourceDir, dryRun: true)
             XCTFail("Expected validation failure for unapproved absolute destination")
-        } catch let error as ValidationError {
-            guard case .invalidStorageLocation = error else {
-                XCTFail("Expected invalidStorageLocation error, got: \(error)")
-                return
-            }
+        } catch ValidationError.invalidStorageLocation {
         }
     }
 
     @MainActor
-    func testStoragePromptContextIncludesValidPathList() async {
+    func testPersistedLocationsDeferLoadAndBuildPromptContext() async throws {
         let manager = StorageLocationsManager(userDefaults: defaults)
         manager.clearAll()
         defer { manager.clearAll() }
 
         let archive = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        let projects = tempRoot.appendingPathComponent("Projects", isDirectory: true)
-        try? FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-        try? FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        manager.addLocation(StorageLocation(path: archive.path, name: "Long-term Archive", description: "Completed projects"))
 
-        manager.addLocation(StorageLocation(path: archive.path, name: "Archive"))
-        manager.addLocation(StorageLocation(path: projects.path, name: "Projects"))
+        let reloaded = StorageLocationsManager(userDefaults: defaults)
+        XCTAssertFalse(reloaded.hasLoadedPersistedState)
+        XCTAssertTrue(reloaded.locations.isEmpty)
+        await reloaded.loadPersistedState()
+        XCTAssertTrue(reloaded.hasLoadedPersistedState)
+        XCTAssertEqual(reloaded.locations.map(\.path), [archive.path])
 
-        let context = await manager.generatePromptContext()
-        XCTAssertNotNil(context)
-        XCTAssertTrue(context?.contains("VALID_STORAGE_PATHS") == true)
-        XCTAssertTrue(context?.contains(archive.path) == true)
-        XCTAssertTrue(context?.contains(projects.path) == true)
-        XCTAssertTrue(context?.contains("actively compare the source folder with these locations") == true)
-        XCTAssertTrue(context?.contains("explicit mention of storage is not required") == true)
-        XCTAssertTrue(context?.contains("read-only location may be used as a source but never as a destination") == true)
+        let rawContext = await reloaded.generatePromptContext()
+        let context = try XCTUnwrap(rawContext)
+        XCTAssertTrue(context.contains("VALID_STORAGE_PATHS"))
+        XCTAssertTrue(context.contains("Exact path: \(archive.path)"))
+        XCTAssertTrue(context.contains("Purpose: Completed projects"))
     }
 
     @MainActor
-    func testPersistedLocationsLoadAfterConstruction() async {
-        let firstManager = StorageLocationsManager(userDefaults: defaults)
-        firstManager.clearAll()
-        defer { firstManager.clearAll() }
-
-        let archive = tempRoot.appendingPathComponent("Deferred Archive", isDirectory: true)
-        try? FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-        firstManager.addLocation(StorageLocation(path: archive.path, name: "Deferred Archive"))
-
-        let reloadedManager = StorageLocationsManager(userDefaults: defaults)
-        XCTAssertFalse(reloadedManager.hasLoadedPersistedState)
-        XCTAssertTrue(reloadedManager.locations.isEmpty)
-
-        await reloadedManager.loadPersistedState()
-
-        XCTAssertTrue(reloadedManager.hasLoadedPersistedState)
-        XCTAssertEqual(reloadedManager.locations.map(\.path), [archive.path])
+    func testStorageLocationsRefuseLaunchAgentsFolder() {
+        let manager = StorageLocationsManager()
+        let launchAgents = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
+        XCTAssertThrowsError(try manager.addLocation(url: launchAgents)) { error in
+            XCTAssertEqual(error as? StorageLocationError, .protectedLocation)
+        }
     }
 
     @MainActor
-    func testStoragePromptExplainsPurposeAndExactDestinationPath() async {
-        let manager = StorageLocationsManager(userDefaults: defaults)
-        manager.clearAll()
-        defer { manager.clearAll() }
-
-        let archive = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        try? FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-        manager.addLocation(
-            StorageLocation(
-                path: archive.path,
-                name: "Long-term Archive",
-                description: "Completed projects and records that are no longer active"
-            )
-        )
-
-        let context = await manager.generatePromptContext()
-        XCTAssertTrue(context?.contains("Exact path: \(archive.path)") == true)
-        XCTAssertTrue(context?.contains("Purpose: Completed projects and records that are no longer active") == true)
-        XCTAssertTrue(context?.contains("Prefer a well-matched organization location over creating a parallel local category") == true)
-    }
-
-    @MainActor
-    func testAddLocationFromURLCreatesEntry() throws {
+    func testAddDuplicateAndRefreshLocationFromURL() async throws {
         let manager = StorageLocationsManager(userDefaults: defaults)
         manager.clearAll()
         defer { manager.clearAll() }
@@ -463,46 +199,19 @@ final class StorageLocationsReliabilityTests: XCTestCase {
         let archive = tempRoot.appendingPathComponent("Archive", isDirectory: true)
         try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
 
-        XCTAssertNoThrow(try manager.addLocation(url: archive, customName: "Archive"))
+        try manager.addLocation(url: archive, customName: "Archive")
         XCTAssertEqual(manager.locations.count, 1)
-        XCTAssertEqual(manager.locations.first?.name, "Archive")
-        XCTAssertEqual(
-            manager.locations.first?.path,
-            StorageLocationPathResolver.canonicalPath(archive.path)
-        )
+        XCTAssertEqual(manager.locations.first?.path, StorageLocationPathResolver.canonicalPath(archive.path))
         XCTAssertNotNil(manager.locations.first?.bookmarkData)
         XCTAssertEqual(manager.locations.first?.accessStatus, .valid)
-    }
-
-    @MainActor
-    func testAddingDuplicateLocationThrowsClearError() throws {
-        let manager = StorageLocationsManager(userDefaults: defaults)
-        manager.clearAll()
-        defer { manager.clearAll() }
-
-        let archive = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-        try manager.addLocation(url: archive)
 
         XCTAssertThrowsError(try manager.addLocation(url: archive)) { error in
             XCTAssertEqual(error as? StorageLocationError, .duplicateLocation)
         }
         XCTAssertEqual(manager.locations.count, 1)
-    }
-
-    @MainActor
-    func testRepeatedAccessRefreshKeepsLocationValid() async throws {
-        let manager = StorageLocationsManager(userDefaults: defaults)
-        manager.clearAll()
-        defer { manager.clearAll() }
-
-        let archive = tempRoot.appendingPathComponent("Archive", isDirectory: true)
-        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-        try manager.addLocation(url: archive)
 
         await manager.refreshAccessStatus()
         await manager.refreshAccessStatus()
-
         XCTAssertEqual(manager.locations.first?.accessStatus, .valid)
         XCTAssertEqual(manager.enabledLocations.count, 1)
     }

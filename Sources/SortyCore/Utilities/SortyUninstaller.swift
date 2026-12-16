@@ -31,7 +31,7 @@ public struct SortyUninstallReport: Equatable, Sendable {
 }
 
 public enum SortyUninstaller {
-    public static let requestDefaultsKey = "runUninstallerOnNextLaunch"
+    private static let requestDefaultsKey = "runUninstallerOnNextLaunch"
 
     private static let bundleIdentifier = "com.sorty.app"
     private static let finderSyncBundleIdentifier = "com.sorty.app.SortyFinderSync"
@@ -319,32 +319,7 @@ public enum SortyUninstaller {
         }
     }
 
-    public static func cleanupPathCandidates(homeDirectory: URL) -> [URL] {
-        safeUniqueURLs(
-            persistentStatePathCandidates(
-                homeDirectory: homeDirectory,
-                fileManager: .default
-            ) + quickActionPathCandidates(
-                customServicesDirectory: nil,
-                homeDirectory: homeDirectory,
-                fileManager: .default
-            )
-        )
-    }
-
     static func applicationBundleCandidates(
-        currentApplicationURL: URL,
-        stagedApplicationURL: URL?,
-        fileManager: FileManager
-    ) -> [URL] {
-        applicationBundleCandidates(
-            currentApplicationURL: currentApplicationURL,
-            additionalApplicationURLs: [stagedApplicationURL].compactMap { $0 },
-            fileManager: fileManager
-        )
-    }
-
-    private static func applicationBundleCandidates(
         currentApplicationURL: URL,
         additionalApplicationURLs: [URL],
         fileManager: FileManager

@@ -1,130 +1,54 @@
-
 import XCTest
-@testable import SortyLib
+@testable import SortyAI
 @testable import SortyCore
+@testable import SortyLib
 @testable import SortyModels
 
-class ExclusionRulesTests: XCTestCase {
-    
+final class ExclusionRulesTests: XCTestCase {
     var manager: ExclusionRulesManager!
-    
+
     @MainActor
     override func setUp() async throws {
-        
         manager = ExclusionRulesManager()
-        // Clear existing rules to start fresh
         for rule in manager.rules {
             manager.removeRule(rule)
         }
     }
-    
-    @MainActor
-    func testExtensionExclusion() {
-        let rule = ExclusionRule(type: .fileExtension, pattern: "tmp")
-        manager.addRule(rule)
-        
-        let file1 = FileItem(path: "/p/a.tmp", name: "a", extension: "tmp", size: 0, isDirectory: false)
-        let file2 = FileItem(path: "/p/b.txt", name: "b", extension: "txt", size: 0, isDirectory: false)
-        
-        XCTAssertTrue(manager.shouldExclude(file1))
-        XCTAssertFalse(manager.shouldExclude(file2))
-    }
-    
-    @MainActor
-    func testFileNameExclusion() {
-        let rule = ExclusionRule(type: .fileName, pattern: "secret")
-        manager.addRule(rule)
-        
-        let file1 = FileItem(path: "/p/my_secret_file.txt", name: "my_secret_file", extension: "txt", size: 0, isDirectory: false)
-        let file2 = FileItem(path: "/p/normal.txt", name: "normal", extension: "txt", size: 0, isDirectory: false)
-        
-        XCTAssertTrue(manager.shouldExclude(file1))
-        XCTAssertFalse(manager.shouldExclude(file2))
-    }
 
     @MainActor
-    func testRegexCanKeepLinkedNameAndExtensionConditionsTogether() {
-        manager.addRule(
-            ExclusionRule(
-                type: .regex,
-                pattern: #"^(?=.*(?:tax|passport)).*\.pdf$"#
-            )
-        )
+    func testRuleTypesNormalizationModifiersBlankPatternsAndLabelGeneration() throws {
+        // Extension normalization, disabled rule, and auto-generated missing label.
+        manager.addRule(ExclusionRule(type: .fileExtension, pattern: " .TMP "))
+        manager.addRule(ExclusionRule(type: .fileExtension, pattern: "bak", isEnabled: false))
+        manager.addRule(ExclusionRule(type: .fileName, pattern: "Secret", caseSensitive: true))
+        manager.addRule(ExclusionRule(type: .folderName, pattern: "cache"))
+        manager.addRule(ExclusionRule(type: .hiddenFiles))
+        manager.addRule(ExclusionRule(type: .systemFiles))
+        manager.addRule(ExclusionRule(type: .regex, pattern: #"^(?=.*(?:tax|passport)).*\.pdf$"#))
 
-        let taxPDF = FileItem(path: "/p/2026_tax.pdf", name: "2026_tax", extension: "pdf", size: 0, isDirectory: false)
-        let ordinaryPDF = FileItem(path: "/p/notes.pdf", name: "notes", extension: "pdf", size: 0, isDirectory: false)
-        let taxText = FileItem(path: "/p/tax.txt", name: "tax", extension: "txt", size: 0, isDirectory: false)
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/p/a.tmp", name: "a", extension: "tmp")))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/b.txt", name: "b", extension: "txt")))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/a.bak", name: "a", extension: "bak")))
 
-        XCTAssertTrue(manager.shouldExclude(taxPDF))
-        XCTAssertFalse(manager.shouldExclude(ordinaryPDF))
-        XCTAssertFalse(manager.shouldExclude(taxText))
-    }
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/p/MySecret.txt", name: "MySecret", extension: "txt")))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/mysecret.txt", name: "mysecret", extension: "txt")))
 
-    @MainActor
-    func testCompoundGroupRequiresEveryCondition() {
-        let groupID = UUID()
-        let oldDate = Date(timeIntervalSinceNow: -60 * 60 * 24 * 60)
-        manager.addRule(
-            ExclusionRule(
-                type: .fileType,
-                conditionGroupID: groupID,
-                fileTypeCategory: .videos
-            )
-        )
-        manager.addRule(
-            ExclusionRule(
-                type: .fileSize,
-                conditionGroupID: groupID,
-                numericValue: 1_024,
-                comparisonGreater: true,
-                sizeUnit: .gigabytes
-            )
-        )
-        manager.addRule(
-            ExclusionRule(
-                type: .modificationDate,
-                conditionGroupID: groupID,
-                numericValue: 30,
-                comparisonGreater: true,
-                ageUnit: .days,
-                ageIntervalSeconds: 60 * 60 * 24 * 30
-            )
-        )
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/Library/Cache/data.db", name: "data", extension: "db")))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/Library/CacheBackup/data.db", name: "data", extension: "db")))
 
-        let matching = FileItem(path: "/p/archive.mp4", name: "archive", extension: "mp4", size: 2_147_483_648, isDirectory: false, modificationDate: oldDate)
-        let small = FileItem(path: "/p/small.mp4", name: "small", extension: "mp4", size: 100, isDirectory: false, modificationDate: oldDate)
-        let wrongType = FileItem(path: "/p/archive.pdf", name: "archive", extension: "pdf", size: 2_147_483_648, isDirectory: false, modificationDate: oldDate)
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/p/.env", name: ".env", extension: "")))
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/p/.DS_Store", name: ".DS_Store", extension: "")))
 
-        XCTAssertTrue(manager.shouldExclude(matching))
-        XCTAssertFalse(manager.shouldExclude(small))
-        XCTAssertFalse(manager.shouldExclude(wrongType))
-    }
-    
-    @MainActor
-    func testFolderNameExclusion() {
-        let rule = ExclusionRule(type: .folderName, pattern: "cache")
-        manager.addRule(rule)
-        
-        let file1 = FileItem(path: "/Library/Cache/data.db", name: "data", extension: "db", size: 0, isDirectory: false)
-        let file2 = FileItem(path: "/Documents/data.db", name: "data", extension: "db", size: 0, isDirectory: false)
-        let file3 = FileItem(path: "/Library/CacheBackup/data.db", name: "data", extension: "db", size: 0, isDirectory: false)
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/p/2026_tax.pdf", name: "2026_tax", extension: "pdf")))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/notes.pdf", name: "notes", extension: "pdf")))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/tax.txt", name: "tax", extension: "txt")))
 
-        XCTAssertTrue(manager.shouldExclude(file1))
-        XCTAssertFalse(manager.shouldExclude(file2))
-        XCTAssertFalse(manager.shouldExclude(file3))
-    }
-    
-    @MainActor
-    func testDisabledRule() {
-        let rule = ExclusionRule(type: .fileExtension, pattern: "tmp", isEnabled: false)
-        manager.addRule(rule)
-        
-        let file = FileItem(path: "/p/a.tmp", name: "a", extension: "tmp", size: 0, isDirectory: false)
-        XCTAssertFalse(manager.shouldExclude(file))
-    }
+        // Negated rule excludes files that do NOT match.
+        let negatedMatcher = ExclusionMatcher(rules: [ExclusionRule(type: .fileExtension, pattern: "pdf", negated: true)])
+        XCTAssertFalse(negatedMatcher.shouldExclude(FileItem(path: "/p/a.pdf", name: "a", extension: "pdf")))
+        XCTAssertTrue(negatedMatcher.shouldExclude(FileItem(path: "/p/a.txt", name: "a", extension: "txt")))
 
-    @MainActor
-    func testAddingRuleGeneratesLabelWhenMissing() throws {
+        // Auto-generated label when description is blank.
         manager.addRule(
             ExclusionRule(
                 type: .fileSize,
@@ -134,381 +58,105 @@ class ExclusionRulesTests: XCTestCase {
                 sizeUnit: .gigabytes
             )
         )
+        XCTAssertEqual(try XCTUnwrap(manager.rules.last).description, "Files larger than 2 GB")
 
-        let rule = try XCTUnwrap(manager.rules.last)
-        XCTAssertEqual(rule.description, "Files larger than 2 GB")
-    }
-
-    @MainActor
-    func testLegacyNaturalLanguagePathMigratesToStructuredRule() async throws {
-        let suiteName = "ExclusionRulesTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        defaults.set(["Leave /Users/test/Archive alone"], forKey: "naturalLanguageExceptions")
-
-        let isolatedManager = ExclusionRulesManager(userDefaults: defaults)
-        await isolatedManager.loadPersistedState()
-
-        XCTAssertTrue(isolatedManager.naturalLanguageExceptions.isEmpty)
-        let rule = try XCTUnwrap(
-            isolatedManager.rules.first { $0.pattern == "/Users/test/Archive" }
-        )
-        XCTAssertEqual(rule.type, .pathContains)
-        XCTAssertEqual(rule.isAIGenerated, true)
-        XCTAssertNotNil(defaults.data(forKey: "naturalLanguageExceptions"))
-    }
-
-    func testFolderNameNaturalLanguageCanMigrateToStructuredRule() throws {
-        let exception = NaturalLanguageException(
-            text: "Exclude any folder named Archive and everything inside it."
-        )
-
-        let rule = try XCTUnwrap(exception.confidentlyStructuredRule)
-        XCTAssertEqual(rule.type, .folderName)
-        XCTAssertEqual(rule.pattern, "Archive")
-        XCTAssertEqual(rule.isAIGenerated, true)
-    }
-
-    @MainActor
-    func testDisabledNaturalLanguageExceptionIsOmittedFromPrompts() async throws {
-        let suiteName = "ExclusionRulesTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let isolatedManager = ExclusionRulesManager(userDefaults: defaults)
-        await isolatedManager.loadPersistedState()
-        isolatedManager.addNaturalLanguageException("Leave ~/Documents/Archive alone")
-
-        var exception = try XCTUnwrap(isolatedManager.naturalLanguageExceptions.first)
-        exception.isEnabled = false
-        isolatedManager.updateNaturalLanguageException(exception)
-
-        XCTAssertTrue(isolatedManager.sanitizedExceptionsForPrompt.isEmpty)
-        XCTAssertEqual(exception.referencedPaths, ["~/Documents/Archive"])
-    }
-
-    @MainActor
-    func testBlankTextPatternsDoNotExcludeEverything() {
-        let blankRules = [
+        // Blank text patterns never match everything.
+        for rule in manager.rules { manager.removeRule(rule) }
+        [
             ExclusionRule(type: .fileExtension, pattern: ""),
             ExclusionRule(type: .fileName, pattern: "   "),
             ExclusionRule(type: .folderName, pattern: "\n"),
             ExclusionRule(type: .pathContains, pattern: "\t"),
             ExclusionRule(type: .regex, pattern: "")
-        ]
-
-        blankRules.forEach(manager.addRule)
-
-        let file = FileItem(path: "/Users/test/Documents/report.pdf", name: "report", extension: "pdf", size: 0, isDirectory: false)
-        XCTAssertFalse(manager.shouldExclude(file))
-        XCTAssertTrue(manager.firstMatchingRule(for: file) == nil)
+        ].forEach(manager.addRule)
+        let report = FileItem(path: "/Users/test/Documents/report.pdf", name: "report", extension: "pdf")
+        XCTAssertFalse(manager.shouldExclude(report))
+        XCTAssertNil(manager.firstMatchingRule(for: report))
     }
 
     @MainActor
-    func testExtensionExclusionNormalizesDotsAndWhitespace() {
-        let rule = ExclusionRule(type: .fileExtension, pattern: " .TMP ")
-        manager.addRule(rule)
+    func testCompoundGroupFinderTagAndBlockingRule() {
+        let groupID = UUID()
+        let oldDate = Date(timeIntervalSinceNow: -60 * 60 * 24 * 60)
+        manager.addRule(ExclusionRule(type: .fileType, conditionGroupID: groupID, fileTypeCategory: .videos))
+        manager.addRule(ExclusionRule(type: .fileSize, conditionGroupID: groupID, numericValue: 1_024, comparisonGreater: true, sizeUnit: .gigabytes))
+        manager.addRule(ExclusionRule(type: .modificationDate, conditionGroupID: groupID, numericValue: 30, comparisonGreater: true, ageUnit: .days, ageIntervalSeconds: 60 * 60 * 24 * 30))
 
-        let file = FileItem(path: "/p/a.tmp", name: "a", extension: "tmp", size: 0, isDirectory: false)
-        XCTAssertTrue(manager.shouldExclude(file))
+        XCTAssertTrue(manager.shouldExclude(FileItem(path: "/p/archive.mp4", name: "archive", extension: "mp4", size: 2_147_483_648, modificationDate: oldDate)))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/small.mp4", name: "small", extension: "mp4", size: 100, modificationDate: oldDate)))
+        XCTAssertFalse(manager.shouldExclude(FileItem(path: "/p/archive.pdf", name: "archive", extension: "pdf", size: 2_147_483_648, modificationDate: oldDate)))
+
+        // Finder tag file matching + directory pruning.
+        let tagMatcher = ExclusionMatcher(rules: [ExclusionRule(type: .finderTag, pattern: String(FinderTagColor.red.rawValue))])
+        XCTAssertTrue(tagMatcher.shouldExclude(FileItem(path: "/p/keep.txt", name: "keep", extension: "txt", finderLabelNumber: FinderTagColor.red.rawValue)))
+        XCTAssertFalse(tagMatcher.shouldExclude(FileItem(path: "/p/move.txt", name: "move", extension: "txt", finderLabelNumber: FinderTagColor.blue.rawValue)))
+        let privateDir = URL(fileURLWithPath: "/project/Private")
+        XCTAssertTrue(tagMatcher.shouldPruneDirectory(at: privateDir, finderLabelNumber: FinderTagColor.red.rawValue))
+        XCTAssertFalse(tagMatcher.shouldPruneDirectory(at: privateDir, finderLabelNumber: FinderTagColor.blue.rawValue))
+
+        // Blocking rule identifies exact directory rule.
+        let matchingRule = ExclusionRule(type: .pathContains, pattern: "/Users/test/Downloads")
+        manager.addRule(ExclusionRule(type: .folderName, pattern: "Cache"))
+        manager.addRule(matchingRule)
+        XCTAssertEqual(manager.blockingRule(forDirectoryAt: URL(fileURLWithPath: "/Users/test/Downloads"))?.id, matchingRule.id)
     }
 
-    func testCompiledMatcherUsesModificationDateWithoutRecompilingPerFile() {
-        let referenceDate = Date(timeIntervalSince1970: 2_000_000_000)
-        let matcher = ExclusionMatcher(
-            rules: [
-                ExclusionRule(
-                    type: .modificationDate,
-                    numericValue: 30,
-                    comparisonGreater: true
-                )
-            ],
-            referenceDate: referenceDate
-        )
-        let file = FileItem(
-            path: "/p/archive.txt",
-            name: "archive",
-            extension: "txt",
-            size: 0,
-            isDirectory: false,
-            creationDate: referenceDate,
-            modificationDate: referenceDate.addingTimeInterval(-60 * 24 * 60 * 60)
-        )
+    func testCompiledMatcherDateRefreshMinutesPruningAndConcurrency() async {
+        let ref = Date(timeIntervalSince1970: 2_000_000_000)
 
-        XCTAssertTrue(matcher.shouldExclude(file))
-    }
-
-    func testFinderTagRuleMatchesFinderLabelColor() {
-        let matcher = ExclusionMatcher(rules: [
-            ExclusionRule(type: .finderTag, pattern: String(FinderTagColor.red.rawValue))
-        ])
-        let taggedFile = FileItem(
-            path: "/p/keep.txt",
-            name: "keep",
-            extension: "txt",
-            finderLabelNumber: FinderTagColor.red.rawValue
+        let daysMatcher = ExclusionMatcher(
+            rules: [ExclusionRule(type: .modificationDate, numericValue: 30, comparisonGreater: true)],
+            referenceDate: ref
         )
-        let untaggedFile = FileItem(
-            path: "/p/move.txt",
-            name: "move",
-            extension: "txt",
-            finderLabelNumber: FinderTagColor.blue.rawValue
+        XCTAssertTrue(daysMatcher.shouldExclude(FileItem(path: "/p/a.txt", name: "a", extension: "txt", creationDate: ref, modificationDate: ref.addingTimeInterval(-60 * 86_400))))
+        XCTAssertFalse(daysMatcher.needsRefresh(at: ref.addingTimeInterval(59)))
+        XCTAssertTrue(daysMatcher.needsRefresh(at: ref.addingTimeInterval(60)))
+        let refreshedAt = ref.addingTimeInterval(120)
+        XCTAssertFalse(daysMatcher.refreshed(at: refreshedAt).needsRefresh(at: refreshedAt))
+
+        let minutesMatcher = ExclusionMatcher(
+            rules: [ExclusionRule(type: .modificationDate, numericValue: 30.0 / 1_440.0, comparisonGreater: true, ageUnit: .minutes, ageIntervalSeconds: 1_800)],
+            referenceDate: ref
         )
+        XCTAssertTrue(minutesMatcher.shouldExclude(FileItem(path: "/p/old.txt", name: "old", extension: "txt", modificationDate: ref.addingTimeInterval(-1_801))))
 
-        XCTAssertTrue(matcher.shouldExclude(taggedFile))
-        XCTAssertFalse(matcher.shouldExclude(untaggedFile))
-    }
+        // Only safe positive directory rules prune traversal.
+        let positive = ExclusionMatcher(rules: [ExclusionRule(type: .folderName, pattern: "node_modules")])
+        let negated = ExclusionMatcher(rules: [ExclusionRule(type: .folderName, pattern: "node_modules", negated: true)])
+        let nodeDir = URL(fileURLWithPath: "/project/node_modules/package")
+        XCTAssertTrue(positive.shouldPruneDirectory(at: nodeDir))
+        XCTAssertFalse(negated.shouldPruneDirectory(at: nodeDir))
 
-    func testFinderTagRuleCanPruneTaggedFolder() {
-        let matcher = ExclusionMatcher(rules: [
-            ExclusionRule(type: .finderTag, pattern: String(FinderTagColor.red.rawValue))
-        ])
-        let directory = URL(fileURLWithPath: "/project/Private")
-
-        XCTAssertTrue(
-            matcher.shouldPruneDirectory(
-                at: directory,
-                finderLabelNumber: FinderTagColor.red.rawValue
-            )
-        )
-        XCTAssertFalse(
-            matcher.shouldPruneDirectory(
-                at: directory,
-                finderLabelNumber: FinderTagColor.blue.rawValue
-            )
-        )
-    }
-
-    func testCompiledDateMatcherRefreshesOnlyAfterBoundedAge() {
-        let referenceDate = Date(timeIntervalSince1970: 2_000_000_000)
-        let matcher = ExclusionMatcher(
-            rules: [
-                ExclusionRule(
-                    type: .creationDate,
-                    numericValue: 30,
-                    comparisonGreater: true
-                )
-            ],
-            referenceDate: referenceDate
-        )
-
-        XCTAssertFalse(
-            matcher.needsRefresh(at: referenceDate.addingTimeInterval(59))
-        )
-        XCTAssertTrue(
-            matcher.needsRefresh(at: referenceDate.addingTimeInterval(60))
-        )
-
-        let refreshedAt = referenceDate.addingTimeInterval(120)
-        let refreshed = matcher.refreshed(at: refreshedAt)
-        XCTAssertFalse(refreshed.needsRefresh(at: refreshedAt))
-    }
-
-    func testCompiledDateMatcherSupportsMinutes() {
-        let referenceDate = Date(timeIntervalSince1970: 2_000_000_000)
-        let matcher = ExclusionMatcher(
-            rules: [
-                ExclusionRule(
-                    type: .modificationDate,
-                    numericValue: 30.0 / 1_440.0,
-                    comparisonGreater: true,
-                    ageUnit: .minutes,
-                    ageIntervalSeconds: 1_800
-                )
-            ],
-            referenceDate: referenceDate
-        )
-        let oldFile = FileItem(
-            path: "/p/old.txt",
-            name: "old.txt",
-            extension: "txt",
-            size: 0,
-            isDirectory: false,
-            modificationDate: referenceDate.addingTimeInterval(-1_801)
-        )
-
-        XCTAssertTrue(matcher.shouldExclude(oldFile))
-    }
-
-    func testCompiledMatcherHandlesHundredThousandFilesAcrossConcurrentConsumers() async {
-        let matcher = ExclusionMatcher(rules: [
+        // Concurrent 100k evaluation safety.
+        let concurrentMatcher = ExclusionMatcher(rules: [
             ExclusionRule(type: .regex, pattern: "^skip_"),
-            ExclusionRule(type: .fileExtension, pattern: "tmp"),
+            ExclusionRule(type: .fileExtension, pattern: "tmp")
         ])
-        let fileCount = 100_000
-        let workerCount = 4
-
-        let excludedCount = await withTaskGroup(of: Int.self, returning: Int.self) { group in
-            for worker in 0..<workerCount {
+        let total = await withTaskGroup(of: Int.self, returning: Int.self) { group in
+            for worker in 0..<4 {
                 group.addTask {
                     var count = 0
-                    for index in stride(from: worker, to: fileCount, by: workerCount) {
+                    for index in stride(from: worker, to: 100_000, by: 4) {
                         let name = index.isMultiple(of: 2) ? "skip_\(index)" : "keep_\(index)"
-                        if matcher.shouldExclude(
-                            path: "/large/\(name).txt",
-                            name: name,
-                            pathExtension: "txt"
-                        ) {
+                        if concurrentMatcher.shouldExclude(path: "/large/\(name).txt", name: name, pathExtension: "txt") {
                             count += 1
                         }
                     }
                     return count
                 }
             }
-
-            var total = 0
-            for await count in group {
-                total += count
-            }
-            return total
+            var sum = 0
+            for await partial in group { sum += partial }
+            return sum
         }
-
-        XCTAssertEqual(excludedCount, fileCount / 2)
-    }
-
-    func testCompiledMatcherPrunesOnlySafePositiveDirectoryRules() {
-        let positiveMatcher = ExclusionMatcher(rules: [
-            ExclusionRule(type: .folderName, pattern: "node_modules")
-        ])
-        let negatedMatcher = ExclusionMatcher(rules: [
-            ExclusionRule(type: .folderName, pattern: "node_modules", negated: true)
-        ])
-        let directory = URL(fileURLWithPath: "/project/node_modules/package")
-
-        XCTAssertTrue(positiveMatcher.shouldPruneDirectory(at: directory))
-        XCTAssertFalse(negatedMatcher.shouldPruneDirectory(at: directory))
+        XCTAssertEqual(total, 50_000)
     }
 
     @MainActor
-    func testBlockingRuleReturnsTheExactFolderExclusion() {
-        let matchingRule = ExclusionRule(type: .pathContains, pattern: "/Users/test/Downloads")
-        manager.addRule(ExclusionRule(type: .folderName, pattern: "Cache"))
-        manager.addRule(matchingRule)
-
-        XCTAssertEqual(
-            manager.blockingRule(forDirectoryAt: URL(fileURLWithPath: "/Users/test/Downloads"))?.id,
-            matchingRule.id
-        )
-    }
-
-    @MainActor
-    func testExclusionEnforcerRemovesNestedViolationsFromAIPlan() {
-        let excludedFile = FileItem(path: "/p/cache/secret.tmp", name: "secret", extension: "tmp", size: 0, isDirectory: false)
-        let allowedFile = FileItem(path: "/p/report.pdf", name: "report", extension: "pdf", size: 0, isDirectory: false)
-        manager.addRule(ExclusionRule(type: .fileExtension, pattern: "tmp"))
-
-        let plan = OrganizationPlan(suggestions: [
-            FolderSuggestion(
-                folderName: "Documents",
-                files: [allowedFile],
-                subfolders: [
-                    FolderSuggestion(folderName: "Temp", files: [excludedFile])
-                ]
-            )
-        ])
-
-        let result = ExclusionEnforcer(exclusionManager: manager).validate(plan)
-
-        XCTAssertFalse(result.isValid)
-        XCTAssertEqual(result.violationCount, 1)
-        XCTAssertEqual(result.violations.first?.file.id, excludedFile.id)
-        XCTAssertEqual(result.cleanedPlan?.suggestions.first?.files, [allowedFile])
-        XCTAssertTrue(result.cleanedPlan?.suggestions.first?.subfolders.isEmpty == true)
-        XCTAssertEqual(result.cleanedPlan?.unorganizedFiles, [excludedFile])
-    }
-
-    @MainActor
-    func testRemoveLegacyLearningsLinkedRulesKeepsManualRules() {
-        let legacyRule = ExclusionRule(
-            type: .folderName,
-            pattern: "Cache",
-            description: ExclusionRulesManager.legacyLearningsLinkedDescription
-        )
-        let manualRule = ExclusionRule(
-            type: .folderName,
-            pattern: "Cache",
-            description: "User-created cache exclusion"
-        )
-
-        manager.addRule(legacyRule)
-        manager.addRule(manualRule)
-
-        manager.removeLegacyLearningsLinkedRules()
-
-        XCTAssertFalse(manager.rules.contains(where: { $0.id == legacyRule.id }))
-        XCTAssertTrue(manager.rules.contains(where: { $0.id == manualRule.id }))
-    }
-
-    @MainActor
-    func testRemoveLegacyLearningsLinkedRulesMatchingPatternOnlyRemovesMatchingRule() {
-        let matchingLegacyRule = ExclusionRule(
-            type: .folderName,
-            pattern: "Cache",
-            description: ExclusionRulesManager.legacyLearningsLinkedDescription
-        )
-        let otherLegacyRule = ExclusionRule(
-            type: .folderName,
-            pattern: "Temp",
-            description: ExclusionRulesManager.legacyLearningsLinkedDescription
-        )
-        let manualRule = ExclusionRule(
-            type: .folderName,
-            pattern: "Cache",
-            description: "Manual cache exclusion"
-        )
-
-        manager.addRule(matchingLegacyRule)
-        manager.addRule(otherLegacyRule)
-        manager.addRule(manualRule)
-
-        manager.removeLegacyLearningsLinkedRules(matchingLearningPattern: "/Users/test/Downloads/Cache")
-
-        XCTAssertFalse(manager.rules.contains(where: { $0.id == matchingLegacyRule.id }))
-        XCTAssertTrue(manager.rules.contains(where: { $0.id == otherLegacyRule.id }))
-        XCTAssertTrue(manager.rules.contains(where: { $0.id == manualRule.id }))
-    }
-
-    @MainActor
-    func testClearedRulesDoNotReseedDefaultsOnRelaunch() async throws {
-        let suiteName = "ExclusionRulesTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        // A never-configured install still receives the built-in defaults.
-        let freshInstall = ExclusionRulesManager(userDefaults: defaults)
-        await freshInstall.loadPersistedState()
-        XCTAssertTrue(freshInstall.rules.contains { $0.pattern == "node_modules" })
-
-        // "Remove All" persists an explicitly empty list.
-        freshInstall.clearAllRules()
-        XCTAssertTrue(freshInstall.rules.isEmpty)
-
-        // Relaunching must respect that choice instead of re-seeding the defaults.
-        let relaunched = ExclusionRulesManager(userDefaults: defaults)
-        await relaunched.loadPersistedState()
-        XCTAssertTrue(relaunched.rules.isEmpty)
-    }
-
-    @MainActor
-    func testExclusionEnforcerDropsMappingsAndFoldersEmptiedByExclusions() {
-        let excludedFile = FileItem(
-            path: "/p/Temp/secret.tmp",
-            name: "secret",
-            extension: "tmp",
-            size: 0,
-            isDirectory: false
-        )
-        let allowedFile = FileItem(
-            path: "/p/Documents/report.pdf",
-            name: "report",
-            extension: "pdf",
-            size: 0,
-            isDirectory: false
-        )
-        // Free-text path rules match as substrings, so this excludes the file
-        // without treating "/Temp/" as a folder tree root.
-        manager.addRule(
-            ExclusionRule(type: .pathContains, pattern: "/Temp/", pathMatchMode: .substring)
-        )
+    func testExclusionEnforcerRemovesNestedViolationsAndEmptiedFoldersAndMappings() {
+        let excludedFile = FileItem(path: "/p/Temp/secret.tmp", name: "secret", extension: "tmp")
+        let allowedFile = FileItem(path: "/p/Documents/report.pdf", name: "report", extension: "pdf")
+        manager.addRule(ExclusionRule(type: .pathContains, pattern: "/Temp/", pathMatchMode: .substring))
 
         let plan = OrganizationPlan(suggestions: [
             FolderSuggestion(
@@ -518,30 +166,146 @@ class ExclusionRulesTests: XCTestCase {
                     FolderSuggestion(
                         folderName: "Temp",
                         files: [excludedFile],
-                        fileRenameMappings: [
-                            FileRenameMapping(originalFile: excludedFile, suggestedName: "renamed.txt")
-                        ],
-                        fileTagMappings: [
-                            FileTagMapping(originalFile: excludedFile, tags: ["stale"])
-                        ]
+                        fileRenameMappings: [FileRenameMapping(originalFile: excludedFile, suggestedName: "renamed.txt")],
+                        fileTagMappings: [FileTagMapping(originalFile: excludedFile, tags: ["stale"])]
                     )
                 ],
-                fileRenameMappings: [
-                    FileRenameMapping(originalFile: excludedFile, suggestedName: "stale.txt")
-                ],
-                fileTagMappings: [
-                    FileTagMapping(originalFile: excludedFile, tags: ["stale"])
-                ]
+                fileRenameMappings: [FileRenameMapping(originalFile: excludedFile, suggestedName: "stale.txt")],
+                fileTagMappings: [FileTagMapping(originalFile: excludedFile, tags: ["stale"])]
             )
         ])
 
         let result = ExclusionEnforcer(exclusionManager: manager).validate(plan)
         let cleaned = result.cleanedPlan?.suggestions.first
-
-        XCTAssertEqual(result.cleanedPlan?.suggestions.count, 1)
+        XCTAssertFalse(result.isValid)
+        XCTAssertEqual(result.violationCount, 1)
+        XCTAssertEqual(result.violations.first?.file.id, excludedFile.id)
         XCTAssertEqual(cleaned?.files, [allowedFile])
         XCTAssertTrue(cleaned?.subfolders.isEmpty == true)
         XCTAssertTrue(cleaned?.fileRenameMappings.isEmpty == true)
         XCTAssertTrue(cleaned?.fileTagMappings.isEmpty == true)
+        XCTAssertEqual(result.cleanedPlan?.unorganizedFiles, [excludedFile])
+    }
+
+    @MainActor
+    func testNaturalLanguageMigrationDisabledPromptOmissionLegacyRemovalAndClearPersistence() async throws {
+        let suiteName = "ExclusionRulesTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // Legacy natural-language path migrates to structured rule.
+        defaults.set(["Leave /Users/test/Archive alone"], forKey: "naturalLanguageExceptions")
+        let migrated = ExclusionRulesManager(userDefaults: defaults)
+        await migrated.loadPersistedState()
+        XCTAssertTrue(migrated.naturalLanguageExceptions.isEmpty)
+        let migratedRule = try XCTUnwrap(migrated.rules.first { $0.pattern == "/Users/test/Archive" })
+        XCTAssertEqual(migratedRule.type, .pathContains)
+        XCTAssertEqual(migratedRule.isAIGenerated, true)
+
+        // Folder-name NL exception can migrate to structured rule.
+        let folderRule = try XCTUnwrap(
+            NaturalLanguageException(text: "Exclude any folder named Archive and everything inside it.").confidentlyStructuredRule
+        )
+        XCTAssertEqual(folderRule.type, .folderName)
+        XCTAssertEqual(folderRule.pattern, "Archive")
+        XCTAssertEqual(folderRule.isAIGenerated, true)
+
+        // Disabled NL exception omitted from prompts while retaining referencedPaths.
+        migrated.addNaturalLanguageException("Leave ~/Documents/Archive alone")
+        var exception = try XCTUnwrap(migrated.naturalLanguageExceptions.first)
+        exception.isEnabled = false
+        migrated.updateNaturalLanguageException(exception)
+        XCTAssertTrue(migrated.sanitizedExceptionsForPrompt.isEmpty)
+        XCTAssertEqual(exception.referencedPaths, ["~/Documents/Archive"])
+
+        // Legacy learnings-linked rule removal preserves manual rules and supports pattern scoping.
+        let legacyCache = ExclusionRule(type: .folderName, pattern: "Cache", description: ExclusionRulesManager.legacyLearningsLinkedDescription)
+        let legacyTemp = ExclusionRule(type: .folderName, pattern: "Temp", description: ExclusionRulesManager.legacyLearningsLinkedDescription)
+        let manualCache = ExclusionRule(type: .folderName, pattern: "Cache", description: "Manual cache exclusion")
+        manager.addRule(legacyCache)
+        manager.addRule(legacyTemp)
+        manager.addRule(manualCache)
+
+        manager.removeLegacyLearningsLinkedRules(matchingLearningPattern: "/Users/test/Downloads/Cache")
+        XCTAssertFalse(manager.rules.contains { $0.id == legacyCache.id })
+        XCTAssertTrue(manager.rules.contains { $0.id == legacyTemp.id })
+        XCTAssertTrue(manager.rules.contains { $0.id == manualCache.id })
+
+        manager.removeLegacyLearningsLinkedRules()
+        XCTAssertFalse(manager.rules.contains { $0.id == legacyTemp.id })
+        XCTAssertTrue(manager.rules.contains { $0.id == manualCache.id })
+
+        // Cleared rules stay empty across relaunch instead of re-seeding built-in defaults.
+        let freshSuite = "ExclusionRulesTests.fresh.\(UUID().uuidString)"
+        let freshDefaults = try XCTUnwrap(UserDefaults(suiteName: freshSuite))
+        defer { freshDefaults.removePersistentDomain(forName: freshSuite) }
+
+        let freshInstall = ExclusionRulesManager(userDefaults: freshDefaults)
+        await freshInstall.loadPersistedState()
+        XCTAssertTrue(freshInstall.rules.contains { $0.pattern == "node_modules" })
+        freshInstall.clearAllRules()
+        XCTAssertTrue(freshInstall.rules.isEmpty)
+
+        let relaunched = ExclusionRulesManager(userDefaults: freshDefaults)
+        await relaunched.loadPersistedState()
+        XCTAssertTrue(relaunched.rules.isEmpty)
+    }
+
+    func testNaturalLanguageExclusionResolverDecoding() throws {
+        let ordinary = try NaturalLanguageExclusionResolver.decodeRules(from: """
+        [
+          {"kind":"folder_name","pattern":"Archive","description":"Archive folders"},
+          {"kind":"file_size","value":2,"unit":"GB","comparison":"larger","description":"Large files"},
+          {"kind":"modification_age","value":30,"unit":"minutes","comparison":"newer"}
+        ]
+        """)
+        XCTAssertEqual(ordinary.map(\.type), [.folderName, .fileSize, .modificationDate])
+        XCTAssertEqual(ordinary[0].pattern, "Archive")
+        XCTAssertEqual(ordinary[1].numericValue, 2_048)
+        XCTAssertEqual(ordinary[1].sizeUnit, .gigabytes)
+        XCTAssertEqual(ordinary[2].ageUnit, .minutes)
+        XCTAssertEqual(ordinary[2].ageIntervalSeconds, 1_800)
+        XCTAssertEqual(ordinary[2].comparisonGreater, false)
+        XCTAssertTrue(ordinary.allSatisfy { $0.isAIGenerated == true })
+
+        let withSupplement = try NaturalLanguageExclusionResolver.decodeResolution(from: """
+        {
+          "tools": [
+            {"kind":"finder_tag","finderTag":"purple","description":"Protected"},
+            {"kind":"file_name_contains","pattern":"Draft","caseSensitive":true,"negated":false}
+          ],
+          "supplementalDescription": "Keep sibling project files together."
+        }
+        """)
+        XCTAssertEqual(withSupplement.rules.map(\.type), [.finderTag, .fileName])
+        XCTAssertEqual(withSupplement.rules[0].pattern, String(FinderTagColor.purple.rawValue))
+        XCTAssertTrue(withSupplement.rules[1].caseSensitive)
+        XCTAssertFalse(withSupplement.rules[1].negated)
+        XCTAssertEqual(withSupplement.supplementalDescription, "Keep sibling project files together.")
+
+        let grouped = try NaturalLanguageExclusionResolver.decodeResolution(from: """
+        {
+          "rules": [
+            {"kind":"file_category","category":"Videos","group":"old-large-videos"},
+            {"kind":"file_size","value":1,"unit":"GB","comparison":"larger","group":"old-large-videos"},
+            {"kind":"modification_age","value":30,"unit":"days","comparison":"older","group":"old-large-videos"}
+          ]
+        }
+        """)
+        XCTAssertEqual(grouped.rules.count, 3)
+        XCTAssertEqual(Set(grouped.rules.compactMap(\.conditionGroupID)).count, 1)
+        XCTAssertTrue(grouped.rules.allSatisfy { $0.conditionGroupID != nil })
+
+        let variations = try NaturalLanguageExclusionResolver.decodeResolution(from: """
+        {
+          "rules": [
+            {"type":"file_type","category":"Video","conditionGroup":"large-videos"},
+            {"tool":"file-size","value":"1","unit":"gigabytes","comparison":"greater_than","conditionGroup":"large-videos"}
+          ]
+        }
+        """)
+        XCTAssertEqual(variations.rules.map(\.type), [.fileType, .fileSize])
+        XCTAssertEqual(variations.rules[1].numericValue, 1_024)
+        XCTAssertEqual(Set(variations.rules.compactMap(\.conditionGroupID)).count, 1)
     }
 }

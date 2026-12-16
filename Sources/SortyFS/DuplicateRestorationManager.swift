@@ -51,8 +51,6 @@ struct StaleDuplicateError: LocalizedError {
 public class DuplicateRestorationManager: ObservableObject {
     @Published public private(set) var restoredItems: [RestorableDuplicate] = []
 
-    static var trashItemForTesting: ((URL) throws -> URL?)?
-
     private let fileManager = FileManager.default
     private let persistenceKey = "DuplicateRestorationHistory"
 
@@ -77,14 +75,9 @@ public class DuplicateRestorationManager: ObservableObject {
                 let metadata = Self.captureMetadata(for: file)
 
                 let sourceURL = URL(fileURLWithPath: file.path)
-                let resultingTrashURL: URL?
-                if let trashItemForTesting = Self.trashItemForTesting {
-                    resultingTrashURL = try trashItemForTesting(sourceURL)
-                } else {
-                    var trashURL: NSURL?
-                    try fileManager.trashItem(at: sourceURL, resultingItemURL: &trashURL)
-                    resultingTrashURL = trashURL as URL?
-                }
+                var trashURL: NSURL?
+                try fileManager.trashItem(at: sourceURL, resultingItemURL: &trashURL)
+                let resultingTrashURL = trashURL as URL?
 
                 let item = RestorableDuplicate(
                     originalPath: file.path,
@@ -112,13 +105,6 @@ public class DuplicateRestorationManager: ObservableObject {
     /// so bulk trashing never blocks the UI. The synchronous `moveToTrash`
     /// remains for callers (and tests) that need an immediate result.
     public func moveToTrashAsync(files: [FileItem]) async throws -> [RestorableDuplicate] {
-        // The test override is a main-actor closure that cannot cross into a
-        // detached task, so use the synchronous path (which honors it) while
-        // an override is installed.
-        if Self.trashItemForTesting != nil {
-            return try moveToTrash(files: files)
-        }
-
         let outcome = await Task.detached(priority: .userInitiated) {
             DuplicateRestorationManager.performTrashBatch(files: files)
         }.value

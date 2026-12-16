@@ -8,6 +8,7 @@
 import XCTest
 @testable import SortyLib
 @testable import SortyCore
+@testable import SortyFileSystem
 
 final class DeeplinkTests: XCTestCase {
     
@@ -190,6 +191,45 @@ final class DeeplinkTests: XCTestCase {
             handler.handle(url: url)
             XCTAssertEqual(handler.pendingDestination, testCase.destination, "Round-trip failed for \(testCase.urlString)")
             handler.clearPending()
+        }
+    }
+
+    func testProtectedLinkPathsTableAndSymlinkRejection() throws {
+        let home = "/Users/tester"
+        let cases: [(String, Bool)] = [
+            ("/Users/tester/Library", true),
+            ("/Users/tester/Library/LaunchAgents", true),
+            ("/Users/tester/Library/Application Support/Sorty", true),
+            ("/Users/tester/.ssh", true),
+            ("/Users/tester/.config/fish", true),
+            ("/Applications", true),
+            ("/Applications/Utilities", true),
+            ("/Library/LaunchAgents", true),
+            ("/Users/tester", false),
+            ("/Users/tester/Downloads", false),
+            ("/Users/tester/Documents/.hidden-inside-documents", false),
+            ("/Users/tester/Library/Mobile Documents/com~apple~CloudDocs/Taxes", false),
+            ("/Users/tester/Library/CloudStorage/Dropbox/Photos", false),
+            ("/Users/tester/LibraryBooks", false),
+            ("/Volumes/Archive", false),
+            ("/private/var/folders/xy/T/sorty-test", false),
+        ]
+        for (path, expected) in cases {
+            XCTAssertEqual(IncomingPathValidator.isProtectedFromLinks(path, homeDirectoryPath: home), expected, path)
+        }
+
+        let library = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library", isDirectory: true)
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("sorty-link-protect-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let link = tempRoot.appendingPathComponent("innocent", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: library)
+
+        guard case .failure(.protectedLinkPath) = IncomingPathValidator.validatedLinkDirectoryURL(for: link.path) else {
+            return XCTFail("A link through a symlink to ~/Library must be rejected")
+        }
+        guard case .success = IncomingPathValidator.validatedLinkDirectoryURL(for: tempRoot.path) else {
+            return XCTFail("An ordinary temp folder must stay allowed")
         }
     }
 }

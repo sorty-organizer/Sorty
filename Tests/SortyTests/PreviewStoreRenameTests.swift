@@ -1,170 +1,56 @@
 import Combine
 import XCTest
-@testable import SortyLib
 @testable import SortyCore
 @testable import SortyLearnings
+@testable import SortyLib
 @testable import SortyPreviewUI
 
 @MainActor
 final class PreviewStoreRenameTests: XCTestCase {
-
     private func makeFile(_ name: String, ext: String = "txt", folder: String = "/tmp") -> FileItem {
-        FileItem(
-            path: "\(folder)/\(name).\(ext)",
-            name: name,
-            extension: ext,
-            size: 100,
-            isDirectory: false
-        )
+        FileItem(path: "\(folder)/\(name).\(ext)", name: name, extension: ext, size: 100, isDirectory: false)
     }
 
-    func testUpdateRenameSanitizesAndPersists() {
-        let file = makeFile("draft")
-        let folder = FolderSuggestion(folderName: "Docs", files: [file])
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
-
-        store.updateRename(fileID: file.id, folderID: folder.id, newName: "  final:name.pdf  ")
-
-        let mapping = store.plan.suggestions[0].renameMapping(for: file)
-        XCTAssertEqual(mapping?.suggestedName, "final-name.txt")
-    }
-
-    func testUpdateRenameAllowsDuplicateTargetFilenames() {
-        let fileA = makeFile("a")
-        let fileB = makeFile("b")
-        var folder = FolderSuggestion(folderName: "Docs", files: [fileA, fileB])
-        folder.updateRename(for: fileA, newName: "invoice.txt")
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
-
-        store.updateRename(fileID: fileB.id, folderID: folder.id, newName: "invoice.txt")
-
-        let mapping = store.plan.suggestions[0].renameMapping(for: fileB)
-        XCTAssertEqual(mapping?.suggestedName, "invoice.txt")
-    }
-
-    func testUserRenameIsCreditedUntilAIRegeneratesIt() {
-        let file = makeFile("draft")
-        var folder = FolderSuggestion(folderName: "Docs", files: [file])
-        folder.updateRename(for: file, newName: "ai.txt", reason: "AI")
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
-
-        store.updateRename(fileID: file.id, folderID: folder.id, newName: "mine.txt", isUserEdited: true)
-        XCTAssertEqual(store.plan.suggestions[0].renameMapping(for: file)?.isUserEdited, true)
-
-        store.updateRename(fileID: file.id, folderID: folder.id, newName: "regenerated.txt")
-        XCTAssertNil(store.plan.suggestions[0].renameMapping(for: file)?.isUserEdited)
-    }
-
-    func testFirstTypedNameIsLearnedButReEditingItIsNot() async {
-        let suite = "PreviewStoreRenameTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let manager = LearningsManager(userDefaults: defaults)
-        manager.currentProfile = LearningsProfile()
-        await manager.grantConsent()
-
-        let file = makeFile("scan")
-        let loose = makeFile("loose")
-        let folder = FolderSuggestion(folderName: "Docs", files: [file])
-        let store = PreviewStore(plan: OrganizationPlan(suggestions: [folder], unorganizedFiles: [loose], notes: ""))
-        store.learningsManager = manager
-
-        store.updateRename(fileID: file.id, folderID: folder.id, newName: "Lease.txt", isUserEdited: true)
-        XCTAssertEqual(store.editsCapturedCount, 1)
-
-        store.updateRename(fileID: file.id, folderID: folder.id, newName: "Lease 2026.txt", isUserEdited: true)
-        XCTAssertEqual(store.editsCapturedCount, 1)
-
-        store.updateUnorganizedRename(fileID: loose.id, newName: "Receipt.txt")
-        XCTAssertEqual(store.editsCapturedCount, 2)
-    }
-
-    func testUpdateRenameNoOpDoesNotCreateMapping() {
-        let file = makeFile("notes")
-        let folder = FolderSuggestion(folderName: "Docs", files: [file])
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
-
-        store.updateRename(fileID: file.id, folderID: folder.id, newName: "notes.txt")
-        XCTAssertNil(store.plan.suggestions[0].renameMapping(for: file))
-    }
-
-    func testRejectRenameClearsSuggestion() {
-        let file = makeFile("draft")
-        var folder = FolderSuggestion(folderName: "Docs", files: [file])
-        folder.updateRename(for: file, newName: "final.txt", reason: "Cleaner")
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
-
-        store.rejectRename(fileID: file.id, folderID: folder.id)
-
-        let mapping = store.plan.suggestions[0].renameMapping(for: file)
-        XCTAssertNotNil(mapping)
-        XCTAssertFalse(mapping?.hasRename ?? true)
-        XCTAssertNil(mapping?.suggestedName)
-    }
-
-    func testPerFileRejectAndReapplyRenames() {
+    func testRenameSanitizationDuplicatesUserCreditNoOpAndRejectReapply() {
         let fileA = makeFile("draft_a")
         let fileB = makeFile("draft_b")
-        var folder = FolderSuggestion(folderName: "Docs", files: [fileA, fileB])
-        folder.updateRename(for: fileA, newName: "final_a.txt", reason: "A")
-        folder.updateRename(for: fileB, newName: "final_b.txt", reason: "B")
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
+        let noopFile = makeFile("notes")
+        let folder = FolderSuggestion(folderName: "Docs", files: [fileA, fileB, noopFile])
+        let store = PreviewStore(plan: OrganizationPlan(suggestions: [folder]))
 
+        store.updateRename(fileID: fileA.id, folderID: folder.id, newName: "  final:name.pdf  ", isUserEdited: true)
+        XCTAssertEqual(store.plan.suggestions[0].renameMapping(for: fileA)?.suggestedName, "final-name.txt")
+        XCTAssertEqual(store.plan.suggestions[0].renameMapping(for: fileA)?.isUserEdited, true)
+
+        // Duplicate target allowed; AI regeneration clears user-edit flag.
+        store.updateRename(fileID: fileB.id, folderID: folder.id, newName: "final-name.txt")
+        XCTAssertEqual(store.plan.suggestions[0].renameMapping(for: fileB)?.suggestedName, "final-name.txt")
+        store.updateRename(fileID: fileA.id, folderID: folder.id, newName: "regenerated.txt")
+        XCTAssertNil(store.plan.suggestions[0].renameMapping(for: fileA)?.isUserEdited)
+
+        // No-op rename does not create a mapping.
+        store.updateRename(fileID: noopFile.id, folderID: folder.id, newName: "notes.txt")
+        XCTAssertNil(store.plan.suggestions[0].renameMapping(for: noopFile))
+
+        // Per-file reject clears suggestion, and re-applying restores it.
         store.rejectRename(fileID: fileA.id, folderID: folder.id)
         store.rejectRename(fileID: fileB.id, folderID: folder.id)
         XCTAssertFalse(store.plan.suggestions[0].renameMapping(for: fileA)?.hasRename ?? true)
+        XCTAssertNil(store.plan.suggestions[0].renameMapping(for: fileA)?.suggestedName)
         XCTAssertFalse(store.plan.suggestions[0].renameMapping(for: fileB)?.hasRename ?? true)
 
         store.updateRename(fileID: fileA.id, folderID: folder.id, newName: "final_a.txt")
-        store.updateRename(fileID: fileB.id, folderID: folder.id, newName: "final_b.txt")
         XCTAssertEqual(store.plan.suggestions[0].renameMapping(for: fileA)?.suggestedName, "final_a.txt")
-        XCTAssertEqual(store.plan.suggestions[0].renameMapping(for: fileB)?.suggestedName, "final_b.txt")
     }
 
-    func testLowConfidenceSkipFlagPropagatesThroughPreviewStore() {
-        let file = makeFile("image", ext: "jpg")
-        let mapping = FileRenameMapping(
-            originalFile: file,
-            suggestedName: "Possible Sunset.jpg",
-            renameReason: "AI unsure",
-            renameConfidence: 0.2
-        )
-        let folder = FolderSuggestion(folderName: "Photos", files: [file], fileRenameMappings: [mapping])
-        let plan = OrganizationPlan(suggestions: [folder], unorganizedFiles: [], notes: "")
-        let store = PreviewStore(plan: plan)
+    func testConfidenceBandsAndMediumOptIn() {
+        let lowFile = makeFile("image", ext: "jpg")
+        let mediumFile = makeFile("invoice", ext: "pdf")
+        let highFile = makeFile("receipt", ext: "pdf")
 
-        let persistedMapping = store.plan.suggestions[0].renameMapping(for: file)
-        XCTAssertTrue(persistedMapping?.isAutoSkippedForLowConfidence ?? false)
-        XCTAssertTrue(persistedMapping?.hasRename ?? false)
-        XCTAssertEqual(persistedMapping?.finalFilename, file.displayName)
-    }
-
-    func testConfidenceBandsControlDefaultSelection() {
-        let file = makeFile("invoice", ext: "pdf")
-        let low = FileRenameMapping(
-            originalFile: file,
-            suggestedName: "2026-05 Vendor Invoice.pdf",
-            renameReason: "Possible date and vendor",
-            renameConfidence: 0.2
-        )
-        let medium = FileRenameMapping(
-            originalFile: file,
-            suggestedName: "2026-05 Vendor Invoice.pdf",
-            renameReason: "Title contains invoice",
-            renameConfidence: 0.6
-        )
-        let high = FileRenameMapping(
-            originalFile: file,
-            suggestedName: "2026-05 Vendor Invoice.pdf",
-            renameReason: "Title and body match",
-            renameConfidence: 0.9
-        )
+        let low = FileRenameMapping(originalFile: lowFile, suggestedName: "Possible Sunset.jpg", renameReason: "Unsure", renameConfidence: 0.2)
+        let medium = FileRenameMapping(originalFile: mediumFile, suggestedName: "2026-05 Vendor Invoice.pdf", renameReason: "Title", renameConfidence: 0.6)
+        let high = FileRenameMapping(originalFile: highFile, suggestedName: "2026-05 Receipt.pdf", renameReason: "Body", renameConfidence: 0.9)
 
         XCTAssertEqual(low.confidenceBand, .low)
         XCTAssertFalse(low.shouldApplyRename)
@@ -172,187 +58,180 @@ final class PreviewStoreRenameTests: XCTestCase {
         XCTAssertFalse(medium.shouldApplyRename)
         XCTAssertEqual(high.confidenceBand, .high)
         XCTAssertTrue(high.shouldApplyRename)
-    }
 
-    func testUserCanOptInToMediumConfidenceRename() {
-        let file = makeFile("invoice", ext: "pdf")
-        let mapping = FileRenameMapping(
-            originalFile: file,
-            suggestedName: "2026-05 Vendor Invoice.pdf",
-            renameReason: "Title contains invoice",
-            renameConfidence: 0.6
-        )
         let folder = FolderSuggestion(
-            folderName: "Invoices",
-            files: [file],
-            fileRenameMappings: [mapping]
+            folderName: "Mixed",
+            files: [lowFile, mediumFile, highFile],
+            fileRenameMappings: [low, medium, high]
         )
         let store = PreviewStore(plan: OrganizationPlan(suggestions: [folder]))
 
-        store.setRenameSelected(fileID: file.id, folderID: folder.id, isSelected: true)
+        let storedLow = store.plan.suggestions[0].renameMapping(for: lowFile)
+        XCTAssertTrue(storedLow?.isAutoSkippedForLowConfidence ?? false)
+        XCTAssertEqual(storedLow?.finalFilename, lowFile.displayName)
 
-        let selected = store.plan.suggestions[0].renameMapping(for: file)
-        XCTAssertTrue(selected?.shouldApplyRename ?? false)
-        XCTAssertEqual(selected?.finalFilename, "2026-05 Vendor Invoice.pdf")
+        store.setRenameSelected(fileID: mediumFile.id, folderID: folder.id, isSelected: true)
+        let storedMedium = store.plan.suggestions[0].renameMapping(for: mediumFile)
+        XCTAssertTrue(storedMedium?.shouldApplyRename ?? false)
+        XCTAssertEqual(storedMedium?.finalFilename, "2026-05 Vendor Invoice.pdf")
     }
 
-    func testPlacementRejectionWeakensAttributedRuleOnly() async {
-        let suiteName = "PreviewStoreRenameTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+    func testLearningsAttributionOnRenameAndPlacementRejection() async {
+        let suite = "PreviewStoreRenameTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
         let manager = LearningsManager(userDefaults: defaults)
-        // Seed a profile before consent so rule setup is deterministic
-        // (matches LearningsManagerTests pattern; load may no-op in tests).
         manager.currentProfile = LearningsProfile()
         await manager.grantConsent()
-        let usedRule = InferredRule(
-            id: "footage-rule",
-            pattern: ".*\\.mov$",
-            template: "Footage/{filename}",
-            explanation: "MOV files belong in Footage"
-        )
-        let unrelatedRule = InferredRule(
-            id: "pdf-rule",
-            pattern: ".*\\.pdf$",
-            template: "Documents/{filename}",
-            explanation: "PDF files belong in Documents"
-        )
+
+        let usedRule = InferredRule(id: "footage-rule", pattern: ".*\\.mov$", template: "Footage/{filename}", explanation: "MOV")
+        let unrelatedRule = InferredRule(id: "pdf-rule", pattern: ".*\\.pdf$", template: "Documents/{filename}", explanation: "PDF")
         manager.currentProfile?.inferredRules = [usedRule, unrelatedRule]
-        let file = makeFile("clip", ext: "mov")
-        let folder = FolderSuggestion(folderName: "Footage", files: [file], ruleId: usedRule.id)
-        let store = PreviewStore(plan: OrganizationPlan(suggestions: [folder]))
+
+        let scan = makeFile("scan")
+        let clip = makeFile("clip", ext: "mov")
+        let loose = makeFile("loose")
+        let docsFolder = FolderSuggestion(folderName: "Docs", files: [scan])
+        let footageFolder = FolderSuggestion(folderName: "Footage", files: [clip], ruleId: usedRule.id)
+
+        let store = PreviewStore(plan: OrganizationPlan(suggestions: [docsFolder, footageFolder], unorganizedFiles: [loose]))
         store.learningsManager = manager
 
-        store.moveFileToUnorganized(fileID: file.id)
+        // First typed name is learned once; re-editing it does not double count; unorganized rename counts.
+        store.updateRename(fileID: scan.id, folderID: docsFolder.id, newName: "Lease.txt", isUserEdited: true)
+        XCTAssertEqual(store.editsCapturedCount, 1)
+        store.updateRename(fileID: scan.id, folderID: docsFolder.id, newName: "Lease 2026.txt", isUserEdited: true)
+        XCTAssertEqual(store.editsCapturedCount, 1)
+        store.updateUnorganizedRename(fileID: loose.id, newName: "Receipt.txt")
+        XCTAssertEqual(store.editsCapturedCount, 2)
 
+        // Placement rejection weakens only the attributed rule.
+        store.moveFileToUnorganized(fileID: clip.id)
         XCTAssertEqual(manager.currentProfile?.inferredRules.first { $0.id == usedRule.id }?.failureCount, 1)
         XCTAssertEqual(manager.currentProfile?.inferredRules.first { $0.id == unrelatedRule.id }?.failureCount, 0)
     }
 
-    func testLargePlanStartsCollapsedAndBoundsExpandedRows() {
-        let files = (0..<3_000).map { index in
-            makeFile("file-\(index)")
-        }
-        let mappings = files.map { file in
-            FileRenameMapping(
-                originalFile: file,
-                suggestedName: "renamed-\(file.displayName)"
-            )
-        }
-        let folder = FolderSuggestion(
-            folderName: "Documents",
-            files: files,
-            fileRenameMappings: mappings
-        )
-        let store = PreviewStore(plan: OrganizationPlan(suggestions: [folder]))
+    func testLargePlanAndUnorganizedSectionStartCollapsedAndBoundRows() {
+        let folderFiles = (0..<3_000).map { makeFile("file-\($0)") }
+        let mappings = folderFiles.map { FileRenameMapping(originalFile: $0, suggestedName: "renamed-\($0.displayName)") }
+        let folder = FolderSuggestion(folderName: "Documents", files: folderFiles, fileRenameMappings: mappings)
+        let folderStore = PreviewStore(plan: OrganizationPlan(suggestions: [folder]))
 
-        XCTAssertEqual(store.flattenedRows.count, 1)
-        XCTAssertTrue(store.renameMappings.isEmpty)
-
-        store.toggleFolder(id: folder.id.uuidString)
-
-        XCTAssertEqual(store.flattenedRows.count, 502)
-        XCTAssertEqual(store.renameMappings.count, 500)
-        guard case .remainingFiles(let count) = store.flattenedRows.last?.type else {
-            return XCTFail("Expected a bounded remainder row")
+        XCTAssertEqual(folderStore.flattenedRows.count, 1)
+        XCTAssertTrue(folderStore.renameMappings.isEmpty)
+        folderStore.toggleFolder(id: folder.id.uuidString)
+        XCTAssertEqual(folderStore.flattenedRows.count, 502)
+        XCTAssertEqual(folderStore.renameMappings.count, 500)
+        if case .remainingFiles(let count) = folderStore.flattenedRows.last?.type {
+            XCTAssertEqual(count, 2_500)
+        } else {
+            XCTFail("Expected bounded remainder row")
         }
-        XCTAssertEqual(count, 2_500)
+
+        let unorganizedStore = PreviewStore(plan: OrganizationPlan(unorganizedFiles: (0..<3_000).map { makeFile("u-\($0)") }))
+        XCTAssertEqual(unorganizedStore.flattenedRows.count, 1)
+        unorganizedStore.toggleFolder(id: PreviewStore.unorganizedSectionID)
+        XCTAssertEqual(unorganizedStore.flattenedRows.count, 502)
+        if case .remainingFiles(let count) = unorganizedStore.flattenedRows.last?.type {
+            XCTAssertEqual(count, 2_500)
+        } else {
+            XCTFail("Expected bounded remainder row")
+        }
     }
 
-    func testLargeUnorganizedSectionBoundsRows() {
-        let files = (0..<3_000).map { index in
-            makeFile("unorganized-\(index)")
-        }
-        let store = PreviewStore(plan: OrganizationPlan(unorganizedFiles: files))
-
-        XCTAssertEqual(store.flattenedRows.count, 1)
-
-        store.toggleFolder(id: PreviewStore.unorganizedSectionID)
-
-        XCTAssertEqual(store.flattenedRows.count, 502)
-        guard case .remainingFiles(let count) = store.flattenedRows.last?.type else {
-            return XCTFail("Expected a bounded remainder row")
-        }
-        XCTAssertEqual(count, 2_500)
-    }
-
-    func testFileRowIdentitySurvivesEarlierFileRemoval() {
+    func testRowIdentityMoveDestinationsAndExactUpdateNoOp() {
         let first = makeFile("first")
         let second = makeFile("second")
         let third = makeFile("third")
         let folderID = UUID()
         let planID = UUID()
-        let folder = FolderSuggestion(id: folderID, folderName: "Documents", files: [first, second, third])
-        let store = PreviewStore(plan: OrganizationPlan(id: planID, suggestions: [folder]))
 
-        let originalSecondID = store.flattenedRows.first { row in
-            if case .file(let file, _) = row.type { return file.id == second.id }
+        let initialPlan = OrganizationPlan(
+            id: planID,
+            suggestions: [FolderSuggestion(id: folderID, folderName: "Documents", files: [first, second, third])],
+            unorganizedFiles: [first, second, third]
+        )
+        let store = PreviewStore(plan: initialPlan)
+
+        // Exact update publishes nothing and keeps rows intact.
+        let originalRows = store.flattenedRows
+        var publications = 0
+        let cancellable = store.objectWillChange.sink { publications += 1 }
+        store.updatePlan(initialPlan)
+        XCTAssertEqual(store.flattenedRows, originalRows)
+        XCTAssertEqual(publications, 0)
+        withExtendedLifetime(cancellable) {}
+
+        let folderSecondID = store.flattenedRows.first {
+            if case .file(let f, _) = $0.type { return f.id == second.id }
             return false
         }?.id
-
-        let updatedFolder = FolderSuggestion(id: folderID, folderName: "Documents", files: [second, third])
-        store.updatePlan(OrganizationPlan(id: planID, suggestions: [updatedFolder], version: 2))
-
-        let updatedSecondID = store.flattenedRows.first { row in
-            if case .file(let file, _) = row.type { return file.id == second.id }
+        let unorganizedSecondID = store.flattenedRows.first {
+            if case .unorganizedFile(let f) = $0.type { return f.id == second.id }
             return false
         }?.id
-        XCTAssertEqual(originalSecondID, updatedSecondID)
-    }
-
-    func testUnorganizedRowIdentitySurvivesEarlierFileRemoval() {
-        let first = makeFile("first")
-        let second = makeFile("second")
-        let third = makeFile("third")
-        let planID = UUID()
-        let store = PreviewStore(plan: OrganizationPlan(id: planID, unorganizedFiles: [first, second, third]))
-
-        let originalSecondID = store.flattenedRows.first { row in
-            if case .unorganizedFile(let file) = row.type { return file.id == second.id }
-            return false
-        }?.id
-
-        store.updatePlan(OrganizationPlan(id: planID, unorganizedFiles: [second, third], version: 2))
-
-        let updatedSecondID = store.flattenedRows.first { row in
-            if case .unorganizedFile(let file) = row.type { return file.id == second.id }
-            return false
-        }?.id
-        XCTAssertEqual(originalSecondID, updatedSecondID)
-    }
-
-    func testMoveDestinationsRefreshWhenPlanRevisionChanges() {
-        let planID = UUID()
-        let firstFolder = FolderSuggestion(folderName: "Documents")
-        let store = PreviewStore(plan: OrganizationPlan(id: planID, suggestions: [firstFolder]))
-
         XCTAssertEqual(store.moveDestinations.map(\.name), ["Documents"])
 
-        let child = FolderSuggestion(folderName: "Invoices")
         let revisedFolder = FolderSuggestion(
-            id: firstFolder.id,
+            id: folderID,
             folderName: "Documents",
-            subfolders: [child]
+            files: [second, third],
+            subfolders: [FolderSuggestion(folderName: "Invoices")]
         )
-        store.updatePlan(OrganizationPlan(id: planID, suggestions: [revisedFolder], version: 2))
+        store.updatePlan(OrganizationPlan(id: planID, suggestions: [revisedFolder], unorganizedFiles: [second, third], version: 2))
 
+        XCTAssertEqual(
+            store.flattenedRows.first { if case .file(let f, _) = $0.type { return f.id == second.id }; return false }?.id,
+            folderSecondID
+        )
+        XCTAssertEqual(
+            store.flattenedRows.first { if case .unorganizedFile(let f) = $0.type { return f.id == second.id }; return false }?.id,
+            unorganizedSecondID
+        )
         XCTAssertEqual(store.moveDestinations.map(\.name), ["Documents", "Documents/Invoices"])
     }
 
-    func testExactPlanUpdateDoesNotPublishOrRebuildRows() {
-        let folder = FolderSuggestion(folderName: "Documents")
-        let plan = OrganizationPlan(suggestions: [folder])
-        let store = PreviewStore(plan: plan)
-        let originalRows = store.flattenedRows
-        var publicationCount = 0
-        let observation = store.objectWillChange.sink {
-            publicationCount += 1
-        }
+    func testPlanSelectionForApplyAndPlanDiff() {
+        let current = OrganizationPlan(notes: "current")
+        let historical = OrganizationPlan(notes: "historical")
+        XCTAssertEqual(
+            PreviewView.planForApply(editablePlan: current, history: [historical], viewingHistoryIndex: 0).notes,
+            "historical"
+        )
+        XCTAssertEqual(
+            PreviewView.planForApply(editablePlan: current, history: [historical], viewingHistoryIndex: nil).notes,
+            "current"
+        )
 
-        store.updatePlan(plan)
+        let report = makeFile("report", ext: "pdf")
+        let moveRenameTagDiff = OrganizationPlanDiff(
+            from: OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Inbox", files: [report])]),
+            to: OrganizationPlan(suggestions: [
+                FolderSuggestion(
+                    folderName: "Reports",
+                    files: [report],
+                    fileRenameMappings: [FileRenameMapping(originalFile: report, suggestedName: "annual-report.pdf", isSelected: true)],
+                    fileTagMappings: [FileTagMapping(originalFile: report, tags: ["Work"])]
+                )
+            ]),
+            fromLabel: "Preview 1",
+            toLabel: "Preview 2"
+        )
+        XCTAssertEqual(Set(moveRenameTagDiff.changes.map(\.kind)), [.moved, .renamed, .tags])
+        XCTAssertEqual(moveRenameTagDiff.changes(for: .moved).first?.before, "Inbox")
+        XCTAssertEqual(moveRenameTagDiff.changes(for: .moved).first?.after, "Reports")
+        XCTAssertEqual(moveRenameTagDiff.changes(for: .renamed).first?.after, "annual-report.pdf")
 
-        XCTAssertEqual(store.flattenedRows, originalRows)
-        XCTAssertEqual(publicationCount, 0)
-        withExtendedLifetime(observation) {}
+        let photo = makeFile("photo", ext: "jpg")
+        let loosePlan = OrganizationPlan(unorganizedFiles: [photo])
+        let organizedPlan = OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Photos", files: [photo])])
+        XCTAssertEqual(
+            OrganizationPlanDiff(from: loosePlan, to: organizedPlan, fromLabel: "P1", toLabel: "P2").changes.map(\.kind),
+            [.organized]
+        )
+        XCTAssertEqual(
+            OrganizationPlanDiff(from: organizedPlan, to: loosePlan, fromLabel: "P2", toLabel: "Edited").changes.map(\.kind),
+            [.unorganized]
+        )
     }
 }

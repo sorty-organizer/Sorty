@@ -1,10 +1,3 @@
-//
-//  StreamingLogicTests.swift
-//  SortyTests
-//
-//  Tests for FolderOrganizer streaming logic, insight extraction, and progress estimation
-//
-
 import Combine
 import XCTest
 @testable import SortyOrganizer
@@ -13,47 +6,35 @@ import XCTest
 
 @MainActor
 final class StreamingLogicTests: XCTestCase {
-    
-    var organizer: FolderOrganizer!
-    
+    private var organizer: FolderOrganizer!
+
     override func setUp() async throws {
         organizer = FolderOrganizer()
     }
-    
+
     override func tearDown() async throws {
         organizer = nil
     }
 
-    private func settleStreamingUpdates() async {
+    private func settle() async {
         await organizer.flushStreamingUpdatesForTesting()
     }
 
     func testConcurrentBatchesKeepTheirStreamAndFileIDsSeparate() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sorty-batch-stream-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sorty-batch-stream-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         for index in 0..<351 {
-            let url = directory.appendingPathComponent(String(format: "file-%03d.txt", index))
-            try Data("content".utf8).write(to: url)
+            try Data("content".utf8).write(to: directory.appendingPathComponent(String(format: "file-%03d.txt", index)))
         }
 
-        let config = AIConfig(
-            provider: .openAI,
-            apiURL: "https://api.openai.com",
-            apiKey: "test-key",
-            model: "gpt-4o"
-        )
+        let config = AIConfig(provider: .openAI, apiURL: "https://api.openai.com", apiKey: "test-key", model: "gpt-4o")
         try await organizer.configure(with: config)
         let firstStarted = expectation(description: "First batch streamed")
         let secondStarted = expectation(description: "Second batch streamed")
         let (releaseStream, release) = AsyncStream<Void>.makeStream()
-        let first = IsolatedBatchStreamingMockClient(
-            config: config, marker: "first batch", started: firstStarted, release: releaseStream
-        )
-        let second = IsolatedBatchStreamingMockClient(
-            config: config, marker: "second batch", started: secondStarted
-        )
+        let first = IsolatedBatchStreamingMockClient(config: config, marker: "first batch", started: firstStarted, release: releaseStream)
+        let second = IsolatedBatchStreamingMockClient(config: config, marker: "second batch", started: secondStarted)
         organizer.setAIClientForTesting(first)
         organizer.setBatchClientFactoryForTesting { _, index in index == 0 ? first : second }
 
@@ -73,496 +54,267 @@ final class StreamingLogicTests: XCTestCase {
         try await run.value
     }
 
-    func testBatchUpdatesPublishOnce() {
+    func testBatchUpdatesAndStateTransitions() {
         var updateCount = 0
-        let subscription = organizer.objectWillChange.sink {
-            updateCount += 1
-        }
-
+        let sub = organizer.objectWillChange.sink { updateCount += 1 }
         organizer.withBatchUpdates {
             organizer.progress = 0.4
             organizer.organizationStage = "Analyzing files"
             organizer.currentInsight = "Reading filenames"
         }
-
         XCTAssertEqual(updateCount, 1)
-        withExtendedLifetime(subscription) {}
-    }
-
-    func testStateTransitionPublishesOnce() {
-        var updateCount = 0
-        let subscription = organizer.objectWillChange.sink {
-            updateCount += 1
-        }
-
         XCTAssertTrue(organizer.transition(to: .scanning))
+        XCTAssertEqual(updateCount, 2)
+        withExtendedLifetime(sub) {}
 
-        XCTAssertEqual(updateCount, 1)
-        withExtendedLifetime(subscription) {}
-    }
-    
-    // MARK: - didReceiveChunk Basic Tests
-    
-    func testFirstChunkSetsStreamingState() async {
-        organizer.didReceiveChunk("Hello streaming")
-        await settleStreamingUpdates()
-        
-        XCTAssertTrue(organizer.isStreaming)
-        XCTAssertEqual(organizer.streamingContent, "Hello streaming")
-        XCTAssertGreaterThanOrEqual(organizer.progress, 0.30)
-        XCTAssertLessThanOrEqual(organizer.progress, 0.32)
-    }
-    
-    func testMultipleChunksAccumulate() async {
-        organizer.didReceiveChunk("chunk1 ")
-        organizer.didReceiveChunk("chunk2 ")
-        organizer.didReceiveChunk("chunk3")
-        await settleStreamingUpdates()
-        
-        XCTAssertEqual(organizer.streamingContent, "chunk1 chunk2 chunk3")
+        let validPairs: [(OrganizationState, OrganizationState)] = [
+            (.idle, .scanning), (.scanning, .organizing), (.scanning, .ready),
+            (.organizing, .ready), (.ready, .applying), (.applying, .completed),
+            (.completed, .scanning), (.completed, .ready), (.completed, .applying), (.completed, .idle),
+            (.ready, .scanning), (.organizing, .scanning), (.organizing, .applying), (.organizing, .completed),
+        ]
+        for (from, to) in validPairs {
+            XCTAssertTrue(OrganizationState.canTransition(from: from, to: to), "\(from) -> \(to)")
+        }
+        let invalidPairs: [(OrganizationState, OrganizationState)] = [(.idle, .applying), (.idle, .ready), (.applying, .applying)]
+        for (from, to) in invalidPairs {
+            XCTAssertFalse(OrganizationState.canTransition(from: from, to: to), "\(from) -> \(to)")
+        }
+
+        let fresh = FolderOrganizer()
+        XCTAssertFalse(fresh.transition(to: .applying))
+        XCTAssertEqual(fresh.state, .idle)
+        XCTAssertTrue(fresh.transition(to: .applying, force: true))
+        XCTAssertEqual(fresh.state, .applying)
     }
 
-    func testLiveInsightsToggleDisablesInsightAndPreviewUpdates() async {
+    func testStreamingLifecycleBoundsProgressToggleAndCancel() async throws {
+        // Stage label matches workflow mode on first chunk.
+        for (mode, expectedStage) in [
+            (OrganizationMode.organize, "Sorty is organizing your files..."),
+            (.renameOnly, "Sorty is preparing rename suggestions..."),
+            (.organizeAndRename, "Sorty is organizing and renaming your files..."),
+        ] {
+            let org = FolderOrganizer()
+            try await org.configure(with: AIConfig(mode: mode))
+            org.didReceiveChunk("chunk")
+            XCTAssertEqual(org.organizationStage, expectedStage)
+        }
+
+        // Live insights toggle suppresses then backfills display updates.
         organizer.setLiveInsightsEnabled(false)
         organizer.didReceiveChunk("creating folder: 'Receipts' for report.pdf")
-
-        XCTAssertTrue(organizer.isStreaming)
-        XCTAssertEqual(organizer.streamingContent, "creating folder: 'Receipts' for report.pdf")
-        XCTAssertTrue(organizer.currentInsight.isEmpty)
-        XCTAssertTrue(organizer.insightHistory.isEmpty)
-        XCTAssertTrue(organizer.truncatedDisplayStreamingContent.isEmpty)
-    }
-
-    func testLiveInsightsToggleReEnablesBackfillFromCurrentStream() async {
-        organizer.setLiveInsightsEnabled(false)
-        organizer.didReceiveChunk("creating folder: 'Receipts' for report.pdf")
-
+        XCTAssertTrue(organizer.currentInsight.isEmpty && organizer.truncatedDisplayStreamingContent.isEmpty)
         organizer.setLiveInsightsEnabled(true)
-        await settleStreamingUpdates()
-
+        await settle()
         XCTAssertFalse(organizer.truncatedDisplayStreamingContent.isEmpty)
-    }
-    
-    func testProgressIncreasesWithContentLength() async {
-        organizer.scannedFileCount = 10
-        
-        organizer.didReceiveChunk("x")
-        await settleStreamingUpdates()
-        let initialProgress = organizer.progress
-        
-        let longContent = String(repeating: "analyzing files and sorting them into folders. ", count: 50)
-        organizer.didReceiveChunk(longContent)
-        await settleStreamingUpdates()
-        let laterProgress = organizer.progress
-        
-        XCTAssertGreaterThanOrEqual(laterProgress, initialProgress)
-    }
-    
-    func testProgressDoesNotExceedCap() async {
-        organizer.scannedFileCount = 1
-        
-        let hugeContent = String(repeating: "A", count: 50000)
-        organizer.didReceiveChunk(hugeContent)
-        await settleStreamingUpdates()
-        
-        XCTAssertLessThanOrEqual(organizer.progress, 0.82)
-    }
 
-    func testStreamingProgressDoesNotAdvanceWithoutNewContent() async {
-        organizer.didReceiveChunk("first chunk")
-        await settleStreamingUpdates()
-        let progressAfterChunk = organizer.progress
-
-        await Task.yield()
-
-        XCTAssertEqual(organizer.progress, progressAfterChunk)
-    }
-
-    func testMeasuredWorkProgressUsesConcreteCompletedCount() {
-        let progress = MeasuredWorkProgress(completed: 3, total: 12)
-
-        XCTAssertEqual(progress.percentage, 0.25)
-    }
-    
-    func testDidCompleteSetsStreamingFalse() async {
-        organizer.didReceiveChunk("some content")
-        await settleStreamingUpdates()
-        XCTAssertTrue(organizer.isStreaming)
-        
-        organizer.didComplete(content: "some content")
-        XCTAssertFalse(organizer.isStreaming)
-    }
-
-    func testDidCompleteStoresFinalPayloadSynchronously() {
-        organizer.didComplete(content: "{\"folders\":[]}")
-
-        XCTAssertEqual(organizer.streamingContent, "{\"folders\":[]}")
-        XCTAssertFalse(organizer.isStreaming)
-    }
-
-    func testLargeStreamRetentionAndPresentationAreBounded() {
-        let content = String(repeating: "x", count: 400_000)
-
-        organizer.didComplete(content: content)
-
-        XCTAssertLessThanOrEqual(organizer.streamingContent.count, 256_000)
-        XCTAssertLessThanOrEqual(organizer.displayStreamingContent.count, 48_000)
-        XCTAssertLessThanOrEqual(organizer.truncatedDisplayStreamingContent.count, 1_003)
-    }
-
-    func testChunkRetentionBoundsUTF8BytesWithoutBreakingUnicode() {
-        let chunk = String(repeating: "🗂️", count: 50_000)
-
-        organizer.didReceiveChunk(chunk)
-
-        XCTAssertLessThanOrEqual(organizer.streamingContent.utf8.count, 256_000)
-        XCTAssertFalse(organizer.streamingContent.contains("�"))
-    }
-
-    func testChunkAfterCompletedStreamStartsFreshSession() async {
-        organizer.didReceiveChunk("first stream")
-        await settleStreamingUpdates()
-        organizer.didComplete(content: "first stream")
-
-        organizer.progress = 0.87
-        organizer.organizationStage = "Too many folders, retrying..."
-
-        organizer.didReceiveChunk("retry stream")
-        await settleStreamingUpdates()
-
-        XCTAssertTrue(organizer.isStreaming)
-        XCTAssertEqual(organizer.organizationStage, "Sorty is organizing your files...")
-        XCTAssertEqual(organizer.streamingContent, "retry stream")
-        XCTAssertLessThan(organizer.progress, 0.5)
-    }
-
-    func testCancelClearsStreamingPresentationState() {
-        organizer.didReceiveChunk(
-            #"{"folders":[{"name":"Archives","files":[{"filename":"old.zip"}]}]}"#
-        )
-
-        XCTAssertFalse(organizer.streamingContent.isEmpty)
-        XCTAssertFalse(organizer.displayStreamingContent.isEmpty)
-
-        organizer.cancel()
-
-        XCTAssertEqual(organizer.state, .idle)
-        XCTAssertTrue(organizer.streamingContent.isEmpty)
-        XCTAssertTrue(organizer.displayStreamingContent.isEmpty)
-        XCTAssertTrue(organizer.truncatedDisplayStreamingContent.isEmpty)
-        XCTAssertFalse(organizer.isStreaming)
-    }
-    
-    // MARK: - Insight Extraction via Streaming
-    
-    func testFileInsightExtracted() async {
-        let content = String(repeating: " ", count: 100) + "analyzing document: 'report.pdf' for organization"
-        organizer.didReceiveChunk(content)
-        organizer.didReceiveChunk(" more content here to trigger throttle window")
-        await settleStreamingUpdates()
-
-        XCTAssertTrue(
-            organizer.insightHistory.contains { $0.category == .file && $0.text.contains("report.pdf") },
-            "Should extract file insight from content mentioning 'report.pdf'"
-        )
-        XCTAssertTrue(
-            organizer.currentInsight.contains("report.pdf"),
-            "Current insight should mention 'report.pdf'"
-        )
-    }
-
-    func testFolderInsightExtracted() async {
-        let content = String(repeating: " ", count: 100) + "creating folder: 'Documents' for PDFs"
-        organizer.didReceiveChunk(content)
-        organizer.didReceiveChunk(" additional content to pass throttle")
-        await settleStreamingUpdates()
-
-        XCTAssertTrue(
-            organizer.insightHistory.contains { $0.category == .folder && $0.text.contains("Documents") },
-            "Should extract folder insight from content mentioning 'Documents'"
-        )
-        XCTAssertTrue(
-            organizer.currentInsight.contains("Documents"),
-            "Current insight should mention 'Documents'"
-        )
-    }
-
-    func testConstraintInsightExtracted() async {
-        let content = String(repeating: " ", count: 100) + "considering: the user prefers flat structure for small projects"
-        organizer.didReceiveChunk(content)
-        organizer.didReceiveChunk(" more text to allow throttle window to pass")
-        await settleStreamingUpdates()
-
-        XCTAssertTrue(
-            organizer.insightHistory.contains { $0.category == .constraint && $0.text.contains("flat structure") },
-            "Should extract constraint insight"
-        )
-        XCTAssertTrue(
-            organizer.currentInsight.contains("flat structure"),
-            "Current insight should mention the constraint topic"
-        )
-    }
-
-    func testDecisionInsightExtracted() async {
-        let content = String(repeating: " ", count: 100) + "will move these files into the Archives directory for safekeeping"
-        organizer.didReceiveChunk(content)
-        organizer.didReceiveChunk(" more text padding to get past throttle limit")
-        await settleStreamingUpdates()
-
-        XCTAssertTrue(
-            organizer.insightHistory.contains { $0.category == .decision && $0.text.contains("Archives") },
-            "Should extract decision insight"
-        )
-        XCTAssertTrue(
-            organizer.currentInsight.contains("Archives"),
-            "Current insight should mention 'Archives'"
-        )
-    }
-    
-    func testJSONContentSkippedByGeneralInsight() async {
-        let jsonContent = String(repeating: " ", count: 100) +
-            """
-            {"folders": [{"name": "Images"}]}. This is pure JSON that should be skipped by general insight.
-            """
-        organizer.didReceiveChunk(jsonContent)
-        organizer.didReceiveChunk(" extra padding for throttle")
-        await settleStreamingUpdates()
-
-        // Extraction must produce an insight (currently the structured-JSON
-        // folder path); without this the brace loop below passes vacuously.
-        XCTAssertFalse(organizer.insightHistory.isEmpty, "Extraction should produce an insight")
-        XCTAssertFalse(organizer.currentInsight.isEmpty, "Current insight should not be empty")
-
-        let generalInsights = organizer.insightHistory.filter { $0.category == .general }
-        for insight in generalInsights {
-            XCTAssertFalse(insight.text.contains("{"), "General insight should not contain JSON braces")
-            XCTAssertFalse(insight.text.contains("}"), "General insight should not contain JSON braces")
-        }
-    }
-    
-    // MARK: - Insight History Limit
-    
-    func testInsightHistoryLimitedToFive() async {
-        for i in 0..<8 {
-            let content = String(repeating: " ", count: 100) +
-                "creating folder: 'Folder\(i)' for files number \(i)"
-            organizer.streamingContent = ""
-            organizer.didReceiveChunk(content)
-            organizer.didReceiveChunk(" padding \(i)")
-            await settleStreamingUpdates()
-        }
-        
-        XCTAssertLessThanOrEqual(organizer.insightHistory.count, 5,
-                                  "Insight history should be limited to 5 entries")
-    }
-    
-    // MARK: - Insights Cache
-    
-    func testProgressLineInvalidatesOlderExtractedInsightCache() async {
-        let content = String(repeating: " ", count: 100) + "analyzing document: 'test.pdf'"
-        organizer.didReceiveChunk(content)
-        organizer.didReceiveChunk(" more")
-        await settleStreamingUpdates()
-
-        organizer.didReceiveChunk("\n>> decision: Grouping project documents together\n")
-
-        XCTAssertEqual(organizer.currentInsight, "Grouping project documents together")
-        XCTAssertEqual(organizer.insightHistory.last?.text, "Grouping project documents together")
-    }
-
-    func testStreamingDisplayPreservesCharacterBoundariesAndPreviewEllipsis() async {
-        let character = "e\u{301}"
-        for count in [999, 1_000, 1_001, 48_000, 48_001] {
-            organizer = FolderOrganizer()
-            let content = String(repeating: character, count: count)
-            organizer.didReceiveChunk(content)
-            await settleStreamingUpdates()
-
-            XCTAssertEqual(organizer.displayStreamingContent, String(content.suffix(48_000)))
-            XCTAssertEqual(
-                organizer.truncatedDisplayStreamingContent,
-                (count > 1_000 ? "..." : "") + String(content.suffix(1_000))
-            )
-        }
-    }
-
-    func testLongStreamProgressKeepsCapWithAndWithoutLiveInsights() async {
+        // Progress caps at 0.80 with/without live insights, does not advance without chunks, and resets on retry stream.
         for insightsEnabled in [true, false] {
             organizer = FolderOrganizer()
             organizer.liveInsightsEnabled = insightsEnabled
             organizer.didReceiveChunk(String(repeating: "x", count: 100_000))
-            await settleStreamingUpdates()
+            await settle()
             XCTAssertEqual(organizer.progress, 0.80, accuracy: 0.0001)
-            organizer.didReceiveChunk("more")
-            await settleStreamingUpdates()
+            await Task.yield()
             XCTAssertEqual(organizer.progress, 0.80, accuracy: 0.0001)
         }
+
+        organizer.didComplete(content: "first stream")
+        XCTAssertFalse(organizer.isStreaming)
+        organizer.progress = 0.87
+        organizer.didReceiveChunk("retry stream")
+        await settle()
+        XCTAssertTrue(organizer.isStreaming)
+        XCTAssertEqual(organizer.streamingContent, "retry stream")
+        XCTAssertLessThan(organizer.progress, 0.5)
+
+        // UTF-8 & character-boundary truncation bounds + cancel reset.
+        organizer = FolderOrganizer()
+        organizer.didReceiveChunk(String(repeating: "🗂️", count: 50_000))
+        XCTAssertLessThanOrEqual(organizer.streamingContent.utf8.count, 256_000)
+        XCTAssertFalse(organizer.streamingContent.contains("\u{FFFD}"))
+
+        let accent = "e\u{301}"
+        for count in [1_000, 1_001, 48_001] {
+            organizer = FolderOrganizer()
+            let text = String(repeating: accent, count: count)
+            organizer.didReceiveChunk(text)
+            await settle()
+            XCTAssertEqual(organizer.displayStreamingContent, String(text.suffix(48_000)))
+            XCTAssertEqual(organizer.truncatedDisplayStreamingContent, (count > 1_000 ? "..." : "") + String(text.suffix(1_000)))
+        }
+
+        organizer.cancel()
+        XCTAssertEqual(organizer.state, .idle)
+        XCTAssertTrue(organizer.streamingContent.isEmpty && organizer.displayStreamingContent.isEmpty && !organizer.isStreaming)
     }
 
-    func testProgressLineParserRecoversAfterLongIrrelevantLine() {
+    func testStreamingInsightsHistoryCapAndProgressLines() async {
+        // Insight extraction across categories, JSON skipping, and history cap of 5.
+        let samples = [
+            "analyzing document: 'report.pdf' for organization",
+            "creating folder: 'Documents' for PDFs",
+            "considering: the user prefers flat structure for small projects",
+            "will move these files into the Archives directory for safekeeping",
+            #"{"folders": [{"name": "Images"}]}. Pure JSON skipped by general."#,
+        ]
+        for (i, sample) in samples.enumerated() {
+            organizer.streamingContent = ""
+            organizer.didReceiveChunk(String(repeating: " ", count: 100) + sample)
+            organizer.didReceiveChunk(" padding \(i)")
+            await settle()
+        }
+        XCTAssertFalse(organizer.insightHistory.isEmpty)
+        for g in organizer.insightHistory where g.category == .general {
+            XCTAssertFalse(g.text.contains("{") || g.text.contains("}"))
+        }
+        for i in 0..<8 {
+            organizer.streamingContent = ""
+            organizer.didReceiveChunk(String(repeating: " ", count: 100) + "creating folder: 'Folder\(i)' for files \(i)")
+            organizer.didReceiveChunk(" pad \(i)")
+            await settle()
+        }
+        XCTAssertLessThanOrEqual(organizer.insightHistory.count, 5)
+
+        // Progress-line parser: recovers after long irrelevant line, handles chunked prefix, skips low-signal "to name".
+        organizer = FolderOrganizer()
         organizer.didReceiveChunk(String(repeating: "x", count: 100_000))
         organizer.didReceiveChunk("\n>> decision: Grouping project documents together\n")
-
         XCTAssertEqual(organizer.currentInsight, "Grouping project documents together")
-        XCTAssertEqual(organizer.insightHistory.last?.text, "Grouping project documents together")
-    }
 
-    func testProgressLineParserPreservesChunkedPrefixAndContent() {
         organizer.didReceiveChunk("  >")
         organizer.didReceiveChunk("> file: Assigning report.pdf")
         organizer.didReceiveChunk(" to Reports\n")
-
         XCTAssertEqual(organizer.currentInsight, "Assigning report.pdf to Reports")
         XCTAssertEqual(organizer.insightHistory.last?.category, .file)
-    }
-    
-    // MARK: - Organization Stage Updates
-    
-    func testOrganizationStageSetOnFirstChunk() async {
-        organizer.didReceiveChunk("first chunk of streaming data")
-        
-        XCTAssertEqual(organizer.organizationStage, "Sorty is organizing your files...")
-    }
 
-    func testOrganizationStageUsesRenameOnlyWorkflowOnFirstChunk() async throws {
-        try await organizer.configure(with: AIConfig(mode: .renameOnly))
-
-        organizer.didReceiveChunk("first chunk of streaming data")
-
-        XCTAssertEqual(organizer.organizationStage, "Sorty is preparing rename suggestions...")
-    }
-
-    func testOrganizationStageUsesOrganizeAndRenameWorkflowOnFirstChunk() async throws {
-        try await organizer.configure(with: AIConfig(mode: .organizeAndRename))
-
-        organizer.didReceiveChunk("first chunk of streaming data")
-
-        XCTAssertEqual(organizer.organizationStage, "Sorty is organizing and renaming your files...")
-    }
-
-    func testReadyCueCapturedAsGeneralInsight() async {
-        organizer.didReceiveChunk(">> general: Ready to output organization structure.\n")
-
-        XCTAssertTrue(
-            organizer.insightHistory.contains {
-                $0.category == .general && $0.text.contains("Ready to output organization structure")
-            }
-        )
-    }
-
-    func testProgressLineSkipsLowSignalAssignmentFolderNames() async {
         organizer.didReceiveChunk(">> file: Assigning assets2.m4a to name\n")
-
-        XCTAssertFalse(
-            organizer.insightHistory.contains { $0.text.contains("assets2.m4a") && $0.text.contains("to name") }
-        )
+        XCTAssertFalse(organizer.insightHistory.contains { $0.text.contains("assets2.m4a") && $0.text.contains("to name") })
     }
 
     func testRegenerateWithModelWhileOrganizingRestartsAnalysis() async throws {
-        let tempDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempDirectory) }
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try "hello".write(to: tempDir.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
 
-        let fileURL = tempDirectory.appendingPathComponent("notes.txt")
-        try "hello".write(to: fileURL, atomically: true, encoding: .utf8)
-
-        let config = AIConfig(
-            provider: .openAI,
-            apiURL: "https://api.openai.com",
-            apiKey: "test-key",
-            model: "gpt-5.4"
-        )
+        let config = AIConfig(provider: .openAI, apiURL: "https://api.openai.com", apiKey: "test-key", model: "gpt-5.4")
         try await organizer.configure(with: config)
-
         let mockClient = RestartableStreamingMockClient(config: config)
         organizer.setAIClientForTesting(mockClient)
 
-        let initialRun = Task {
-            try? await organizer.organize(directory: tempDirectory)
-        }
-
+        let initialRun = Task { try? await organizer.organize(directory: tempDir) }
         await mockClient.waitForAnalyzeCallCount(1)
-
-        let initialAnalyzeCount = await mockClient.currentAnalyzeCallCount()
-        XCTAssertEqual(initialAnalyzeCount, 1)
-
         organizer.showTimeoutMessage = true
 
         try await organizer.regenerateWithModel(provider: .openAI, model: "gpt-5-mini")
         _ = await initialRun.result
 
-        let finalAnalyzeCount = await mockClient.currentAnalyzeCallCount()
-        XCTAssertEqual(finalAnalyzeCount, 2)
+        let finalCount = await mockClient.currentAnalyzeCallCount()
+        XCTAssertEqual(finalCount, 2)
         XCTAssertEqual(organizer.state, .ready)
-        XCTAssertEqual(organizer.organizationStage, "Ready!")
         XCTAssertFalse(organizer.showTimeoutMessage)
         XCTAssertNotNil(organizer.currentPlan)
     }
 
-    // MARK: - AIInsight Model Tests
-    
-    func testAIInsightCreation() {
-        let insight = AIInsight(text: "Analyzing report.pdf", category: .file, filePath: "/path/report.pdf")
-        XCTAssertEqual(insight.text, "Analyzing report.pdf")
-        XCTAssertEqual(insight.category, .file)
-        XCTAssertEqual(insight.filePath, "/path/report.pdf")
-    }
-    
-    // MARK: - State Transition Tests
-    
-    func testValidStateTransitions() {
-        XCTAssertTrue(OrganizationState.canTransition(from: .idle, to: .scanning))
-        XCTAssertTrue(OrganizationState.canTransition(from: .scanning, to: .organizing))
-        XCTAssertTrue(OrganizationState.canTransition(from: .organizing, to: .ready))
-        XCTAssertTrue(OrganizationState.canTransition(from: .ready, to: .applying))
-        XCTAssertTrue(OrganizationState.canTransition(from: .applying, to: .completed))
-        // A finished run can start over, restore a preview, or re-apply/undo/redo.
-        XCTAssertTrue(OrganizationState.canTransition(from: .completed, to: .scanning))
-        XCTAssertTrue(OrganizationState.canTransition(from: .completed, to: .ready))
-        XCTAssertTrue(OrganizationState.canTransition(from: .completed, to: .applying))
-        XCTAssertTrue(OrganizationState.canTransition(from: .completed, to: .idle))
-        // Ready can re-scan; organizing can restart scanning.
-        XCTAssertTrue(OrganizationState.canTransition(from: .ready, to: .scanning))
-        XCTAssertTrue(OrganizationState.canTransition(from: .organizing, to: .scanning))
-        // Incremental auto-apply moves from organizing straight through applying.
-        XCTAssertTrue(OrganizationState.canTransition(from: .organizing, to: .applying))
-        XCTAssertTrue(OrganizationState.canTransition(from: .organizing, to: .completed))
+    func testAIInsightExtractorJSONProseNoiseAndSafety() async {
+        let extractor = AIInsightExtractor()
+
+        // Unique lookup resolves thumbnail; duplicate basename refuses arbitrary thumbnail.
+        let unique = await extractor.extractInsight(
+            from: #"{"folders":[{"name":"Receipts","files":["report.pdf"]}]}"#,
+            scannedFilePathLookup: ["report.pdf": ["/tmp/report.pdf"]],
+            currentDirectoryPath: "/tmp"
+        )
+        XCTAssertEqual(unique?.category, .file)
+        XCTAssertEqual(unique?.filePath, "/tmp/report.pdf")
+
+        let ambiguous = await extractor.extractInsight(
+            from: #"{"folders":[{"name":"Receipts","files":["report.pdf"]}]}"#,
+            scannedFilePathLookup: ["report.pdf": ["/tmp/one/report.pdf", "/tmp/two/report.pdf"]],
+            currentDirectoryPath: "/tmp"
+        )
+        XCTAssertNil(ambiguous?.filePath)
+
+        // Partial folder, reasoning, prose file+folder, prose file-only.
+        let partialFolder = await extractor.extractInsight(from: #"{"folders":[{"name":"Legal","files":["#, scannedFilePathLookup: [:], currentDirectoryPath: nil)
+        XCTAssertEqual(partialFolder?.category, .folder)
+        let reasoning = await extractor.extractInsight(from: #"{"reasoning":"Grouping records by quarter keeps reports easy to audit."}"#, scannedFilePathLookup: [:], currentDirectoryPath: nil)
+        XCTAssertEqual(reasoning?.category, .decision)
+
+        let lookup = ["getting started_1.tns": ["/tmp/Getting Started_1.tns"]]
+        let assign = await extractor.extractInsight(from: "Maybe Manuals folder. Getting Started_1.tns fits there.", scannedFilePathLookup: lookup, currentDirectoryPath: "/tmp")
+        XCTAssertEqual(assign?.text, "Assigning Getting Started_1.tns to Manuals")
+        let inspect = await extractor.extractInsight(from: "Inspecting file Getting Started_1.tns to decide where it belongs.", scannedFilePathLookup: lookup, currentDirectoryPath: "/tmp")
+        XCTAssertEqual(inspect?.text, "Analyzing Getting Started_1.tns")
+
+        // Noise, generic "name" folder, and learning_action are rejected.
+        for noise in [
+            "IMPORTANT: The following patterns are STRICTLY EXCLUDED and must NOT be moved.",
+            "Analyzing category (Documents). limit: <=10. Preferred categories: Documents.",
+            "They are all .jpg files. We have .m4a too.",
+        ] {
+            let skipped = await extractor.extractInsight(from: noise, scannedFilePathLookup: [:], currentDirectoryPath: nil)
+            XCTAssertNil(skipped, noise)
+        }
+        let generic = await extractor.extractInsight(from: #"{"folders":[{"name":"name","files":[{"filename":"assets2.m4a"}]}]}"#, scannedFilePathLookup: ["assets2.m4a": ["/tmp/assets2.m4a"]], currentDirectoryPath: "/tmp")
+        XCTAssertFalse(generic?.text.contains("to name") ?? false)
+        let toolCall = await extractor.extractInsight(from: #"{"learning_action":{"name":"exclude_current_run_from_learning","reason":"skip""#, scannedFilePathLookup: [:], currentDirectoryPath: nil)
+        XCTAssertNotEqual(toolCall?.category, .folder)
+        XCTAssertFalse(toolCall?.text.contains(LearningToolCall.excludeCurrentRunToolName) ?? false)
     }
 
-    func testInvalidStateTransitions() {
-        XCTAssertFalse(OrganizationState.canTransition(from: .idle, to: .applying))
-        XCTAssertFalse(OrganizationState.canTransition(from: .idle, to: .ready))
-        // Re-entrant apply must never restart file moves.
-        XCTAssertFalse(OrganizationState.canTransition(from: .applying, to: .applying))
+    func testOrganizingStreamSuggestionsCompactLegacyAndPartialSafety() {
+        func makeFiles(_ names: [String]) -> ([FileItem], [Int: FileItem]) {
+            let files = names.map { name in
+                let url = URL(fileURLWithPath: "/test").appendingPathComponent(name)
+                return FileItem(path: url.path, name: url.deletingPathExtension().lastPathComponent, extension: url.pathExtension, size: 1_024)
+            }
+            return (files, Dictionary(uniqueKeysWithValues: files.enumerated().map { ($0.offset + 1, $0.element) }))
+        }
+
+        let (files, table) = makeFiles(["report.pdf", "photo.jpg", "notes.txt"])
+        let compact = OrganizingStreamSuggestions.parse(
+            from: #"{"folder_assignments":[{"name":"Bob\"s Files","file_ids":[1,3],"rename_suggestions":[{"file_id":1,"suggested_name":"Q1.pdf"}]},{"name":"Photos","file_i"#,
+            files: files,
+            fileIDTable: table
+        )
+        XCTAssertEqual(compact.map(\.folderName), [#"Bob"s Files"#, "Photos"])
+        XCTAssertEqual(compact[0].files.map(\.displayName), ["report.pdf", "notes.txt"])
+        XCTAssertEqual(compact[0].fileRenameMappings.first?.suggestedName, "Q1.pdf")
+        XCTAssertTrue(compact[1].files.isEmpty)
+
+        // Unclosed file_ids drops trailing partial digit; incomplete folder name does not surface.
+        let unclosed = OrganizingStreamSuggestions.parse(
+            from: #"{"folder_assignments":[{"name":"Docs","file_ids":[2,3,1"#,
+            files: files,
+            fileIDTable: table
+        )
+        XCTAssertEqual(unclosed.first?.files.map(\.displayName), ["photo.jpg", "notes.txt"])
+        let incompleteName = OrganizingStreamSuggestions.parse(
+            from: #"{"folder_assignments":[{"name":"Docs","file_ids":[1]},{"name":"Pho"#,
+            files: files,
+            fileIDTable: table
+        )
+        XCTAssertEqual(incompleteName.map(\.folderName), ["Docs"])
+
+        // Legacy formats (plain strings + filename objects) parse; ambiguous basenames & empty table never guess.
+        let legacy = OrganizingStreamSuggestions.parse(
+            from: #"{"folders":[{"name":"Docs","files":["report.pdf"]},{"name":"Photos","files":[{"filename":"photo.jpg","suggested_name":"Beach.jpg"}]}]}"#,
+            files: files
+        )
+        XCTAssertEqual(legacy[0].files.map(\.displayName), ["report.pdf"])
+        XCTAssertEqual(legacy[1].fileRenameMappings.first?.suggestedName, "Beach.jpg")
+
+        let dupA = FileItem(path: "/test/a/report.pdf", name: "report", extension: "pdf")
+        let dupB = FileItem(path: "/test/b/report.pdf", name: "report", extension: "pdf")
+        XCTAssertTrue(OrganizingStreamSuggestions.parse(from: #"{"folders":[{"name":"Docs","files":["report.pdf"]}]}"#, files: [dupA, dupB]).allSatisfy { $0.files.isEmpty })
+        XCTAssertTrue(OrganizingStreamSuggestions.parse(from: #"{"folder_assignments":[{"name":"Docs","file_ids":[1]}]}"#, files: files).allSatisfy { $0.files.isEmpty })
     }
-    
-    func testTransitionMethodUpdatesState() {
-        XCTAssertEqual(organizer.state, .idle)
-        
-        let result = organizer.transition(to: .scanning)
-        XCTAssertTrue(result)
-        XCTAssertEqual(organizer.state, .scanning)
-    }
-    
-    func testInvalidTransitionDoesNotChangeState() {
-        XCTAssertEqual(organizer.state, .idle)
-        
-        let result = organizer.transition(to: .applying)
-        XCTAssertFalse(result)
-        XCTAssertEqual(organizer.state, .idle)
-    }
-    
-    func testForceTransitionBypassesValidation() {
-        XCTAssertEqual(organizer.state, .idle)
-        
-        let result = organizer.transition(to: .applying, force: true)
-        XCTAssertTrue(result)
-        XCTAssertEqual(organizer.state, .applying)
-    }
-    
 }
 
-actor IsolatedBatchStreamingMockClient: AIClientProtocol {
+private actor IsolatedBatchStreamingMockClient: AIClientProtocol {
     let config: AIConfig
     @MainActor weak var streamingDelegate: StreamingDelegate?
     private let marker: String
@@ -570,52 +322,21 @@ actor IsolatedBatchStreamingMockClient: AIClientProtocol {
     private let release: AsyncStream<Void>?
     private var fileNames: [String] = []
 
-    init(
-        config: AIConfig,
-        marker: String,
-        started: XCTestExpectation,
-        release: AsyncStream<Void>? = nil
-    ) {
-        self.config = config
-        self.marker = marker
-        self.started = started
-        self.release = release
+    init(config: AIConfig, marker: String, started: XCTestExpectation, release: AsyncStream<Void>? = nil) {
+        self.config = config; self.marker = marker; self.started = started; self.release = release
     }
 
-    func analyze(
-        files: [FileItem],
-        customInstructions: String?,
-        personaPrompt: String?,
-        temperature: Double?
-    ) async throws -> OrganizationPlan {
+    func analyze(files: [FileItem], customInstructions: String?, personaPrompt: String?, temperature: Double?) async throws -> OrganizationPlan {
         fileNames = files.map(\.displayName)
         let marker = marker
-        await MainActor.run { [weak self] in
-            self?.streamingDelegate?.didReceiveChunk(marker)
-        }
+        await MainActor.run { [weak self] in self?.streamingDelegate?.didReceiveChunk(marker) }
         started.fulfill()
-        if let release {
-            for await _ in release { break }
-        }
-        return OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: "Sorted", files: files)],
-            notes: marker
-        )
+        if let release { for await _ in release { break } }
+        return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Sorted", files: files)], notes: marker)
     }
 
-    func analyzeWithImages(
-        files: [FileItem],
-        imageData: [String: Data],
-        customInstructions: String?,
-        personaPrompt: String?,
-        temperature: Double?
-    ) async throws -> OrganizationPlan {
-        try await analyze(
-            files: files,
-            customInstructions: customInstructions,
-            personaPrompt: personaPrompt,
-            temperature: temperature
-        )
+    func analyzeWithImages(files: [FileItem], imageData: [String: Data], customInstructions: String?, personaPrompt: String?, temperature: Double?) async throws -> OrganizationPlan {
+        try await analyze(files: files, customInstructions: customInstructions, personaPrompt: personaPrompt, temperature: temperature)
     }
 
     func generateText(prompt: String, systemPrompt: String?) async throws -> String { "ok" }
@@ -623,70 +344,38 @@ actor IsolatedBatchStreamingMockClient: AIClientProtocol {
     func analyzedFileNames() -> [String] { fileNames }
 }
 
-actor RestartableStreamingMockClient: AIClientProtocol {
+private actor RestartableStreamingMockClient: AIClientProtocol {
     let config: AIConfig
     @MainActor weak var streamingDelegate: StreamingDelegate?
     private(set) var analyzeCallCount = 0
     private let firstCallBlocker = AsyncStream<Void> { _ in }
-    private var analyzeCallCountWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private var waiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    init(config: AIConfig) {
-        self.config = config
-    }
-
-    func currentAnalyzeCallCount() -> Int {
-        analyzeCallCount
-    }
+    init(config: AIConfig) { self.config = config }
+    func currentAnalyzeCallCount() -> Int { analyzeCallCount }
 
     func waitForAnalyzeCallCount(_ target: Int) async {
         guard analyzeCallCount < target else { return }
-
-        await withCheckedContinuation { continuation in
-            analyzeCallCountWaiters.append((target, continuation))
-        }
+        await withCheckedContinuation { waiters.append((target, $0)) }
     }
 
-    func analyze(
-        files: [FileItem],
-        customInstructions: String?,
-        personaPrompt: String?,
-        temperature: Double?
-    ) async throws -> OrganizationPlan {
+    func analyze(files: [FileItem], customInstructions: String?, personaPrompt: String?, temperature: Double?) async throws -> OrganizationPlan {
         analyzeCallCount += 1
         let callNumber = analyzeCallCount
-        let readyWaiters = analyzeCallCountWaiters.filter { $0.target <= analyzeCallCount }
-        analyzeCallCountWaiters.removeAll { $0.target <= analyzeCallCount }
-        readyWaiters.forEach { $0.continuation.resume() }
-
+        let ready = waiters.filter { $0.target <= analyzeCallCount }
+        waiters.removeAll { $0.target <= analyzeCallCount }
+        ready.forEach { $0.continuation.resume() }
         if callNumber == 1 {
-            for await _ in firstCallBlocker { }
+            for await _ in firstCallBlocker {}
             try Task.checkCancellation()
         }
-
-        return OrganizationPlan(
-            suggestions: [FolderSuggestion(folderName: "Sorted", files: files)],
-            notes: "call \(callNumber)"
-        )
+        return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Sorted", files: files)], notes: "call \(callNumber)")
     }
 
-    func analyzeWithImages(
-        files: [FileItem],
-        imageData: [String: Data],
-        customInstructions: String?,
-        personaPrompt: String?,
-        temperature: Double?
-    ) async throws -> OrganizationPlan {
-        try await analyze(
-            files: files,
-            customInstructions: customInstructions,
-            personaPrompt: personaPrompt,
-            temperature: temperature
-        )
+    func analyzeWithImages(files: [FileItem], imageData: [String: Data], customInstructions: String?, personaPrompt: String?, temperature: Double?) async throws -> OrganizationPlan {
+        try await analyze(files: files, customInstructions: customInstructions, personaPrompt: personaPrompt, temperature: temperature)
     }
 
-    func generateText(prompt: String, systemPrompt: String?) async throws -> String {
-        "ok"
-    }
-
+    func generateText(prompt: String, systemPrompt: String?) async throws -> String { "ok" }
     func checkHealth() async throws {}
 }

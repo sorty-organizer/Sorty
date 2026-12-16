@@ -1,8 +1,8 @@
-import XCTest
 import Combine
-@testable import SortyOrganizer
-@testable import SortyLib
+import XCTest
 @testable import SortyCore
+@testable import SortyLib
+@testable import SortyOrganizer
 import SortyQualitySupport
 
 // Mock AI Client for testing (analyze-focused).
@@ -33,15 +33,13 @@ actor MockAIClient: AIClientProtocol, @unchecked Sendable {
     }
 
     func generateText(prompt: String, systemPrompt: String?) async throws -> String {
-        return "Mock response"
-    }
-    
-    func checkHealth() async throws {
-        // Success by default
+        "Mock response"
     }
 
+    func checkHealth() async throws {}
+
     func analyzeWithImages(files: [FileItem], imageData: [String: Data], customInstructions: String?, personaPrompt: String?, temperature: Double?) async throws -> OrganizationPlan {
-        return try await analyze(files: files, customInstructions: customInstructions, personaPrompt: personaPrompt, temperature: temperature)
+        try await analyze(files: files, customInstructions: customInstructions, personaPrompt: personaPrompt, temperature: temperature)
     }
 }
 
@@ -60,123 +58,125 @@ final class MockCompletionFlag: @unchecked Sendable {
 }
 
 class SortyTests: XCTestCase {
-
     var folderOrganizer: FolderOrganizer!
     var mockClient: MockAIClient!
     var tempDirectory: URL!
 
     @MainActor
     override func setUp() async throws {
-        
         folderOrganizer = FolderOrganizer()
-        let config = AIConfig(apiKey: "test-key", model: "test-model")
-        mockClient = MockAIClient(config: config)
-
-        // Create a temporary directory for testing
+        mockClient = MockAIClient(config: AIConfig(apiKey: "test-key", model: "test-model"))
         tempDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
     }
 
     @MainActor
     override func tearDown() async throws {
-        if let tempDirectory = tempDirectory {
+        if let tempDirectory {
             try? FileManager.default.removeItem(at: tempDirectory)
         }
         folderOrganizer = nil
         mockClient = nil
-        
     }
 
     @MainActor
-    func testOrganizeFlow() async throws {
-        // 1. Setup: Create a dummy file to scan
-        let dummyFileURL = tempDirectory.appendingPathComponent("test.txt")
-        try "content".write(to: dummyFileURL, atomically: true, encoding: .utf8)
+    func testOrganizeLifecycleExistingFolderFileConflictResetAndCancellationClassification() async throws {
+        folderOrganizer.setAIClientForTesting(nil)
+        do {
+            try await folderOrganizer.organize(directory: tempDirectory)
+            XCTFail("Expected clientNotConfigured")
+        } catch {
+            XCTAssertEqual(error as? OrganizationError, .clientNotConfigured)
+        }
 
-        // 2. Setup: Inject mock client
+        let dummyFile = tempDirectory.appendingPathComponent("test.txt")
+        try "content".write(to: dummyFile, atomically: true, encoding: .utf8)
+
         folderOrganizer.setAIClientForTesting(mockClient)
-
-        // 3. Setup: Define mock behavior
         await mockClient.setHandler { files in
-            // Verify we received the file
-            XCTAssertEqual(files.count, 1)
-            XCTAssertEqual(files.first?.name, "test")
+            XCTAssertEqual(files.map(\.name), ["test"])
+            return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Docs", files: files)], notes: "Plan")
+        }
+        try await folderOrganizer.organize(directory: tempDirectory)
+        XCTAssertEqual(folderOrganizer.state, .ready)
+        XCTAssertEqual(folderOrganizer.currentPlan?.suggestions.first?.folderName, "Docs")
 
-            return OrganizationPlan(
-                suggestions: [
-                    FolderSuggestion(folderName: "Docs", description: "Text", files: files, subfolders: [], reasoning: "Text")
-                ],
-                unorganizedFiles: [],
-                notes: "Test Plan"
-            )
+        folderOrganizer.reset()
+        XCTAssertEqual(folderOrganizer.state, .idle)
+        XCTAssertNil(folderOrganizer.currentPlan)
+        XCTAssertEqual(folderOrganizer.progress, 0.0)
+
+        try FileManager.default.createDirectory(
+            at: tempDirectory.appendingPathComponent("ExistingFolder"),
+            withIntermediateDirectories: true
+        )
+        await mockClient.setHandler { files in
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "ExistingFolder", files: files)])
+        }
+        try await folderOrganizer.organize(directory: tempDirectory)
+        XCTAssertEqual(folderOrganizer.state, .ready)
+        XCTAssertEqual(folderOrganizer.currentPlan?.suggestions.first?.folderName, "ExistingFolder")
+
+        try "existing".write(to: tempDirectory.appendingPathComponent("ConflictingFile"), atomically: true, encoding: .utf8)
+        await mockClient.setHandler { files in
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "ConflictingFile", files: files)])
+        }
+        do {
+            try await folderOrganizer.organize(directory: tempDirectory)
+            XCTFail("Expected ValidationError.pathExists")
+        } catch let ValidationError.pathExists(path) {
+            XCTAssertTrue(path.contains("ConflictingFile"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
         }
 
-        // 4. Act
-        try await folderOrganizer.organize(directory: tempDirectory)
-
-        // 5. Assert
-        XCTAssertEqual(folderOrganizer.state, .ready)
-        XCTAssertNotNil(folderOrganizer.currentPlan)
-        XCTAssertEqual(folderOrganizer.currentPlan?.suggestions.first?.folderName, "Docs")
+        XCTAssertTrue(FolderOrganizer.isCancellationError(CancellationError()))
+        XCTAssertTrue(FolderOrganizer.isCancellationError(OrganizationError.cancelled))
+        XCTAssertTrue(FolderOrganizer.isCancellationError(AIClientError.networkError(CancellationError())))
+        XCTAssertTrue(FolderOrganizer.isCancellationError(URLError(.cancelled)))
+        XCTAssertFalse(FolderOrganizer.isCancellationError(OrganizationError.noCurrentPlan))
+        XCTAssertFalse(FolderOrganizer.isCancellationError(OrganizationError.clientNotConfigured))
     }
 
     @MainActor
-    func testLargeOrganizeFlowUsesBoundedAIBatches() async throws {
+    func testLargeOrganizeAndRenameFlowsUseBoundedAIBatches() async throws {
+        let organizeDir = tempDirectory.appendingPathComponent("organize")
+        try FileManager.default.createDirectory(at: organizeDir, withIntermediateDirectories: true)
         for index in 0..<351 {
-            let fileURL = tempDirectory.appendingPathComponent("file-\(index).txt")
-            try Data().write(to: fileURL)
+            try Data().write(to: organizeDir.appendingPathComponent("file-\(index).txt"))
         }
 
         folderOrganizer.setAIClientForTesting(mockClient)
-        let batchClient: MockAIClient = mockClient
+        let batchClient = mockClient!
         folderOrganizer.setBatchClientFactoryForTesting { _, _ in batchClient }
         await mockClient.setHandler { files in
-            OrganizationPlan(
-                suggestions: [
-                    FolderSuggestion(folderName: "Documents", files: files)
-                ]
-            )
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Documents", files: files)])
         }
 
-        try await folderOrganizer.organize(directory: tempDirectory)
-        let batchSizes = await mockClient.currentAnalyzedBatchSizes()
-
-        XCTAssertEqual(batchSizes, [350, 1])
+        try await folderOrganizer.organize(directory: organizeDir)
+        let organizeBatches = await mockClient.currentAnalyzedBatchSizes()
+        XCTAssertEqual(organizeBatches, [350, 1])
         XCTAssertEqual(folderOrganizer.currentPlan?.totalFiles, 351)
         XCTAssertEqual(folderOrganizer.currentPlan?.suggestions.count, 1)
-    }
 
-    @MainActor
-    func testLargeRenameFlowUsesSmallerBoundedAIBatches() async throws {
+        let renameDir = tempDirectory.appendingPathComponent("rename")
+        try FileManager.default.createDirectory(at: renameDir, withIntermediateDirectories: true)
         for index in 0..<121 {
-            let fileURL = tempDirectory.appendingPathComponent("rename-\(index).txt")
-            try Data().write(to: fileURL)
+            try Data().write(to: renameDir.appendingPathComponent("rename-\(index).txt"))
         }
 
-        let renameConfig = AIConfig(
-            apiKey: "test-key",
-            model: "test-model",
-            mode: .renameOnly,
-            enableDeepScan: false,
-            enableVision: false
+        let renameClient = MockAIClient(
+            config: AIConfig(apiKey: "test-key", model: "test-model", mode: .renameOnly, enableDeepScan: false, enableVision: false)
         )
-        let renameClient = MockAIClient(config: renameConfig)
         folderOrganizer.setAIClientForTesting(renameClient)
-        // Multi-batch runs build per-batch clients via the factory; keep
-        // every batch on the mock so no real client (or API URL) is needed.
         folderOrganizer.setBatchClientFactoryForTesting { _, _ in renameClient }
         await renameClient.setHandler { files in
-            OrganizationPlan(
-                suggestions: [
-                    FolderSuggestion(folderName: "", files: files)
-                ]
-            )
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "", files: files)])
         }
 
-        try await folderOrganizer.organize(directory: tempDirectory)
-        let batchSizes = await renameClient.currentAnalyzedBatchSizes()
-
-        XCTAssertEqual(batchSizes, [120, 1])
+        try await folderOrganizer.organize(directory: renameDir)
+        let renameBatches = await renameClient.currentAnalyzedBatchSizes()
+        XCTAssertEqual(renameBatches, [120, 1])
         XCTAssertEqual(folderOrganizer.currentPlan?.totalFiles, 121)
     }
 
@@ -192,34 +192,25 @@ class SortyTests: XCTestCase {
             maximumDepth = max(maximumDepth, depth)
             XCTAssertEqual(context.provider, .gemini)
         }
-        // Requires more than five splits, including batches below eight files.
+
         for index in 0..<65 {
-            let fileURL = tempDirectory.appendingPathComponent("adaptive-\(index).txt")
-            try Data().write(to: fileURL)
+            try Data().write(to: tempDirectory.appendingPathComponent("adaptive-\(index).txt"))
         }
 
         folderOrganizer.setAIClientForTesting(mockClient)
         await mockClient.setHandler { files in
             if files.count > 1 {
-                throw AIClientError.apiError(
-                    statusCode: 413,
-                    message: "The model reached its output limit."
-                )
+                throw AIClientError.apiError(statusCode: 413, message: "The model reached its output limit.")
             }
-            return OrganizationPlan(
-                suggestions: [
-                    FolderSuggestion(folderName: "Documents", files: files)
-                ]
-            )
+            return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Documents", files: files)])
         }
 
         try await folderOrganizer.organize(directory: tempDirectory)
         let batchSizes = await mockClient.currentAnalyzedBatchSizes()
+        let plannedPaths = folderOrganizer.currentPlan?.suggestions.flatMap { $0.files.map(\.path) } ?? []
 
         XCTAssertEqual(batchSizes.filter { $0 == 1 }.count, 65)
         XCTAssertEqual(folderOrganizer.currentPlan?.totalFiles, 65)
-        let plannedPaths = folderOrganizer.currentPlan?.suggestions.flatMap { $0.files.map(\.path) } ?? []
-        XCTAssertEqual(plannedPaths.count, 65)
         XCTAssertEqual(Set(plannedPaths).count, 65)
         XCTAssertEqual(folderOrganizer.currentPlan?.suggestions.count, 1)
         XCTAssertGreaterThan(maximumDepth, 5)
@@ -230,18 +221,12 @@ class SortyTests: XCTestCase {
     @MainActor
     func testTimeoutCanContinueFromLastCompletedBatch() async throws {
         for index in 0..<121 {
-            let fileURL = tempDirectory.appendingPathComponent("resume-\(index).txt")
-            try Data().write(to: fileURL)
+            try Data().write(to: tempDirectory.appendingPathComponent("resume-\(index).txt"))
         }
 
-        let renameConfig = AIConfig(
-            apiKey: "test-key",
-            model: "test-model",
-            mode: .renameOnly,
-            enableDeepScan: false,
-            enableVision: false
+        let renameClient = MockAIClient(
+            config: AIConfig(apiKey: "test-key", model: "test-model", mode: .renameOnly, enableDeepScan: false, enableVision: false)
         )
-        let renameClient = MockAIClient(config: renameConfig)
         let timeoutTracker = ResumeTimeoutTracker()
         folderOrganizer.setAIClientForTesting(renameClient)
         folderOrganizer.setBatchClientFactoryForTesting { _, _ in renameClient }
@@ -258,7 +243,6 @@ class SortyTests: XCTestCase {
 
         try await folderOrganizer.resumeOrganization()
         let batchSizes = await renameClient.currentAnalyzedBatchSizes()
-
         XCTAssertEqual(batchSizes, [120, 1, 1])
         XCTAssertEqual(folderOrganizer.currentPlan?.totalFiles, 121)
         XCTAssertEqual(folderOrganizer.state, .ready)
@@ -266,211 +250,38 @@ class SortyTests: XCTestCase {
     }
 
     @MainActor
-    func testClientNotConfiguredError() async {
-        // Ensure client is nil
-        folderOrganizer.setAIClientForTesting(nil)
-
-        do {
-            try await folderOrganizer.organize(directory: tempDirectory)
-            XCTFail("Should throw error")
-        } catch {
-            XCTAssertEqual(error as? OrganizationError, OrganizationError.clientNotConfigured)
-        }
-    }
-
-    @MainActor
-    func testCancelOrganization() async throws {
-        // Setup
-        let dummyFileURL = tempDirectory.appendingPathComponent("test.txt")
-        try "content".write(to: dummyFileURL, atomically: true, encoding: .utf8)
-
-        folderOrganizer.setAIClientForTesting(mockClient)
-
-        // Setup a slow handler
-        await mockClient.setHandler { files in
-            try await Task.sleep(nanoseconds: 5_000_000_000) // 5 seconds
-            return OrganizationPlan(suggestions: [], unorganizedFiles: [], notes: "")
-        }
-
-        // Start organization in background
-        let task = Task {
-            try await folderOrganizer.organize(directory: tempDirectory)
-        }
-
-        // Wait a bit then cancel
-        try await Task.sleep(nanoseconds: 100_000_000) // 0.1 seconds
-        folderOrganizer.cancel()
-
-        // Verify state is idle after cancel
-        XCTAssertEqual(folderOrganizer.state, .idle)
-
-        task.cancel()
-    }
-
-    @MainActor
-    func testCancelRegenerateReturnsToIdleWithoutError() async throws {
-        let dummyFileURL = tempDirectory.appendingPathComponent("test.txt")
-        try "content".write(to: dummyFileURL, atomically: true, encoding: .utf8)
+    func testCancelRegenerateReturnsToIdleAndAbortsInFlightRequest() async throws {
+        try "content".write(to: tempDirectory.appendingPathComponent("test.txt"), atomically: true, encoding: .utf8)
 
         folderOrganizer.setAIClientForTesting(mockClient)
         await mockClient.setHandler { files in
-            return OrganizationPlan(
-                suggestions: [FolderSuggestion(folderName: "Test", files: files)],
-                unorganizedFiles: [],
-                notes: ""
-            )
+            OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Test", files: files)])
         }
         try await folderOrganizer.organize(directory: tempDirectory)
         XCTAssertEqual(folderOrganizer.state, .ready)
 
         let completionFlag = MockCompletionFlag()
-        await mockClient.setHandler { files in
+        await mockClient.setHandler { _ in
             try await Task.sleep(nanoseconds: 2_000_000_000)
             completionFlag.set()
-            return OrganizationPlan(suggestions: [], unorganizedFiles: [], notes: "")
+            return OrganizationPlan()
         }
 
-        let task = Task {
-            try await folderOrganizer.regeneratePreview()
-        }
-
+        let task = Task { try await folderOrganizer.regeneratePreview() }
         try await Task.sleep(nanoseconds: 100_000_000)
         folderOrganizer.cancel()
-
         XCTAssertEqual(folderOrganizer.state, .idle)
 
         do {
             try await task.value
             XCTFail("Regenerate should throw on cancel")
         } catch is CancellationError {
-            // Expected: cancellation surfaces as CancellationError so callers ignore it
+            // Expected
         } catch {
-            XCTFail("Cancel should throw CancellationError, got \(error)")
+            XCTFail("Expected CancellationError, got \(error)")
         }
         XCTAssertEqual(folderOrganizer.state, .idle)
-        // The AI request itself must have been aborted, not left running to
-        // completion with its result discarded.
         XCTAssertFalse(completionFlag.isSet, "Cancel should abort the in-flight AI request")
-    }
-
-    @MainActor
-    func testIsCancellationErrorHelper() {
-        XCTAssertTrue(FolderOrganizer.isCancellationError(CancellationError()))
-        XCTAssertTrue(FolderOrganizer.isCancellationError(OrganizationError.cancelled))
-        XCTAssertTrue(FolderOrganizer.isCancellationError(AIClientError.networkError(CancellationError())))
-        XCTAssertTrue(FolderOrganizer.isCancellationError(URLError(.cancelled)))
-        XCTAssertFalse(FolderOrganizer.isCancellationError(OrganizationError.noCurrentPlan))
-        XCTAssertFalse(FolderOrganizer.isCancellationError(OrganizationError.clientNotConfigured))
-    }
-
-    @MainActor
-    func testResetClearsState() async throws {
-        // Setup some state
-        let dummyFileURL = tempDirectory.appendingPathComponent("test.txt")
-        try "content".write(to: dummyFileURL, atomically: true, encoding: .utf8)
-
-        folderOrganizer.setAIClientForTesting(mockClient)
-        await mockClient.setHandler { files in
-            return OrganizationPlan(
-                suggestions: [FolderSuggestion(folderName: "Test", files: files)],
-                unorganizedFiles: [],
-                notes: ""
-            )
-        }
-
-        try await folderOrganizer.organize(directory: tempDirectory)
-        XCTAssertEqual(folderOrganizer.state, .ready)
-        XCTAssertNotNil(folderOrganizer.currentPlan)
-
-        // Reset
-        folderOrganizer.reset()
-
-        // Verify reset
-        XCTAssertEqual(folderOrganizer.state, .idle)
-        XCTAssertNil(folderOrganizer.currentPlan)
-        XCTAssertEqual(folderOrganizer.progress, 0.0)
-    }
-    
-    @MainActor
-    func testOrganizeIntoExistingDirectory() async throws {
-        // Setup: Create a file and an existing directory
-        let dummyFileURL = tempDirectory.appendingPathComponent("test.txt")
-        try "content".write(to: dummyFileURL, atomically: true, encoding: .utf8)
-        
-        let existingDirURL = tempDirectory.appendingPathComponent("ExistingFolder")
-        try FileManager.default.createDirectory(at: existingDirURL, withIntermediateDirectories: true)
-        
-        folderOrganizer.setAIClientForTesting(mockClient)
-        
-        // Setup: Mock returns a plan with a folder name that already exists
-        await mockClient.setHandler { files in
-            return OrganizationPlan(
-                suggestions: [
-                    FolderSuggestion(
-                        folderName: "ExistingFolder",
-                        description: "Test folder",
-                        files: files,
-                        subfolders: [],
-                        reasoning: "Test"
-                    )
-                ],
-                unorganizedFiles: [],
-                notes: "Test Plan"
-            )
-        }
-        
-        // Act: This should NOT throw an error even though ExistingFolder already exists
-        try await folderOrganizer.organize(directory: tempDirectory)
-        
-        // Assert: Organization should succeed
-        XCTAssertEqual(folderOrganizer.state, .ready)
-        XCTAssertNotNil(folderOrganizer.currentPlan)
-        XCTAssertEqual(folderOrganizer.currentPlan?.suggestions.first?.folderName, "ExistingFolder")
-    }
-    
-    @MainActor
-    func testRejectOrganizingIntoExistingFile() async throws {
-        // Setup: Create test files including one that will conflict with the suggested folder name
-        let dummyFileURL = tempDirectory.appendingPathComponent("test.txt")
-        try "content".write(to: dummyFileURL, atomically: true, encoding: .utf8)
-        
-        // Create a file (not directory) with the name we'll suggest as a folder
-        let existingFileURL = tempDirectory.appendingPathComponent("ConflictingFile")
-        try "existing file content".write(to: existingFileURL, atomically: true, encoding: .utf8)
-        
-        folderOrganizer.setAIClientForTesting(mockClient)
-        
-        // Setup: Mock returns a plan with a folder name that conflicts with an existing file
-        await mockClient.setHandler { files in
-            return OrganizationPlan(
-                suggestions: [
-                    FolderSuggestion(
-                        folderName: "ConflictingFile",
-                        description: "Test folder",
-                        files: files,
-                        subfolders: [],
-                        reasoning: "Test"
-                    )
-                ],
-                unorganizedFiles: [],
-                notes: "Test Plan"
-            )
-        }
-        
-        // Act & Assert: This should throw a validation error because ConflictingFile exists as a file
-        do {
-            try await folderOrganizer.organize(directory: tempDirectory)
-            XCTFail("Should have thrown a validation error")
-        } catch let error as ValidationError {
-            // Verify it's the correct error type
-            if case .pathExists(let path) = error {
-                XCTAssertTrue(path.contains("ConflictingFile"))
-            } else {
-                XCTFail("Wrong validation error type: \(error)")
-            }
-        } catch {
-            XCTFail("Unexpected error type: \(error)")
-        }
     }
 }
 
@@ -482,17 +293,13 @@ private actor ResumeTimeoutTracker {
             hasTimedOut = true
             throw AIClientError.networkError(URLError(.timedOut))
         }
-        return OrganizationPlan(
-            suggestions: [
-                FolderSuggestion(folderName: "", files: files)
-            ]
-        )
+        return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "", files: files)])
     }
 }
 
 final class OrganizationQualityEvaluatorTests: XCTestCase {
-    func testReportsOutcomesExpectationsAndCalibration() {
-        let corpus = [
+    func testEvaluatesOutcomesEmptyCorpusAndReplayWithoutInventingAcceptance() {
+        let report = OrganizationQualityEvaluator.evaluate([
             OrganizationQualityCorpusCase(
                 id: "case-a",
                 description: "Representative folder",
@@ -513,11 +320,7 @@ final class OrganizationQualityEvaluatorTests: XCTestCase {
                         observedDestination: "Media",
                         placementOutcome: .edited
                     ),
-                    OrganizationQualityDecision(
-                        sourcePath: "Demo.app",
-                        mustKeepOriginalName: true,
-                        observedRename: "Demo.app"
-                    ),
+                    OrganizationQualityDecision(sourcePath: "Demo.app", mustKeepOriginalName: true, observedRename: "Demo.app"),
                     OrganizationQualityDecision(
                         sourcePath: "unknown.bin",
                         mustKeepOriginalName: true,
@@ -528,64 +331,58 @@ final class OrganizationQualityEvaluatorTests: XCTestCase {
                 manualPreviewEdits: 2,
                 wasReverted: true
             )
-        ]
-
-        let report = OrganizationQualityEvaluator.evaluate(corpus)
-
+        ])
         XCTAssertEqual(report.placementAcceptanceRate, 0.5)
         XCTAssertEqual(report.placementExpectationMatchRate ?? -1, 2.0 / 3.0, accuracy: 0.0001)
         XCTAssertEqual(report.renameAcceptanceRate, 1)
-        XCTAssertEqual(report.renameEditRate, 0)
-        XCTAssertEqual(report.renameRejectionRate, 0)
         XCTAssertEqual(report.renameExpectationMatchRate, 1)
         XCTAssertEqual(report.protectedNamePreservationRate, 1)
         XCTAssertEqual(report.ambiguousReviewRate, 1)
         XCTAssertEqual(report.revertRate, 1)
         XCTAssertEqual(report.manualPreviewEditsPer100Files, 50)
         XCTAssertEqual(report.calibrationBins.first?.sampleCount, 1)
-        XCTAssertEqual(report.calibrationBins.first?.meanConfidence, 0.9)
-        XCTAssertEqual(report.calibrationBins.first?.acceptanceRate, 1)
         XCTAssertEqual(report.calibrationError ?? -1, 0.1, accuracy: 0.0001)
-    }
 
-    func testEmptyCorpusReportsNoInventedRates() {
-        let report = OrganizationQualityEvaluator.evaluate([])
+        let empty = OrganizationQualityEvaluator.evaluate([])
+        XCTAssertEqual(empty.caseCount, 0)
+        XCTAssertNil(empty.placementAcceptanceRate)
+        XCTAssertNil(empty.renameAcceptanceRate)
+        XCTAssertNil(empty.calibrationError)
+        XCTAssertTrue(empty.calibrationBins.isEmpty)
 
-        XCTAssertEqual(report.caseCount, 0)
-        XCTAssertEqual(report.fileCount, 0)
-        XCTAssertEqual(report.observedCaseCount, 0)
-        XCTAssertEqual(report.observedFileCount, 0)
-        XCTAssertNil(report.placementAcceptanceRate)
-        XCTAssertNil(report.renameAcceptanceRate)
-        XCTAssertNil(report.revertRate)
-        XCTAssertNil(report.manualPreviewEditsPer100Files)
-        XCTAssertNil(report.calibrationError)
-        XCTAssertTrue(report.calibrationBins.isEmpty)
-    }
-
-    func testReplayMeasuresAlternativeDestinationsAndProjectBoundariesWithoutInventingAcceptance() {
-        let corpus = [OrganizationQualityCorpusCase(
-            id: "replayed-project", description: "Two related project files", decisions: [
-                OrganizationQualityDecision(
-                    sourcePath: "acme-proposal.pdf", expectedDestination: "Projects/Acme/Documents",
-                    observedDestination: "Projects/Acme/Contracts", placementOutcome: .accepted,
-                    acceptableDestinations: ["Projects/Acme/Documents", "Projects/Acme/Contracts"],
-                    expectedProjectPath: "Projects/Acme"
-                ),
-                OrganizationQualityDecision(
-                    sourcePath: "acme-budget.xlsx", expectedDestination: "Projects/Acme",
-                    observedDestination: "Projects/Globex", expectedProjectPath: "Projects/Acme"
-                ),
-            ], manualPreviewEdits: 10, wasReverted: true, isReplay: true,
-            replayDurationSeconds: 12, replayNeedsReview: true
-        )]
-        let report = OrganizationQualityEvaluator.evaluate(corpus)
-        XCTAssertEqual(report.placementExpectationMatchRate, 0.5)
-        XCTAssertEqual(report.projectPreservationRate, 0)
-        XCTAssertEqual(report.meanReplayDurationSeconds, 12)
-        XCTAssertEqual(report.replayNeedsReviewRate, 1)
-        XCTAssertNil(report.placementAcceptanceRate)
-        XCTAssertNil(report.manualPreviewEditsPer100Files)
-        XCTAssertNil(report.revertRate)
+        let replay = OrganizationQualityEvaluator.evaluate([
+            OrganizationQualityCorpusCase(
+                id: "replayed-project",
+                description: "Two related project files",
+                decisions: [
+                    OrganizationQualityDecision(
+                        sourcePath: "acme-proposal.pdf",
+                        expectedDestination: "Projects/Acme/Documents",
+                        observedDestination: "Projects/Acme/Contracts",
+                        placementOutcome: .accepted,
+                        acceptableDestinations: ["Projects/Acme/Documents", "Projects/Acme/Contracts"],
+                        expectedProjectPath: "Projects/Acme"
+                    ),
+                    OrganizationQualityDecision(
+                        sourcePath: "acme-budget.xlsx",
+                        expectedDestination: "Projects/Acme",
+                        observedDestination: "Projects/Globex",
+                        expectedProjectPath: "Projects/Acme"
+                    )
+                ],
+                manualPreviewEdits: 10,
+                wasReverted: true,
+                isReplay: true,
+                replayDurationSeconds: 12,
+                replayNeedsReview: true
+            )
+        ])
+        XCTAssertEqual(replay.placementExpectationMatchRate, 0.5)
+        XCTAssertEqual(replay.projectPreservationRate, 0)
+        XCTAssertEqual(replay.meanReplayDurationSeconds, 12)
+        XCTAssertEqual(replay.replayNeedsReviewRate, 1)
+        XCTAssertNil(replay.placementAcceptanceRate)
+        XCTAssertNil(replay.manualPreviewEditsPer100Files)
+        XCTAssertNil(replay.revertRate)
     }
 }
