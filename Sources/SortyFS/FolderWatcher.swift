@@ -1074,33 +1074,32 @@ public final class FolderWatcher: @unchecked Sendable {
         }
     }
 
-    private func enumerateFiles(
+    private func forEachEligibleFile(
         at path: String,
-        exclusionMatcher: ExclusionMatcher
+        exclusionMatcher: ExclusionMatcher,
+        body: (URL, URLResourceValues) -> Void
     ) {
+        let keys: [URLResourceKey] = [
+            .isRegularFileKey,
+            .isDirectoryKey,
+            .fileSizeKey,
+            .creationDateKey,
+            .contentModificationDateKey,
+            .labelNumberKey,
+            .ubiquitousItemDownloadingStatusKey,
+        ]
+        let keySet = Set(keys)
         let manager = FileManager()
         guard let enumerator = manager.enumerator(
             at: URL(fileURLWithPath: path),
-            includingPropertiesForKeys: [
-                .isRegularFileKey,
-                .isDirectoryKey,
-                .fileSizeKey,
-                .creationDateKey,
-                .contentModificationDateKey,
-                .labelNumberKey,
-                .ubiquitousItemDownloadingStatusKey,
-            ],
+            includingPropertiesForKeys: keys,
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else {
             return
         }
 
-        var absolutePaths: [String] = []
-        absolutePaths.reserveCapacity(Self.maximumFilesPerBatch)
-
         for case let fileURL as URL in enumerator {
-            let fileName = fileURL.lastPathComponent
-            if Self.isIgnoredFile(fileName) {
+            if Self.isIgnoredFile(fileURL.lastPathComponent) {
                 // Ignored names skip the full 7-key resource fetch; a single
                 // directory bit is enough to decide whether to prune the subtree.
                 if (try? fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
@@ -1108,15 +1107,7 @@ public final class FolderWatcher: @unchecked Sendable {
                 }
                 continue
             }
-            guard let values = try? fileURL.resourceValues(forKeys: [
-                .isRegularFileKey,
-                .isDirectoryKey,
-                .fileSizeKey,
-                .creationDateKey,
-                .contentModificationDateKey,
-                .labelNumberKey,
-                .ubiquitousItemDownloadingStatusKey,
-            ]) else {
+            guard let values = try? fileURL.resourceValues(forKeys: keySet) else {
                 continue
             }
 
@@ -1142,6 +1133,18 @@ public final class FolderWatcher: @unchecked Sendable {
                 continue
             }
 
+            body(fileURL, values)
+        }
+    }
+
+    private func enumerateFiles(
+        at path: String,
+        exclusionMatcher: ExclusionMatcher
+    ) {
+        var absolutePaths: [String] = []
+        absolutePaths.reserveCapacity(Self.maximumFilesPerBatch)
+
+        forEachEligibleFile(at: path, exclusionMatcher: exclusionMatcher) { fileURL, _ in
             absolutePaths.append(fileURL.standardizedFileURL.path)
             if absolutePaths.count == Self.maximumFilesPerBatch {
                 ingestScannedPathsWithBackpressure(absolutePaths)
@@ -1180,70 +1183,13 @@ public final class FolderWatcher: @unchecked Sendable {
         var currentStates = Dictionary(
             uniqueKeysWithValues: targets.map { ($0.folderID, [String: FileFingerprint]()) }
         )
-        let manager = FileManager()
-        guard let enumerator = manager.enumerator(
-            at: URL(fileURLWithPath: path),
-            includingPropertiesForKeys: [
-                .isRegularFileKey,
-                .isDirectoryKey,
-                .fileSizeKey,
-                .creationDateKey,
-                .contentModificationDateKey,
-                .labelNumberKey,
-                .ubiquitousItemDownloadingStatusKey,
-            ],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else {
-            return
-        }
 
-        for case let fileURL as URL in enumerator {
-            let fileName = fileURL.lastPathComponent
-            if Self.isIgnoredFile(fileName) {
-                // Ignored names skip the full 7-key resource fetch; a single
-                // directory bit is enough to decide whether to prune the subtree.
-                if (try? fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                    enumerator.skipDescendants()
-                }
-                continue
-            }
-            guard let values = try? fileURL.resourceValues(forKeys: [
-                .isRegularFileKey,
-                .isDirectoryKey,
-                .fileSizeKey,
-                .creationDateKey,
-                .contentModificationDateKey,
-                .labelNumberKey,
-                .ubiquitousItemDownloadingStatusKey,
-            ]) else { continue }
-
-            if values.isDirectory == true {
-                if exclusionMatcher.shouldPruneDirectory(
-                    at: fileURL,
-                    finderLabelNumber: values.labelNumber
-                ) {
-                    enumerator.skipDescendants()
-                }
-                continue
-            }
-            guard values.isRegularFile == true,
-                  !Self.shouldIgnoreCloudPlaceholder(at: fileURL, resourceValues: values),
-                  !exclusionMatcher.shouldExcludeFile(
-                      at: fileURL,
-                      size: Int64(values.fileSize ?? 0),
-                      creationDate: values.creationDate,
-                      modificationDate: values.contentModificationDate,
-                      finderLabelNumber: values.labelNumber
-                  ),
-                  let target = targets.first(where: {
-                      Self.isPath(fileURL.standardizedFileURL.path, within: $0.rootPath)
-                  }),
-                  let relativePath = Self.relativePath(
-                      of: fileURL.standardizedFileURL.path,
-                      within: target.rootPath
-                  ),
+        forEachEligibleFile(at: path, exclusionMatcher: exclusionMatcher) { fileURL, values in
+            let standardizedPath = fileURL.standardizedFileURL.path
+            guard let target = targets.first(where: { Self.isPath(standardizedPath, within: $0.rootPath) }),
+                  let relativePath = Self.relativePath(of: standardizedPath, within: target.rootPath),
                   !relativePath.isEmpty else {
-                continue
+                return
             }
 
             currentStates[target.folderID]?[relativePath] = FileFingerprint(

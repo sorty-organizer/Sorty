@@ -107,50 +107,14 @@ extension ReadyToOrganizeView {
                     .help("Save current instructions for reuse")
                     .accessibilityHint("Stores this prompt in your saved prompts list")
                     .popover(isPresented: $showSavePromptDialog) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Save Prompt")
-                                .font(.headline)
-
-                            TextField("Prompt name", text: $savePromptName)
-                                .textFieldStyle(.roundedBorder)
-
-                            if steeringManager.hasPrompt(named: savePromptName) {
-                                Text("A prompt with this name already exists.")
-                                    .font(.caption)
-                                    .foregroundStyle(SortyDesignSystem.Colors.error)
-                            }
-
-                            HStack {
-                                Button("Cancel") {
-                                    HapticFeedbackManager.shared.tap()
-                                    showSavePromptDialog = false
-                                }
-                                .buttonStyle(.sortyBordered)
-                                .accessibilityIdentifier("SavePromptCancelButton")
-
-                                Spacer()
-
-                                Button("Save") {
-                                    let prompt = SavedSteeringPrompt(
-                                        name: savePromptName.isEmpty ? "Untitled" : savePromptName,
-                                        prompt: organizer.customInstructions
-                                    )
-                                    steeringManager.addPrompt(prompt)
-                                    showSavePromptDialog = false
-                                    HapticFeedbackManager.shared.success()
-                                }
-                                .buttonStyle(.sortyProminent)
-                                .accessibilityIdentifier("SavePromptSaveButton")
-                                .disabled(
-                                    savePromptName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                        || steeringManager.hasPrompt(named: savePromptName)
-                                )
-                            }
-                        }
-                        .padding(16)
-                        .frame(width: 280)
-                        .foregroundStyle(.primary)
-                        .systemLiquidGlassPopover(cornerRadius: SortyDesignSystem.Radius.lg)
+                        SavePromptPopover(
+                            promptName: $savePromptName,
+                            isPresented: $showSavePromptDialog,
+                            promptText: organizer.customInstructions,
+                            steeringManager: steeringManager,
+                            fallbackUntitledName: true,
+                            tapOnCancel: true
+                        )
                     }
                 }
 
@@ -219,14 +183,9 @@ extension ReadyToOrganizeView {
         do {
             // Prefer the Manager-owned client (injectable via
             // FolderOrganizer.setAIClientForTesting with MockAIClient).
-            let client: any AIClientProtocol
-            if let owned = organizer.aiClient {
-                client = owned
-            } else {
-                client = try AIClientFactory.createClient(config: settingsViewModel.config)
-            }
-            let outcome = try await ImproveInstructionsTool.run(
-                client: client,
+            let outcome = try await ImproveInstructionsTool.runWithFallbackClient(
+                preferredClient: organizer.aiClient,
+                config: settingsViewModel.config,
                 originalInstructions: original,
                 workflow: mode.gerund
             )

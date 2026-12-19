@@ -3194,14 +3194,6 @@ public class LearningsManager: ObservableObject {
         activeModelDirectoryURLs.removeAll()
     }
     
-    /// Returns enabled, accessible reference directory paths (capped at maxEnabledModelDirectories)
-    public func enabledModelDirectoryPaths() -> [String] {
-        modelDirectories
-            .filter { $0.isEnabled && $0.isAccessible }
-            .prefix(Self.maxEnabledModelDirectories)
-            .map { $0.path }
-    }
-    
     /// Build a reference-directory context string for prompt injection.
     /// Uses cached snapshots when available, falling back to live scan via PromptBuilder.
     public func generateModelDirectoryContext() -> String {

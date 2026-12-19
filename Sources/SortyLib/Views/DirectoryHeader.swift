@@ -11,8 +11,6 @@ struct DirectoryHeader: View {
     let mode: OrganizationMode
     let onBack: () -> Void
     let onClear: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isHoveringPath = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -45,38 +43,11 @@ struct DirectoryHeader: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Button(action: revealSelectedDirectory) {
-                    HStack(spacing: 6) {
-                        PrivacySensitivePathText(path: url.deletingLastPathComponent().path)
-                            .lineLimit(1)
-
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .frame(width: 10)
-                            .opacity(isHoveringPath ? 1 : 0)
-                            .offset(
-                                x: reduceMotion || isHoveringPath ? 0 : -3,
-                                y: reduceMotion || isHoveringPath ? 0 : 3
-                            )
-                            .scaleEffect(reduceMotion || isHoveringPath ? 1 : 0.75)
-                            .foregroundStyle(Color.accentColor)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 20)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .help("Reveal \(url.lastPathComponent) in Finder")
-                .accessibilityLabel("Reveal \(url.lastPathComponent) in Finder") // [VERIFY] confirm label matches intent
-                .animation(
-                    reduceMotion ? nil : .sortySnappy,
-                    value: isHoveringPath
+                RevealPathButton(
+                    displayPath: url.deletingLastPathComponent().path,
+                    revealPath: url.path,
+                    itemName: url.lastPathComponent
                 )
-                .onHover { hovering in
-                    isHoveringPath = hovering
-                }
             }
 
             Spacer()
@@ -97,6 +68,53 @@ struct DirectoryHeader: View {
     private func revealSelectedDirectory() {
         HapticFeedbackManager.shared.tap()
         NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
+    }
+}
+
+struct RevealPathButton: View {
+    let displayPath: String
+    let revealPath: String
+    let itemName: String
+    var revealOnClick: Bool = true
+    var truncationMode: Text.TruncationMode = .tail
+    var font: Font = .caption
+    var foregroundStyle: HierarchicalShapeStyle = .secondary
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovering = false
+
+    var body: some View {
+        Button {
+            HapticFeedbackManager.shared.tap()
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: revealPath)
+        } label: {
+            HStack(spacing: 6) {
+                PrivacySensitivePathText(path: displayPath, revealOnClick: revealOnClick)
+                    .lineLimit(1)
+                    .truncationMode(truncationMode)
+
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .frame(width: 10)
+                    .opacity(isHovering ? 1 : 0)
+                    .offset(
+                        x: reduceMotion || isHovering ? 0 : -3,
+                        y: reduceMotion || isHovering ? 0 : 3
+                    )
+                    .scaleEffect(reduceMotion || isHovering ? 1 : 0.75)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(font)
+        .foregroundStyle(foregroundStyle)
+        .help("Reveal \(itemName) in Finder")
+        .accessibilityLabel("Reveal \(itemName) in Finder")
+        .animation(reduceMotion ? nil : .sortySnappy, value: isHovering)
+        .onHover { isHovering = $0 }
     }
 }
 

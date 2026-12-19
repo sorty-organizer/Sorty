@@ -686,29 +686,15 @@ private enum PersonaEditableField: Hashable {
     case prompt
 }
 
-// MARK: - Custom Persona Button
+// MARK: - Persona Tile Buttons
 
-struct CustomPersonaButton: View {
-    @SortyHotReload private var hotReload
-    let persona: CustomPersona
+private struct PersonaTileLabel: View {
+    let name: String
+    let icon: String
     let isSelected: Bool
     let isHovering: Bool
-    let onSelect: () -> Void
-    let onDelete: () -> Void
 
     var body: some View {
-        Button(action: onSelect) {
-            personaButtonLabel(name: persona.name, icon: persona.icon)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityAction(named: "Delete \(persona.name)", onDelete)
-        .contextMenu {
-            Button("Delete", role: .destructive, action: onDelete)
-        }
-    }
-
-    private func personaButtonLabel(name: String, icon: String) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.body)
@@ -724,9 +710,7 @@ struct CustomPersonaButton: View {
         .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 68)
         .background(
             RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous)
-                .fill(
-                    isSelected ? SortyDesignSystem.Colors.resolvedAccent.opacity(0.15) : Color.clear
-                )
+                .fill(isSelected ? SortyDesignSystem.Colors.resolvedAccent.opacity(0.15) : Color.clear)
                 .overlay {
                     RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous)
                         .strokeBorder(
@@ -743,6 +727,27 @@ struct CustomPersonaButton: View {
     }
 }
 
+struct CustomPersonaButton: View {
+    @SortyHotReload private var hotReload
+    let persona: CustomPersona
+    let isSelected: Bool
+    let isHovering: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            PersonaTileLabel(name: persona.name, icon: persona.icon, isSelected: isSelected, isHovering: isHovering)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Delete \(persona.name)", onDelete)
+        .contextMenu {
+            Button("Delete", role: .destructive, action: onDelete)
+        }
+    }
+}
+
 struct PersonaButton: View {
     @SortyHotReload private var hotReload
     let persona: PersonaType
@@ -752,37 +757,7 @@ struct PersonaButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: persona.icon)
-                    .font(.body)
-                    .symbolRenderingMode(.hierarchical)
-                    .accessibilityHidden(true)
-
-                Text(persona.displayName)
-                    .font(.caption)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 4)
-            }
-            .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 68)
-            .background(
-                RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous)
-                    .fill(
-                        isSelected ? SortyDesignSystem.Colors.resolvedAccent.opacity(0.15) : Color.clear
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.lg, style: .continuous)
-                            .strokeBorder(
-                                isSelected
-                                    ? SortyDesignSystem.Colors.resolvedAccent
-                                    : Color.secondary.opacity(isHovering ? 0.5 : 0.2),
-                                lineWidth: isSelected ? 2 : 1
-                            )
-                    }
-            )
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-            .scaleEffect(isHovering && !isSelected ? 1.02 : 1.0)
-            .contentShape(Rectangle())
+            PersonaTileLabel(name: persona.displayName, icon: persona.icon, isSelected: isSelected, isHovering: isHovering)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

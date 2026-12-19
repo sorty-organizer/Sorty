@@ -552,14 +552,9 @@ private struct SavedPromptEditorCard: View {
 
         do {
             try Task.checkCancellation()
-            let client: any AIClientProtocol
-            if let injected = injectedAIClient {
-                client = injected
-            } else {
-                client = try AIClientFactory.createClient(config: settingsConfig)
-            }
-            let outcome = try await ImproveInstructionsTool.run(
-                client: client,
+            let outcome = try await ImproveInstructionsTool.runWithFallbackClient(
+                preferredClient: injectedAIClient,
+                config: settingsConfig,
                 originalInstructions: original,
                 workflow: "organization"
             )
@@ -587,5 +582,95 @@ private extension View {
     func savedPromptCardSurface() -> some View {
         sortyCard()
     }
+}
 
+package struct SavePromptPopover: View {
+    @Binding var promptName: String
+    @Binding var isPresented: Bool
+    let promptText: String
+    let steeringManager: SteeringPromptManager
+    var fallbackUntitledName: Bool = false
+    var tapOnCancel: Bool = false
+
+    package init(
+        promptName: Binding<String>,
+        isPresented: Binding<Bool>,
+        promptText: String,
+        steeringManager: SteeringPromptManager,
+        fallbackUntitledName: Bool = false,
+        tapOnCancel: Bool = false
+    ) {
+        self._promptName = promptName
+        self._isPresented = isPresented
+        self.promptText = promptText
+        self.steeringManager = steeringManager
+        self.fallbackUntitledName = fallbackUntitledName
+        self.tapOnCancel = tapOnCancel
+    }
+
+    package var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Save Prompt")
+                .font(.headline)
+
+            TextField("Prompt name", text: $promptName)
+                .textFieldStyle(.roundedBorder)
+
+            if steeringManager.hasPrompt(named: promptName) {
+                Text("A prompt with this name already exists.")
+                    .font(.caption)
+                    .foregroundStyle(SortyDesignSystem.Colors.error)
+            }
+
+            HStack {
+                Button("Cancel") {
+                    if tapOnCancel { HapticFeedbackManager.shared.tap() }
+                    isPresented = false
+                }
+                .buttonStyle(.sortyBordered)
+                .accessibilityIdentifier("SavePromptCancelButton")
+
+                Spacer()
+
+                Button("Save") {
+                    let resolvedName = fallbackUntitledName && promptName.isEmpty ? "Untitled" : promptName
+                    steeringManager.addPrompt(SavedSteeringPrompt(name: resolvedName, prompt: promptText))
+                    isPresented = false
+                    HapticFeedbackManager.shared.success()
+                }
+                .buttonStyle(.sortyProminent)
+                .accessibilityIdentifier("SavePromptSaveButton")
+                .disabled(
+                    promptName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || steeringManager.hasPrompt(named: promptName)
+                )
+            }
+        }
+        .padding(16)
+        .frame(width: 280)
+        .foregroundStyle(.primary)
+        .systemLiquidGlassPopover(cornerRadius: SortyDesignSystem.Radius.lg)
+    }
+}
+
+package extension ImproveInstructionsTool {
+    @MainActor
+    static func runWithFallbackClient(
+        preferredClient: (any AIClientProtocol)?,
+        config: AIConfig,
+        originalInstructions: String,
+        workflow: String
+    ) async throws -> ImproveInstructionsOutcome {
+        let client: any AIClientProtocol
+        if let preferredClient {
+            client = preferredClient
+        } else {
+            client = try AIClientFactory.createClient(config: config)
+        }
+        return try await run(
+            client: client,
+            originalInstructions: originalInstructions,
+            workflow: workflow
+        )
+    }
 }

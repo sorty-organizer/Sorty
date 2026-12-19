@@ -161,25 +161,7 @@ public enum SortyUninstaller {
             processIdentifier: ProcessInfo.processInfo.processIdentifier
         )
         guard didStartRemovalHelper else {
-            return SortyUninstallReport(
-                removedPaths: [],
-                missingPaths: [],
-                failedPaths: [:],
-                blockingFailureDescriptions: ["post-quit app removal"],
-                applicationPathsScheduledForRemoval: [],
-                removedQuickActionCount: 0,
-                didScheduleApplicationRemoval: false,
-                didClearDefaults: false,
-                didClearKeychain: false,
-                didClearNotifications: false,
-                didClearQuickActionRegistrations: false,
-                didResetPrivacyPermissions: false,
-                didUnregisterApplications: false,
-                didRequestFinderExtensionDisable: false,
-                didRequestFinderExtensionRemoval: false,
-                didRequestFinderExtensionStop: false,
-                didRequestLoginItemRemoval: false
-            )
+            return emptyReport(blockingFailure: "post-quit app removal")
         }
 
         let removedServiceRegistrations = removeServiceRegistrations()
@@ -899,12 +881,12 @@ public enum SortyUninstaller {
             || (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
     }
 
-    private static func emptyReport() -> SortyUninstallReport {
+    private static func emptyReport(blockingFailure: String = "application bundle") -> SortyUninstallReport {
         SortyUninstallReport(
             removedPaths: [],
             missingPaths: [],
             failedPaths: [:],
-            blockingFailureDescriptions: ["application bundle"],
+            blockingFailureDescriptions: [blockingFailure],
             applicationPathsScheduledForRemoval: [],
             removedQuickActionCount: 0,
             didScheduleApplicationRemoval: false,

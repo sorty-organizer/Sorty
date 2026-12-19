@@ -70,13 +70,6 @@ package final class ExpiringFilesManager: ObservableObject {
         candidates.reduce(0) { $0 + $1.size }
     }
 
-    /// Asks to offer this file for the Trash after `days`, whatever kind it is.
-    package func markToExpire(_ url: URL, afterDays days: Int) {
-        var marks = defaults.dictionary(forKey: marksKey) as? [String: Date] ?? [:]
-        marks[Self.key(for: url)] = Date().addingTimeInterval(TimeInterval(days) * 86_400)
-        defaults.set(marks, forKey: marksKey)
-    }
-
     /// Rescans the watched locations. Cheap: top-level listings only.
     package func refresh() async {
         refreshGeneration += 1

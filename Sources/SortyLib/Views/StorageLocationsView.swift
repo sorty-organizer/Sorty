@@ -21,7 +21,6 @@ struct StorageLocationConfigView: View {
     @State private var isDescriptionFocused = false
     @State private var descriptionSelection = NSRange(location: 0, length: 0)
     @State private var descriptionSuggestionIndex = 0
-    @State private var isHoveringPath = false
     @State private var isWindowVisible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.controlActiveState) private var controlActiveState
@@ -131,42 +130,11 @@ struct StorageLocationConfigView: View {
 
                         StorageProviderBadge(provider: location.capabilityProfile.provider)
                     }
-                    Button {
-                        HapticFeedbackManager.shared.tap()
-                        NSWorkspace.shared.selectFile(
-                            nil,
-                            inFileViewerRootedAtPath: location.path
-                        )
-                    } label: {
-                        HStack(spacing: 6) {
-                            PrivacySensitivePathText(path: location.path)
-                                .lineLimit(1)
-
-                            Image(systemName: "arrow.up.right")
-                                .font(.system(size: 10, weight: .semibold))
-                                .frame(width: 10)
-                                .opacity(isHoveringPath ? 1 : 0)
-                                .offset(
-                                    x: reduceMotion || isHoveringPath ? 0 : -3,
-                                    y: reduceMotion || isHoveringPath ? 0 : 3
-                                )
-                                .scaleEffect(reduceMotion || isHoveringPath ? 1 : 0.75)
-                                .foregroundStyle(Color.accentColor)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(minHeight: 20)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .animation(
-                        reduceMotion ? nil : .sortySnappy,
-                        value: isHoveringPath
+                    RevealPathButton(
+                        displayPath: location.path,
+                        revealPath: location.path,
+                        itemName: location.name
                     )
-                    .onHover { isHoveringPath = $0 }
-                    .help("Reveal \(location.name) in Finder")
-                    .accessibilityLabel("Reveal \(location.name) in Finder") // [VERIFY] confirm label matches intent
                 }
             }
 

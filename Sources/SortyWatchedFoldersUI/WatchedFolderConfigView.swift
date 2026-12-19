@@ -188,45 +188,12 @@ struct WatchedFolderConfigView: View {
     }
 
     private var savePromptPopover: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Save Prompt")
-                .font(.headline)
-
-            TextField("Prompt name", text: $savePromptName)
-                .textFieldStyle(.roundedBorder)
-
-            if steeringManager.hasPrompt(named: savePromptName) {
-                Text("A prompt with this name already exists.")
-                    .font(.caption)
-                    .foregroundStyle(SortyDesignSystem.Colors.error)
-            }
-
-            HStack {
-                Button("Cancel") {
-                    showSavePromptDialog = false
-                }
-                .buttonStyle(.sortyBordered)
-
-                Spacer()
-
-                Button("Save") {
-                    steeringManager.addPrompt(
-                        SavedSteeringPrompt(name: savePromptName, prompt: customPrompt)
-                    )
-                    showSavePromptDialog = false
-                    HapticFeedbackManager.shared.success()
-                }
-                .buttonStyle(.sortyProminent)
-                .disabled(
-                    savePromptName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || steeringManager.hasPrompt(named: savePromptName)
-                )
-            }
-        }
-        .padding(16)
-        .frame(width: 280)
-        .foregroundStyle(.primary)
-        .systemLiquidGlassPopover(cornerRadius: SortyDesignSystem.Radius.lg)
+        SavePromptPopover(
+            promptName: $savePromptName,
+            isPresented: $showSavePromptDialog,
+            promptText: customPrompt,
+            steeringManager: steeringManager
+        )
     }
 
     private var trimmedCustomPrompt: String {
@@ -285,14 +252,9 @@ struct WatchedFolderConfigView: View {
         do {
             // Prefer the Manager-owned client (injectable via
             // FolderOrganizer.setAIClientForTesting with MockAIClient).
-            let client: any AIClientProtocol
-            if let owned = organizer.aiClient {
-                client = owned
-            } else {
-                client = try AIClientFactory.createClient(config: settingsViewModel.config)
-            }
-            let outcome = try await ImproveInstructionsTool.run(
-                client: client,
+            let outcome = try await ImproveInstructionsTool.runWithFallbackClient(
+                preferredClient: organizer.aiClient,
+                config: settingsViewModel.config,
                 originalInstructions: trimmedCustomPrompt,
                 workflow: selectedMode.gerund
             )

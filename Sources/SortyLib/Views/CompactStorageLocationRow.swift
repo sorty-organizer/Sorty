@@ -9,10 +9,8 @@ struct CompactStorageLocationRow: View {
     @SortyHotReload private var hotReload
     let location: StorageLocation
     @EnvironmentObject var storageLocationsManager: StorageLocationsManager
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingConfig = false
     @State private var showReauthorizePicker = false
-    @State private var isHoveringPath = false
 
     private var needsAttention: Bool {
         !location.exists || location.accessStatus == .lost
@@ -50,42 +48,15 @@ struct CompactStorageLocationRow: View {
                     .fontWeight(.medium)
                     .foregroundStyle(location.isEnabled ? .primary : .secondary)
 
-                Button {
-                    HapticFeedbackManager.shared.tap()
-                    NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: location.path)
-                } label: {
-                    HStack(spacing: 6) {
-                        PrivacySensitivePathText(path: location.path, revealOnClick: false)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .frame(width: 10)
-                            .opacity(isHoveringPath ? 1 : 0)
-                            .offset(
-                                x: reduceMotion || isHoveringPath ? 0 : -3,
-                                y: reduceMotion || isHoveringPath ? 0 : 3
-                            )
-                            .scaleEffect(reduceMotion || isHoveringPath ? 1 : 0.75)
-                            .foregroundStyle(Color.accentColor)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 20)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .help("Reveal \(location.name) in Finder")
-                .accessibilityLabel("Reveal \(location.name) in Finder")
-                .animation(
-                    reduceMotion ? nil : .sortySnappy,
-                    value: isHoveringPath
+                RevealPathButton(
+                    displayPath: location.path,
+                    revealPath: location.path,
+                    itemName: location.name,
+                    revealOnClick: false,
+                    truncationMode: .middle,
+                    font: .caption2,
+                    foregroundStyle: .tertiary
                 )
-                .onHover { hovering in
-                    isHoveringPath = hovering
-                }
             }
 
             Spacer()

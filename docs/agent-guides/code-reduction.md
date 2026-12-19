@@ -255,3 +255,21 @@ Removed unused explicit constructors for `LearningToolCall`, `PlanQualityAssessm
 [Current-head validation](https://github.com/sorty-organizer/Sorty/actions/runs/40876506678) passed for `01d8d51744b42d7c3f9f3543142fb3857c46f80d`: security checks, test compilation, app build, and the SPM test run all succeeded. The manual workflow also passed its pre-release script with `--skip-build --skip-tests --skip-sparkle`; that step is not independent Sparkle or release acceptance. This checkpoint covers all source changes through the unused constructor/forwarder cleanup.
 
 Production reduction remains 2,055 lines (1.44%); the 20% target is incomplete. A review of 336 larger computed view bodies identified similar empty-state and provider-row templates, but no consolidation was applied: their interactive content and selected/disabled/help treatments differ. Runtime comparison of the accumulated model-picker, onboarding-panel, and border changes remains outstanding. The user chose code-only verification, so no computer use was performed and visual/runtime acceptance is not claimed. Work stopped at the user's request with the 20% target incomplete; further source reduction requires a resumed task.
+
+## FS, UI window/panel/stat, prompt popover, and dead-code consolidation
+
+Consolidated repeated implementation across `SortyFS`, `SortyCore`, `SortyLearnings`, `SortyUI`, `SortyPreviewUI`, `SortyWatchedFoldersUI`, and `SortyLib`:
+
+- `FileSystemManager` & `DirectoryScanner`: shared `crossVolumeByIdentifier`, `restoreMovedFile`, `restoreTagOperation`, and `beginScanSession(validating:fileManager:)`.
+- `FolderWatcher`: shared `forEachEligibleFile(at:exclusionMatcher:body:)` across `enumerateFiles` and `enumerateRecoveryFiles`.
+- `AppState+Windows`: extracted `presentAuxiliaryWindow(...)` across all five auxiliary window presenters while retaining per-window reuse, sizing, movability, and haptic policies.
+- `OnboardingScreenPanelLifecycle`, `OnboardingEdgeGlowPresenter`, `OnboardingBackdropBlur`: shared `makeOverlayPanel`, `attachHostWindow`, and `OnboardingScreenTrackingView`.
+- `OrganizationResultView` & `PreviewStatsView`: extracted data-driven `NerdStatGridItem`/`NerdStatGrid` while retaining view-specific titles, units, colors, and fields.
+- `PersonaPickerView`: extracted `PersonaTileLabel` shared by `CustomPersonaButton` and `PersonaButton`.
+- `DirectoryHeader`, `CompactStorageLocationRow`, `StorageLocationsView`: extracted `RevealPathButton`.
+- `SavedPromptsSheet`, `ReadyToOrganizeView+Instructions`, `WatchedFolderConfigView`: extracted `SavePromptPopover` and `ImproveInstructionsTool.runWithFallbackClient`.
+- `SortyUninstaller`: parameterized `emptyReport(blockingFailure:)`.
+- Removed verified uncalled declarations: `HapticSequenceManager` (`SortyCoreConstants`), `ExpiringFilesManager.markToExpire`, and `LearningsManager.enabledModelDirectoryPaths`.
+
+- Net reduction: 621 production lines across these two batches (`140,216 -> 139,595`); 2,846 since baseline (2.00%). Production total: 139,595 lines; 25,643 remain to reach the 20% target.
+- Local `swift build --disable-index-store --disable-sandbox` succeeded; hosted Blacksmith Swift CI validation triggered on push.
