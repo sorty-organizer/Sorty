@@ -240,6 +240,21 @@ DMG is saved as the `release-dmg` workflow artifact, including validation runs.
 It skips Sentry publication,
 tag creation, and GitHub release publication. A successful run also saves the
 universal build cache on `main`, where subsequent releases can restore it.
+Validation installers, signed patches, symbols and universal archives are retained
+for seven days. To rehearse promotion without publishing, use the successful
+validation run ID on the same `main` commit (replace both example values).
+
+```bash
+gh workflow run release.yml --ref main -f version=1.3.0 -f candidate_run=123456789 -f validate_only=true
+```
+
+After the user accepts that candidate, omit `-f validate_only=true` to publish
+the exact tested files. Use the original validation ID, not the rehearsal ID.
+Promotion requires a first-attempt validation with its own successful tests and
+build, unchanged stable release history and matching file checksums. It rechecks
+the packaged app, launch, installer and Sparkle signatures. If the source,
+history or artifacts changed, validate a fresh candidate and get approval again.
+
 Normal releases leave `validate_only` off. Tests and the universal build run in
 parallel jobs; tests within the release test job run serially because they share
 macOS Trash and Keychain services.

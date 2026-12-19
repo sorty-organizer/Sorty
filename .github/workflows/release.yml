@@ -10,6 +10,10 @@ on:
         description: 'Version to release (e.g., 0.5.0 or 0.5.0-beta-1)'
         required: true
         type: string
+      candidate_run:
+        description: 'Promote a successful validate-only run on this exact main commit'
+        required: false
+        type: string
       reuse_test_run:
         description: 'Successful release run whose unit tests can be reused when only release tooling changed'
         required: false
@@ -48,6 +52,14 @@ jobs:
           fetch-depth: ${{ inputs.reuse_test_run && '0' || '1' }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Verify candidate provenance
+        if: inputs.candidate_run != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE: ${{ inputs.candidate_run }}
+          REUSE_TEST_RUN: ${{ inputs.reuse_test_run }}
+        run: bash .github/scripts/check-release-candidate.sh
+
       - name: Validate reused test run
         if: github.event_name == 'workflow_dispatch' && inputs.reuse_test_run != ''
         env:
@@ -63,9 +75,11 @@ jobs:
 
       - name: Get version
         id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+            VERSION="$REQUESTED_VERSION"
           else
             VERSION="${GITHUB_REF#refs/tags/v}"
           fi
@@ -122,7 +136,7 @@ jobs:
   unit-tests:
     runs-on: blacksmith-6vcpu-macos-26
     needs: prepare-release
-    if: inputs.reuse_test_run == ''
+    if: inputs.reuse_test_run == '' && inputs.candidate_run == ''
 
     steps:
       - name: Checkout
@@ -193,6 +207,7 @@ jobs:
           if-no-files-found: ignore
 
   build-universal:
+    if: inputs.candidate_run == ''
     runs-on: blacksmith-6vcpu-macos-26
     needs:
       - prepare-release
@@ -337,8 +352,14 @@ jobs:
       - prepare-release
       - unit-tests
       - build-universal
-    if: always() && needs.prepare-release.result == 'success' && needs.build-universal.result == 'success' && (needs.unit-tests.result == 'success' || inputs.reuse_test_run != '')
+    if: |
+      !cancelled() && needs.prepare-release.result == 'success' &&
+      ((inputs.candidate_run != '' && needs.build-universal.result == 'skipped' && needs.unit-tests.result == 'skipped') ||
+       (needs.build-universal.result == 'success' && (needs.unit-tests.result == 'success' || inputs.reuse_test_run != '')))
+    outputs:
+      build_num: ${{ steps.identity.outputs.build }}
     permissions:
+      actions: read
       contents: write
 
     steps:
@@ -350,11 +371,12 @@ jobs:
 
       - name: Download universal artifacts
         env:
+          SOURCE_RUN: ${{ inputs.candidate_run || github.run_id }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           for ATTEMPT in 1 2 3 4 5; do
             ATTEMPT_DIR="artifact-download-${ATTEMPT}"
-            if gh run download "$GITHUB_RUN_ID" \
+            if gh run download "$SOURCE_RUN" \
               --name release-universal \
               --dir "$ATTEMPT_DIR"; then
               mkdir -p artifacts
@@ -381,6 +403,13 @@ jobs:
           if [ -f artifacts/universal/sparkle-tools/BinaryDelta ]; then
             install -m 755 artifacts/universal/sparkle-tools/BinaryDelta "$SPARKLE_BIN/"
           fi
+
+      - name: Read packaged build identity
+        id: identity
+        run: |
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' releases/Sorty.app/Contents/Info.plist)
+          [[ "$build" =~ ^[0-9]+$ ]]
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - name: Validate downloadable app defaults and architecture
         env:
@@ -435,17 +464,36 @@ jobs:
           grep -q '<h2>Improved</h2>' releases/release-notes.html
           grep -q '<h2>Fixed</h2>' releases/release-notes.html
 
+      - name: Restore validated installer and signed updates
+        if: inputs.candidate_run != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE: ${{ inputs.candidate_run }}
+        run: |
+          gh run download "$CANDIDATE" --name release-candidate --dir releases
+          gh run download "$CANDIDATE" --name release-dmg --dir releases
+          cd releases
+          shasum -a 256 -c candidate.sha256
+          hdiutil verify Sorty.dmg
+          set -o pipefail
+          gh release list --limit 20 --json tagName,isDraft,isPrerelease,publishedAt \
+            | jq -S 'map(select(.isDraft == false and .isPrerelease == false)) | sort_by(.tagName)' \
+            | cmp - stable.json
+
       - name: Download recent stable Sparkle updates
+        if: inputs.candidate_run == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           BASE_DIR="$RUNNER_TEMP/sorty-delta-base"
-          if ! TAGS=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 20 \
-            --json tagName,isDraft,isPrerelease,publishedAt \
-            --jq 'map(select(.isDraft == false and .isPrerelease == false and (.tagName | test("^v[0-9]+[.][0-9]+[.][0-9]+$")))) | sort_by(.publishedAt) | reverse | .[0:3][] | .tagName'); then
+          if ! gh release list --repo "$GITHUB_REPOSITORY" --limit 20 \
+            --json tagName,isDraft,isPrerelease,publishedAt > "$RUNNER_TEMP/releases.json" ||
+            ! TAGS=$(jq -r 'map(select(.isDraft == false and .isPrerelease == false and (.tagName | test("^v[0-9]+[.][0-9]+[.][0-9]+$")))) | sort_by(.publishedAt) | reverse | .[0:3][] | .tagName' "$RUNNER_TEMP/releases.json"); then
             echo "::warning::Could not list prior releases. Offering the full update."
             exit 0
           fi
+          jq -S 'map(select(.isDraft == false and .isPrerelease == false)) | sort_by(.tagName)' \
+            "$RUNNER_TEMP/releases.json" > releases/stable.json
           while IFS= read -r TAG; do
             [ -n "$TAG" ] || continue
             if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Sorty.zip --dir "$BASE_DIR/$TAG"; then
@@ -456,6 +504,7 @@ jobs:
           echo "APPCAST_DELTA_BASE_DIR=$BASE_DIR" >> "$GITHUB_ENV"
 
       - name: Generate appcast and package installer
+        if: inputs.candidate_run == ''
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           APPCAST_FILE_OVERRIDE: releases/appcast-v2.xml
@@ -472,10 +521,12 @@ jobs:
           exit "$status"
 
       - name: Upload installer DMG
+        if: inputs.candidate_run == ''
         uses: actions/upload-artifact@v7
         with:
           name: release-dmg
           path: releases/Sorty.dmg
+          retention-days: ${{ inputs.validate_only && 7 || 0 }}
           compression-level: 0
           if-no-files-found: error
 
@@ -510,6 +561,27 @@ jobs:
             --dir releases \
             --clobber
           echo "${{ env.LEGACY_APPCAST_SHA256 }}  releases/appcast.xml" | shasum -a 256 -c -
+
+      - name: Bind validated assets to this candidate
+        if: inputs.validate_only && inputs.candidate_run == '' && inputs.reuse_test_run == '' && hashFiles('releases/stable.json') != ''
+        id: candidate
+        working-directory: releases
+        run: |
+          shopt -s nullglob
+          shasum -a 256 Sorty.zip Sorty.dmg appcast-v2.xml release-notes.html stable.json *.delta > candidate.sha256
+
+      - name: Save signed candidate for promotion
+        if: steps.candidate.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-candidate
+          path: |
+            releases/candidate.sha256
+            releases/stable.json
+            releases/appcast-v2.xml
+            releases/*.delta
+          retention-days: 7
+          compression-level: 0
 
       - name: Create tag
         if: github.event_name == 'workflow_dispatch' && inputs.validate_only != true
@@ -647,9 +719,11 @@ jobs:
           ls -la releases/ >> "$GITHUB_STEP_SUMMARY"
 
   sentry-symbols:
+    if: "!cancelled() && needs.release.result == 'success'"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [prepare-release, release]
     permissions:
+      actions: read
       contents: read
     steps:
       - uses: actions/checkout@v7
@@ -658,6 +732,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: release-symbols
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.candidate_run || github.run_id }}
       - name: Extract symbols
         run: |
           tar -xzf release-symbols.tar.gz
@@ -668,7 +744,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: sorty-z1
           SENTRY_PROJECT: sorty-macos
-          SENTRY_RELEASE: com.sorty.app@${{ needs.prepare-release.outputs.version }}+${{ needs.prepare-release.outputs.build_num }}
+          SENTRY_RELEASE: com.sorty.app@${{ needs.prepare-release.outputs.version }}+${{ needs.release.outputs.build_num }}
           SENTRY_RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/v${{ needs.prepare-release.outputs.version }}
         run: |
           test -n "${SENTRY_AUTH_TOKEN}"
