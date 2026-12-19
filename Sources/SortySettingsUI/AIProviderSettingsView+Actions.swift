@@ -38,19 +38,7 @@ extension AIProviderSettingsView {
                     scheduleConnectionSuccessReset()
                 }
             } catch let decodingError as DecodingError {
-                let context: String
-                switch decodingError {
-                case .dataCorrupted(let ctx):
-                    context = ctx.debugDescription
-                case .keyNotFound(let key, _):
-                    context = "Missing key: \(key.stringValue)"
-                case .typeMismatch(let type, _):
-                    context = "Type mismatch for: \(type)"
-                case .valueNotFound(let type, _):
-                    context = "Missing value for: \(type)"
-                @unknown default:
-                    context = decodingError.localizedDescription
-                }
+                let context = decodingError.diagnosticSummary
                 await MainActor.run {
                     guard connectionTestID == testID, viewModel.config == testedConfig else { return }
                     HapticFeedbackManager.shared.error()

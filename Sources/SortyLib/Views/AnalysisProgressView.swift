@@ -1,5 +1,4 @@
 import SwiftUI
-import Beam
 
 struct StreamingProgressBeam: View {
     @SortyHotReload private var hotReload
@@ -122,29 +121,8 @@ struct StreamingProgressBeam: View {
         }
         .frame(maxWidth: .infinity, minHeight: 92)
         .background {
-            beamSurface
+            BeamProgressSurface(isActive: isAnimationActive)
         }
-    }
-
-    private var beamSurface: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.xl, style: .continuous)
-                .fill(.clear)
-                .systemLiquidGlassBackground(cornerRadius: SortyDesignSystem.Radius.xl, interactive: false)
-
-            RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.xl, style: .continuous)
-                .fill(Color.primary.opacity(0.035))
-        }
-        .beam(
-            .medium,
-            palette: .colorful,
-            theme: .dark,
-            active: isAnimationActive,
-            cornerRadius: SortyDesignSystem.Radius.xl,
-            strength: 1.0
-        )
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private static func applyingDisplayStage(from stage: String) -> String {

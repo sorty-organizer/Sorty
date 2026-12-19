@@ -215,21 +215,8 @@ extension ProviderSelectionStepView {
                       taskController.connectionTestID == testID,
                       settingsViewModel.config == testedConfig else { return }
                 // Provide a clearer message for JSON decoding errors
-                let context: String
-                switch decodingError {
-                case .dataCorrupted(let ctx):
-                    context = ctx.debugDescription
-                case .keyNotFound(let key, _):
-                    context = "Missing key: \(key.stringValue)"
-                case .typeMismatch(let type, _):
-                    context = "Type mismatch for: \(type)"
-                case .valueNotFound(let type, _):
-                    context = "Missing value for: \(type)"
-                @unknown default:
-                    context = decodingError.localizedDescription
-                }
                 connectionStatus = .failed
-                connectionError = "Invalid response format from server. The API endpoint may be incorrect or the service returned unexpected data. (\(context))"
+                connectionError = "Invalid response format from server. The API endpoint may be incorrect or the service returned unexpected data. (\(decodingError.diagnosticSummary))"
                 if providesFeedback { HapticFeedbackManager.shared.error() }
             } catch {
                 guard !Task.isCancelled,

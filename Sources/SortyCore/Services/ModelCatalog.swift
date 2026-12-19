@@ -404,7 +404,7 @@ public final class ModelCatalog: ObservableObject {
         case .openCodeZen, .openCodeGo:
             return try await fetchOpenCodeModels(for: provider, config: config)
         case .appleFoundationModel:
-            return (appleFoundationModels(), false)
+            return (fallbackModels(for: .appleFoundationModel), false)
         case .openAICompatible:
             return try await fetchOpenAICompatibleModels()
         }
@@ -469,21 +469,70 @@ public final class ModelCatalog: ObservableObject {
         guard let authHeader = ProviderAuthResolver.authHeader(for: .openAI, config: config) else {
             throw AIClientError.missingAPIKey
         }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.timeoutInterval = 8
-        request.setValue(authHeader.value, forHTTPHeaderField: authHeader.field)
-        
-        let (data, response) = try await session.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse else { throw AIClientError.invalidResponse }
-        guard httpResponse.statusCode == 200 else {
-            throw AIClientError.apiError(statusCode: httpResponse.statusCode, message: "Model list request failed")
-        }
-        
+        let data = try await fetchModelData(url: url, headers: [(authHeader.field, authHeader.value)])
         let models = try await Self.decodedOpenAICompatibleModels(from: data, provider: .openAI)
         return (models, false)
+    }
+
+    private func fetchModelData(
+        url: URL,
+        timeout: TimeInterval = 8,
+        headers: [(String, String)] = [],
+        errorMessage: String = "Model list request failed"
+    ) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = timeout
+        for (field, value) in headers {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        let (data, response) = try await session.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw AIClientError.invalidResponse
+        }
+        guard httpResponse.statusCode == 200 else {
+            throw AIClientError.apiError(statusCode: httpResponse.statusCode, message: errorMessage)
+        }
+        return data
+    }
+
+    private func fetchFallbackCatalog(
+        provider: AIProvider,
+        urlString: String,
+        timeout: TimeInterval,
+        headers: [(String, String)],
+        errorMessage: String,
+        captureOperation: String? = nil,
+        decode: (Data) async throws -> [ModelInfo]
+    ) async throws -> (models: [ModelInfo], isFallback: Bool) {
+        guard let url = URL(string: urlString) else {
+            throw ModelCatalogError.invalidURL
+        }
+        guard NetworkPrivacyPolicy.isRequestAllowed(url: url) else {
+            return (fallbackModels(for: provider), true)
+        }
+        do {
+            let data = try await fetchModelData(
+                url: url,
+                timeout: timeout,
+                headers: headers,
+                errorMessage: errorMessage
+            )
+            let models = try await decode(data)
+            return models.isEmpty ? (fallbackModels(for: provider), true) : (models, false)
+        } catch {
+            // Fallback list stays visible, but the underlying error is kept in
+            // lastError (refresh() only fills a generic reason when nil).
+            lastError[provider] = error
+            if let captureOperation {
+                ReliabilityManager.shared.capture(
+                    error: error,
+                    feature: "model_catalog",
+                    operation: captureOperation
+                )
+            }
+            return (fallbackModels(for: provider), true)
+        }
     }
 
     private static func fetchCodexSubscriptionModels() async throws -> [ModelInfo] {
@@ -506,23 +555,10 @@ public final class ModelCatalog: ObservableObject {
             throw ModelCatalogError.invalidURL
         }
         try ensureNetworkAllowed(url)
-        
         guard let groqAPIKey = await KeychainManager.getAsync(key: AIProvider.groq.keychainKey), !groqAPIKey.isEmpty else {
             throw AIClientError.missingAPIKey
         }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.timeoutInterval = 8
-        request.setValue("Bearer \(groqAPIKey)", forHTTPHeaderField: "Authorization")
-        
-        let (data, response) = try await session.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse else { throw AIClientError.invalidResponse }
-        guard httpResponse.statusCode == 200 else {
-            throw AIClientError.apiError(statusCode: httpResponse.statusCode, message: "Model list request failed")
-        }
-        
+        let data = try await fetchModelData(url: url, headers: [("Authorization", "Bearer \(groqAPIKey)")])
         return try await Self.decodedOpenAICompatibleModels(from: data, provider: .groq)
     }
     
@@ -778,73 +814,33 @@ public final class ModelCatalog: ObservableObject {
     }
     
     private func fetchAnthropicModels() async throws -> (models: [ModelInfo], isFallback: Bool) {
-        guard let url = URL(string: "https://api.anthropic.com/v1/models") else {
-            throw ModelCatalogError.invalidURL
-        }
-        if !NetworkPrivacyPolicy.isRequestAllowed(url: url) {
-            return (anthropicFallbackModels(), true)
-        }
-
         let config = await configForProviderAsync(.anthropic)
         guard let authHeader = ProviderAuthResolver.authHeader(for: .anthropic, config: config) else {
-            return (anthropicFallbackModels(), true)
+            return (fallbackModels(for: .anthropic), true)
         }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.timeoutInterval = 8
-        request.setValue(authHeader.value, forHTTPHeaderField: authHeader.field)
-        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-        
-        do {
-            let (data, response) = try await session.data(for: request)
-            
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                // Fallback list stays visible, but the underlying status is
-                // surfaced in lastError instead of silently going stale.
-                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-                lastError[.anthropic] = AIClientError.apiError(
-                    statusCode: status,
-                    message: "Anthropic model list request failed."
-                )
-                return (anthropicFallbackModels(), true)
-            }
-            
-            struct AnthropicModelsResponse: Decodable {
-                let data: [AnthropicModel]
-            }
-            struct AnthropicModel: Decodable {
-                let id: String
-                let display_name: String?
-                let capabilities: [String: AnyAnthropicCapability]?
-            }
-            
-            let decoded = try JSONDecoder().decode(AnthropicModelsResponse.self, from: data)
-            if decoded.data.isEmpty {
-                return (anthropicFallbackModels(), true)
-            }
-            
-            let models = decoded.data.map { model in
-                let capabilityTags = anthropicCapabilityTags(from: model.capabilities)
-                return ModelInfo(
+        struct AnthropicModelsResponse: Decodable { let data: [AnthropicModel] }
+        struct AnthropicModel: Decodable {
+            let id: String
+            let display_name: String?
+            let capabilities: [String: AnyAnthropicCapability]?
+        }
+        return try await fetchFallbackCatalog(
+            provider: .anthropic,
+            urlString: "https://api.anthropic.com/v1/models",
+            timeout: 8,
+            headers: [(authHeader.field, authHeader.value), ("anthropic-version", "2023-06-01")],
+            errorMessage: "Anthropic model list request failed.",
+            captureOperation: "fetch_anthropic_models"
+        ) { data in
+            try JSONDecoder().decode(AnthropicModelsResponse.self, from: data).data.map { model in
+                ModelInfo(
                     id: model.id,
                     displayName: model.display_name ?? model.id,
                     provider: .anthropic,
-                    capabilities: capabilityTags,
+                    capabilities: anthropicCapabilityTags(from: model.capabilities),
                     updatedAt: Date()
                 )
             }
-            return (models, false)
-        } catch {
-            // Fallback list stays visible, but the underlying error is kept in
-            // lastError (refresh() only fills a generic reason when nil).
-            lastError[.anthropic] = error
-            ReliabilityManager.shared.capture(
-                error: error,
-                feature: "model_catalog",
-                operation: "fetch_anthropic_models"
-            )
-            return (anthropicFallbackModels(), true)
         }
     }
 
@@ -928,144 +924,64 @@ public final class ModelCatalog: ObservableObject {
         }
         try ensureNetworkAllowed(url)
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.timeoutInterval = 10
         let authConfig: AIConfig
         if let config {
             authConfig = config
         } else {
             authConfig = await configForProviderAsync(provider)
         }
+        var headers: [(String, String)] = []
         if let key = await ProviderAuthResolver.credentialAsync(for: provider, method: .apiKey, config: authConfig), !key.isEmpty {
-            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            headers.append(("Authorization", "Bearer \(key)"))
         }
-
-        do {
-            let (data, response) = try await session.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse,
-                  httpResponse.statusCode == 200 else {
-                throw AIClientError.apiError(
-                    statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,
-                    message: "OpenCode model list request failed."
-                )
-            }
+        return try await fetchFallbackCatalog(
+            provider: provider,
+            urlString: url.absoluteString,
+            timeout: 10,
+            headers: headers,
+            errorMessage: "OpenCode model list request failed."
+        ) { data in
             let models = try await Self.decodedOpenAICompatibleModels(
                 from: data,
                 provider: provider,
                 usesCreatedTimestamp: false
             )
-            let chatModels = Self.openCodeChatModels(models, for: provider)
-            return chatModels.isEmpty ? (fallbackModels(for: provider), true) : (chatModels, false)
-        } catch {
-            lastError[provider] = error
-            return (fallbackModels(for: provider), true)
+            return Self.openCodeChatModels(models, for: provider)
         }
     }
 
     private func fetchGeminiModels() async throws -> (models: [ModelInfo], isFallback: Bool) {
-        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1/models") else {
-            throw ModelCatalogError.invalidURL
-        }
-        if !NetworkPrivacyPolicy.isRequestAllowed(url: url) {
-            return (geminiFallbackModels(), true)
-        }
-        
         guard let geminiAPIKey = await KeychainManager.getAsync(key: AIProvider.gemini.keychainKey), !geminiAPIKey.isEmpty else {
-             return (geminiFallbackModels(), true)
+            return (fallbackModels(for: .gemini), true)
         }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue(geminiAPIKey, forHTTPHeaderField: "x-goog-api-key")
-        request.timeoutInterval = 15
-        
-        do {
-            let (data, response) = try await session.data(for: request)
-            
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                // Fallback list stays visible, but the underlying status is
-                // surfaced in lastError instead of silently going stale.
-                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-                lastError[.gemini] = AIClientError.apiError(
-                    statusCode: status,
-                    message: "Gemini model list request failed."
-                )
-                return (geminiFallbackModels(), true)
-            }
-            
-            struct GeminiModelsResponse: Decodable {
-                let models: [GeminiModel]
-            }
-            struct GeminiModel: Decodable {
-                let name: String
-                let displayName: String?
-                let supportedGenerationMethods: [String]?
-            }
-            
-            let decoded = try JSONDecoder().decode(GeminiModelsResponse.self, from: data)
-            if decoded.models.isEmpty {
-                return (geminiFallbackModels(), true)
-            }
-            
-            let models = decoded.models.map { model in
+        struct GeminiModelsResponse: Decodable { let models: [GeminiModel] }
+        struct GeminiModel: Decodable {
+            let name: String
+            let displayName: String?
+            let supportedGenerationMethods: [String]?
+        }
+        return try await fetchFallbackCatalog(
+            provider: .gemini,
+            urlString: "https://generativelanguage.googleapis.com/v1/models",
+            timeout: 15,
+            headers: [("x-goog-api-key", geminiAPIKey)],
+            errorMessage: "Gemini model list request failed.",
+            captureOperation: "fetch_gemini_models"
+        ) { data in
+            try JSONDecoder().decode(GeminiModelsResponse.self, from: data).models.map { model in
                 let id = model.name.replacingOccurrences(of: "models/", with: "")
-                let capabilityTags = geminiCapabilityTags(
-                    modelId: id,
-                    supportedGenerationMethods: model.supportedGenerationMethods
-                )
                 return ModelInfo(
                     id: id,
                     displayName: model.displayName ?? id,
                     provider: .gemini,
-                    capabilities: capabilityTags,
+                    capabilities: geminiCapabilityTags(
+                        modelId: id,
+                        supportedGenerationMethods: model.supportedGenerationMethods
+                    ),
                     updatedAt: Date()
                 )
             }
-            return (models, false)
-        } catch {
-            // Fallback list stays visible, but the underlying error is kept in
-            // lastError (refresh() only fills a generic reason when nil).
-            lastError[.gemini] = error
-            ReliabilityManager.shared.capture(
-                error: error,
-                feature: "model_catalog",
-                operation: "fetch_gemini_models"
-            )
-            return (geminiFallbackModels(), true)
         }
-    }
-    
-    private func anthropicFallbackModels() -> [ModelInfo] {
-        let models = [
-            "claude-haiku-5-5",
-            "claude-sonnet-5-5",
-            "claude-opus-5-5",
-            "claude-fable-5-1",
-            "claude-sonnet-4-6",
-            "claude-opus-4-6",
-            "claude-haiku-4-5"
-        ]
-        return models.map { ModelInfo(id: $0, displayName: $0, provider: .anthropic) }
-    }
-
-    private func geminiFallbackModels() -> [ModelInfo] {
-        let models = [
-            "gemini-3.8-flash",
-            "gemini-3.6-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-3.1-pro-preview",
-            "gemini-3-flash-preview",
-            "gemini-2.5-pro",
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite"
-        ]
-        return models.map { ModelInfo(id: $0, displayName: $0, provider: .gemini) }
-    }
-    
-    private func appleFoundationModels() -> [ModelInfo] {
-        [ModelInfo(id: AIProvider.appleFoundationModelName, displayName: AIProvider.appleFoundationModelName, provider: .appleFoundationModel)]
     }
     
     private func openAICompatibleFallback() -> [ModelInfo] {

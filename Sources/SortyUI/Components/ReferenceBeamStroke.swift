@@ -1,5 +1,36 @@
 import Foundation
 import SwiftUI
+import Beam
+
+/// Shared liquid-glass beam backdrop for progress cards.
+package struct BeamProgressSurface: View {
+    let isActive: Bool
+
+    package init(isActive: Bool) {
+        self.isActive = isActive
+    }
+
+    package var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.xl, style: .continuous)
+                .fill(.clear)
+                .systemLiquidGlassBackground(cornerRadius: SortyDesignSystem.Radius.xl, interactive: false)
+
+            RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.xl, style: .continuous)
+                .fill(Color.primary.opacity(0.035))
+        }
+        .beam(
+            .medium,
+            palette: .colorful,
+            theme: .dark,
+            active: isActive,
+            cornerRadius: SortyDesignSystem.Radius.xl,
+            strength: 1.0
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
 
 /// Shared drawing for reference beam borders. Callers own timing, motion
 /// preferences, visibility, and opacity; this view only renders a phase.

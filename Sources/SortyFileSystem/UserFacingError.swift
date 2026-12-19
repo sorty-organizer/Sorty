@@ -37,6 +37,18 @@ extension Error {
     }
 }
 
+extension DecodingError {
+    public var diagnosticSummary: String {
+        switch self {
+        case .dataCorrupted(let ctx): ctx.debugDescription
+        case .keyNotFound(let key, _): "Missing key: \(key.stringValue)"
+        case .typeMismatch(let type, _): "Type mismatch for: \(type)"
+        case .valueNotFound(let type, _): "Missing value for: \(type)"
+        @unknown default: localizedDescription
+        }
+    }
+}
+
 enum UserFacingErrorText {
     static func message(domain: String, code: Int) -> String? {
         switch domain {

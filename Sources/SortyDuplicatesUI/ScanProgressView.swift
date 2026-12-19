@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 import SwiftUI
-import Beam
 
 struct ScanProgressViewNew: View {
     @SortyHotReload private var hotReload
@@ -125,27 +124,10 @@ struct ScanProgressViewNew: View {
     }
 
     private var beamSurface: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.xl, style: .continuous)
-                .fill(.clear)
-                .systemLiquidGlassBackground(cornerRadius: SortyDesignSystem.Radius.xl, interactive: false)
-
-            RoundedRectangle(cornerRadius: SortyDesignSystem.Radius.xl, style: .continuous)
-                .fill(Color.primary.opacity(0.035))
-        }
-        .beam(
-            .medium,
-            palette: .colorful,
-            theme: .dark,
-            active: isAnimationActive,
-            cornerRadius: SortyDesignSystem.Radius.xl,
-            strength: 1.0
-        )
-        .scanProgressReferenceBeamFallback(
-            cornerRadius: SortyDesignSystem.Radius.xl, active: true
-        )
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        BeamProgressSurface(isActive: isAnimationActive)
+            .scanProgressReferenceBeamFallback(
+                cornerRadius: SortyDesignSystem.Radius.xl, active: true
+            )
     }
 }
 
