@@ -13,7 +13,8 @@ gh api "$run" | jq -e '
 ' >/dev/null
 gh api "$run/jobs" | jq -e '
     [.jobs[] | select(.conclusion == "success") | .name] as $passed |
-    (["prepare-release","unit-tests","build-universal","release","sentry-symbols"] - $passed) == []
+    ((["unit-tests","build-and-package"] - $passed) == []) or
+    ((["prepare-release","unit-tests","build-universal","release","sentry-symbols"] - $passed) == [])
 ' >/dev/null
 # Check availability before creating a tag, including downstream symbols.
 gh api "$run/artifacts" | jq -e '

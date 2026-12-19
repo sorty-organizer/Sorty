@@ -35,80 +35,46 @@ env:
   MINIMUM_PUBLISHED_BUILD: '202607091757'
 
 jobs:
-  prepare-release:
+  # Fast single-job Ubuntu path when promoting an already-validated main candidate.
+  promote-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.candidate_run != ''
     runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       actions: read
       contents: write
-    outputs:
-      version: ${{ steps.version.outputs.VERSION }}
-      build_num: ${{ steps.version.outputs.BUILD_NUM }}
-      is_prerelease: ${{ steps.version.outputs.IS_PRERELEASE }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: ${{ inputs.reuse_test_run && '0' || '1' }}
+          fetch-depth: ${{ inputs.validate_only && '1' || '0' }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify candidate provenance
-        if: inputs.candidate_run != ''
+      - name: Verify candidate provenance and release metadata
+        id: meta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CANDIDATE: ${{ inputs.candidate_run }}
           REUSE_TEST_RUN: ${{ inputs.reuse_test_run }}
-        run: bash .github/scripts/check-release-candidate.sh
-
-      - name: Validate reused test run
-        if: github.event_name == 'workflow_dispatch' && inputs.reuse_test_run != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TEST_RUN: ${{ inputs.reuse_test_run }}
-        run: |
-          TESTED_SHA=$(gh run view "$TEST_RUN" --json headSha --jq '.headSha')
-          TEST_RESULT=$(gh run view "$TEST_RUN" --json jobs --jq '.jobs[] | select(.name == "unit-tests") | .conclusion')
-          test "$TEST_RESULT" = success
-          git merge-base --is-ancestor "$TESTED_SHA" HEAD
-          CHANGED_PRODUCT_FILES=$(git diff --name-only "$TESTED_SHA" HEAD | grep -Ev '^(\.github/workflows/release\.yml|scripts/build\.sh)$' || true)
-          test -z "$CHANGED_PRODUCT_FILES"
-
-      - name: Get version
-        id: version
-        env:
           REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="$REQUESTED_VERSION"
-          else
-            VERSION="${GITHUB_REF#refs/tags/v}"
-          fi
+          bash .github/scripts/check-release-candidate.sh
+
+          VERSION="$REQUESTED_VERSION"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid release version: $VERSION" >&2
             exit 1
           fi
-          BUILD_NUM=$(date -u +%Y%m%d%H%M%S)
-          if [ "$BUILD_NUM" -le "${{ env.MINIMUM_PUBLISHED_BUILD }}" ]; then
-            BUILD_NUM=$((${{ env.MINIMUM_PUBLISHED_BUILD }} + 1))
-          fi
-
-          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "BUILD_NUM=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
-
           if [[ "$VERSION" == *"-beta"* ]] || [[ "$VERSION" == *"-alpha"* ]] || [[ "$VERSION" == *"-rc"* ]]; then
-            echo "IS_PRERELEASE=true" >> "$GITHUB_OUTPUT"
+            IS_PRERELEASE=true
           else
-            echo "IS_PRERELEASE=false" >> "$GITHUB_OUTPUT"
+            IS_PRERELEASE=false
           fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
 
-          echo "Releasing version: ${VERSION}"
-
-      - name: Validate release metadata
-        if: steps.version.outputs.IS_PRERELEASE == 'false'
-        env:
-          VERSION: ${{ steps.version.outputs.VERSION }}
-        run: |
-          python3 - "$VERSION" <<'PY'
+          if [ "$IS_PRERELEASE" = "false" ]; then
+            python3 - "$VERSION" <<'PY'
           import plistlib
           import re
           import sys
@@ -132,11 +98,224 @@ jobs:
           if headings != ["New", "Improved", "Fixed"]:
               raise SystemExit("The release changelog must contain exactly: New, Improved, Fixed.")
           PY
+          fi
+
+      - name: Download validated candidate assets in parallel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE: ${{ inputs.candidate_run }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p releases artifacts/universal artifacts/symbols
+          pids=()
+
+          gh run download "$CANDIDATE" --name release-universal --dir artifacts/universal &
+          pids+=("$!")
+          gh run download "$CANDIDATE" --name release-candidate --dir releases &
+          pids+=("$!")
+          gh run download "$CANDIDATE" --name release-dmg --dir releases &
+          pids+=("$!")
+          gh run download "$CANDIDATE" --name release-symbols --dir artifacts/symbols &
+          pids+=("$!")
+          gh release download "${LEGACY_APPCAST_RELEASE}" --pattern appcast.xml --dir releases --clobber &
+          pids+=("$!")
+          (
+            set -o pipefail
+            gh release list --limit 20 --json tagName,isDraft,isPrerelease,publishedAt \
+              | jq -S 'map(select(.isDraft == false and .isPrerelease == false)) | sort_by(.tagName)' \
+              > "$RUNNER_TEMP/live-stable.json"
+          ) &
+          pids+=("$!")
+          python3 scripts/generate_sparkle_release_notes.py \
+            --version "$VERSION" \
+            --title "Sorty $VERSION" \
+            --summary "UI cleanup and bug fixes across Sorty, with clearer previews, refined onboarding, restrained haptics, and fixes for providers, feedback, and file handling." \
+            --changelog CHANGELOG.md \
+            --markdown releases/release-notes.md \
+            --html releases/release-notes.html &
+          pids+=("$!")
+
+          status=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || status=$?
+          done
+          exit "$status"
+
+      - name: Verify cryptographic integrity, Sparkle signatures, and symbols
+        id: verify
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp artifacts/universal/Sorty.zip releases/
+          (cd releases && shasum -a 256 -c candidate.sha256)
+          cmp "$RUNNER_TEMP/live-stable.json" releases/stable.json
+          echo "${LEGACY_APPCAST_SHA256}  releases/appcast.xml" | shasum -a 256 -c -
+          grep -q '<h2>New</h2>' releases/release-notes.html
+          grep -q '<h2>Improved</h2>' releases/release-notes.html
+          grep -q '<h2>Fixed</h2>' releases/release-notes.html
+          python3 .github/scripts/verify-release-candidate.py \
+            releases Info.plist "$VERSION" "${MINIMUM_PUBLISHED_BUILD}"
+          tar -tzf artifacts/symbols/release-symbols.tar.gz | grep -q '/Contents/Resources/DWARF/'
+
+      - name: Create tag
+        if: inputs.validate_only != true
+        run: |
+          TAG_NAME="v${{ steps.meta.outputs.version }}"
+          if ! git tag -l | grep -q "^${TAG_NAME}$"; then
+            git tag -a "${TAG_NAME}" -m "Release ${{ steps.meta.outputs.version }}"
+            git push origin "${TAG_NAME}"
+          elif [[ "$(git rev-parse "${TAG_NAME}^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+            echo "::error::${TAG_NAME} points to $(git rev-parse --short "${TAG_NAME}^{commit}"), but this build is $(git rev-parse --short HEAD). Move or delete the tag first."
+            exit 1
+          fi
+
+      - name: Extract changelog for release body
+        if: inputs.validate_only != true
+        id: changelog
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          CHANGELOG_CONTENT=$(awk -v version="$VERSION" '
+            $0 ~ "^## \\[" version "\\]" {in_section=1; next}
+            in_section && $0 ~ "^## \\[" {exit}
+            in_section {print}
+          ' CHANGELOG.md | sed 's/^### /## /')
+
+          if [ -z "$CHANGELOG_CONTENT" ]; then
+            CHANGELOG_CONTENT="- No changelog entry found for v${VERSION}."
+          fi
+
+          {
+            echo "release_changelog<<EOF"
+            echo "$CHANGELOG_CONTENT"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create Release
+        if: inputs.validate_only != true
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: ${{ env.PROJECT_NAME }} ${{ steps.meta.outputs.version }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.verify.outputs.delta_assets }}
+            releases/Sorty.zip
+            releases/Sorty.dmg
+            releases/appcast.xml
+            releases/appcast-v2.xml
+            releases/release-notes.html
+          generate_release_notes: false
+          body: |
+            ${{ steps.changelog.outputs.release_changelog }}
+
+            ## Install
+            Download `Sorty.dmg`, open it, and drag `Sorty` to `Applications`.
+            `Sorty.zip` is also available and remains the Sparkle update package.
+            > ⚠️ **Note**: The app is not signed with an Apple Developer certificate. If macOS blocks the app, run:
+            > ```bash
+            > sudo xattr -cr /Applications/Sorty.app
+            > ```
+            > Paste the command into Terminal, press Return, enter your Mac password (typing stays hidden), then open Sorty from **Applications**.
+
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+
+      - name: Verify published release and upload Sentry symbols
+        if: inputs.validate_only != true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: sorty-z1
+          SENTRY_PROJECT: sorty-macos
+          SENTRY_RELEASE: com.sorty.app@${{ steps.meta.outputs.version }}+${{ steps.verify.outputs.build_num }}
+          SENTRY_RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/v${{ steps.meta.outputs.version }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          DELTA_ASSETS: ${{ steps.verify.outputs.delta_assets }}
+        run: |
+          set -euo pipefail
+          (
+            EXPECTED_ASSETS=$(
+              {
+                printf '%s\n' Sorty.zip Sorty.dmg appcast-v2.xml appcast.xml release-notes.html
+                while IFS= read -r DELTA_ASSET; do
+                  [ -n "$DELTA_ASSET" ] || continue
+                  basename "$DELTA_ASSET"
+                done <<< "$DELTA_ASSETS"
+              } | sort
+            )
+            ACTUAL_ASSETS=$(gh release view "v${VERSION}" --json assets --jq '.assets[].name' | sort)
+            if [ "$ACTUAL_ASSETS" != "$EXPECTED_ASSETS" ]; then
+              echo "Unexpected release assets:" >&2
+              printf '%s\n' "$ACTUAL_ASSETS" >&2
+              exit 1
+            fi
+
+            curl --fail --silent --show-error --location --head \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Sorty.zip" >/dev/null
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Sorty.zip" --output /tmp/Sorty.zip
+            cmp releases/Sorty.zip /tmp/Sorty.zip
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Sorty.dmg" --output /tmp/Sorty.dmg
+            cmp releases/Sorty.dmg /tmp/Sorty.dmg
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/appcast-v2.xml" --output /tmp/appcast-v2.xml
+            cmp releases/appcast-v2.xml /tmp/appcast-v2.xml
+            while IFS= read -r DELTA_ASSET; do
+              [ -n "$DELTA_ASSET" ] || continue
+              DELTA_NAME=${DELTA_ASSET##*/}
+              curl --fail --silent --show-error --location \
+                "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$DELTA_NAME" \
+                --output "$RUNNER_TEMP/$DELTA_NAME"
+              cmp "$DELTA_ASSET" "$RUNNER_TEMP/$DELTA_NAME"
+            done <<< "$DELTA_ASSETS"
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/appcast.xml" --output /tmp/appcast.xml
+            echo "${LEGACY_APPCAST_SHA256}  /tmp/appcast.xml" | shasum -a 256 -c -
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/release-notes.html" --output /tmp/release-notes.html
+            grep -q '<h2>New</h2>' /tmp/release-notes.html
+            grep -q '<h2>Improved</h2>' /tmp/release-notes.html
+            grep -q '<h2>Fixed</h2>' /tmp/release-notes.html
+            curl --fail --silent --show-error --location --head \
+              "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${VERSION}.zip" >/dev/null
+            curl --fail --silent --show-error --location --head \
+              "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${VERSION}.tar.gz" >/dev/null
+          ) &
+          verify_pid=$!
+
+          (
+            test -n "${SENTRY_AUTH_TOKEN}"
+            tar -xzf artifacts/symbols/release-symbols.tar.gz
+            npm exec --yes --package=@sentry/cli@3.6.2 -- bash -e -c '
+              sentry-cli releases new "$SENTRY_RELEASE" --url "$SENTRY_RELEASE_URL"
+              python3 .github/scripts/sentry-set-release-commits.py "$SENTRY_RELEASE"
+              sentry-cli debug-files upload --no-sources --wait-for 60 .build/DerivedData
+              sentry-cli releases finalize "$SENTRY_RELEASE"
+              sentry-cli deploys new --release "$SENTRY_RELEASE" --env production --name "$SENTRY_RELEASE" --url "$SENTRY_RELEASE_URL"
+            '
+          ) &
+          sentry_pid=$!
+
+          status=0
+          wait "$verify_pid" || status=$?
+          wait "$sentry_pid" || status=$?
+          exit "$status"
+
+      - name: Summary
+        run: |
+          echo "## Release Promotion Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Version**: ${{ steps.meta.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Build**: ${{ steps.verify.outputs.build_num }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Candidate Run**: ${{ inputs.candidate_run }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Validation only**: ${{ inputs.validate_only == true }}" >> "$GITHUB_STEP_SUMMARY"
 
   unit-tests:
+    if: inputs.candidate_run == '' && inputs.reuse_test_run == ''
     runs-on: blacksmith-6vcpu-macos-26
-    needs: prepare-release
-    if: inputs.reuse_test_run == '' && inputs.candidate_run == ''
 
     steps:
       - name: Checkout
@@ -206,15 +385,90 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  build-universal:
+  # Build, package, smoke-test, generate DMG and Sparkle deltas on a single macOS runner.
+  build-and-package:
     if: inputs.candidate_run == ''
     runs-on: blacksmith-6vcpu-macos-26
-    needs:
-      - prepare-release
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build_num: ${{ steps.package.outputs.build_num }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      delta_assets: ${{ steps.sparkle.outputs.delta_assets }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.reuse_test_run && '0' || '1' }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validate release metadata and inputs
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          TEST_RUN: ${{ inputs.reuse_test_run }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$TEST_RUN" ]; then
+            TESTED_SHA=$(gh run view "$TEST_RUN" --json headSha --jq '.headSha')
+            TEST_RESULT=$(gh run view "$TEST_RUN" --json jobs --jq '.jobs[] | select(.name == "unit-tests") | .conclusion')
+            test "$TEST_RESULT" = success
+            git merge-base --is-ancestor "$TESTED_SHA" HEAD
+            CHANGED_PRODUCT_FILES=$(git diff --name-only "$TESTED_SHA" HEAD | grep -Ev '^(\.github/workflows/release\.yml|scripts/build\.sh)$' || true)
+            test -z "$CHANGED_PRODUCT_FILES"
+          fi
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="$REQUESTED_VERSION"
+          else
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release version: $VERSION" >&2
+            exit 1
+          fi
+          BUILD_NUM=$(date -u +%Y%m%d%H%M%S)
+          if [ "$BUILD_NUM" -le "${{ env.MINIMUM_PUBLISHED_BUILD }}" ]; then
+            BUILD_NUM=$((${{ env.MINIMUM_PUBLISHED_BUILD }} + 1))
+          fi
+          if [[ "$VERSION" == *"-beta"* ]] || [[ "$VERSION" == *"-alpha"* ]] || [[ "$VERSION" == *"-rc"* ]]; then
+            IS_PRERELEASE=true
+          else
+            IS_PRERELEASE=false
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_num=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+          if [ "$IS_PRERELEASE" = "false" ]; then
+            python3 - "$VERSION" <<'PY'
+          import plistlib
+          import re
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          with Path("Info.plist").open("rb") as handle:
+              plist = plistlib.load(handle)
+          if plist.get("CFBundleShortVersionString") != version:
+              raise SystemExit("Info.plist version does not match the requested release.")
+
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          match = re.search(
+              rf"^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}\n(?P<body>.*?)(?=^## \[|\Z)",
+              text,
+              flags=re.MULTILINE | re.DOTALL,
+          )
+          if not match:
+              raise SystemExit(f"CHANGELOG.md has no dated entry for {version}.")
+          headings = re.findall(r"^### (.+)$", match.group("body"), flags=re.MULTILINE)
+          if headings != ["New", "Improved", "Fixed"]:
+              raise SystemExit("The release changelog must contain exactly: New, Improved, Fixed.")
+          PY
+          fi
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -234,14 +488,63 @@ jobs:
           kind: xcode-release
           toolchain: ${{ steps.toolchain.outputs.key }}
 
-      - name: Build universal app
+      - name: Build universal app and prefetch release metadata
         id: compile
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SORTY_BUILD_DIR: ${{ github.workspace }}/.build
           AUTO_PRUNE_BUILD_CACHE: "false"
-          VERSION_OVERRIDE: ${{ needs.prepare-release.outputs.version }}
-          BUILD_NUMBER_OVERRIDE: ${{ needs.prepare-release.outputs.build_num }}
+          VERSION_OVERRIDE: ${{ steps.meta.outputs.version }}
+          BUILD_NUMBER_OVERRIDE: ${{ steps.meta.outputs.build_num }}
         run: |
+          mkdir -p releases
+          BASE_DIR="$RUNNER_TEMP/sorty-delta-base"
+
+          # Prefetch prior stable releases, legacy appcast, and release notes while xcodebuild runs.
+          (
+            if ! gh release list --repo "$GITHUB_REPOSITORY" --limit 20 \
+              --json tagName,isDraft,isPrerelease,publishedAt > "$RUNNER_TEMP/releases.json" ||
+              ! TAGS=$(jq -r 'map(select(.isDraft == false and .isPrerelease == false and (.tagName | test("^v[0-9]+[.][0-9]+[.][0-9]+$")))) | sort_by(.publishedAt) | reverse | .[0:3][] | .tagName' "$RUNNER_TEMP/releases.json"); then
+              echo "::warning::Could not list prior releases. Offering the full update."
+              exit 0
+            fi
+            jq -S 'map(select(.isDraft == false and .isPrerelease == false)) | sort_by(.tagName)' \
+              "$RUNNER_TEMP/releases.json" > releases/stable.json
+            dl_pids=()
+            while IFS= read -r TAG; do
+              [ -n "$TAG" ] || continue
+              (
+                if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Sorty.zip --dir "$BASE_DIR/$TAG"; then
+                  echo "::warning::Sorty.zip unavailable for $TAG. That build can use the full update."
+                  rm -f "$BASE_DIR/$TAG/Sorty.zip"
+                fi
+              ) &
+              dl_pids+=("$!")
+            done <<< "$TAGS"
+            for p in "${dl_pids[@]}"; do wait "$p"; done
+          ) &
+          deltas_prefetch_pid=$!
+
+          (
+            gh release download "${LEGACY_APPCAST_RELEASE}" --pattern appcast.xml --dir releases --clobber
+            echo "${LEGACY_APPCAST_SHA256}  releases/appcast.xml" | shasum -a 256 -c -
+          ) &
+          legacy_pid=$!
+
+          (
+            python3 scripts/generate_sparkle_release_notes.py \
+              --version "$VERSION_OVERRIDE" \
+              --title "Sorty $VERSION_OVERRIDE" \
+              --summary "UI cleanup and bug fixes across Sorty, with clearer previews, refined onboarding, restrained haptics, and fixes for providers, feedback, and file handling." \
+              --changelog CHANGELOG.md \
+              --markdown releases/release-notes.md \
+              --html releases/release-notes.html
+            grep -q '<h2>New</h2>' releases/release-notes.html
+            grep -q '<h2>Improved</h2>' releases/release-notes.html
+            grep -q '<h2>Fixed</h2>' releases/release-notes.html
+          ) &
+          notes_pid=$!
+
           chmod +x ./scripts/build.sh
           BUILD_METHOD=xcodebuild \
           SKIP_TESTS=true \
@@ -251,12 +554,19 @@ jobs:
           ./scripts/build.sh
 
           ICON_RESOURCE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' releases/Sorty.app/Contents/Info.plist)
-          test "$ICON_RESOURCE" = "AppIcon-Release-${{ needs.prepare-release.outputs.build_num }}"
+          test "$ICON_RESOURCE" = "AppIcon-Release-${BUILD_NUMBER_OVERRIDE}"
           cmp \
             "Assets/AppIcon/AppIcon-Release.icns" \
             "releases/Sorty.app/Contents/Resources/${ICON_RESOURCE}.icns"
           test ! -e "releases/Sorty.app/Contents/Resources/AppIcon.icns"
           test -z "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' releases/Sorty.app/Contents/Info.plist 2>/dev/null || true)"
+
+          wait "$deltas_prefetch_pid"
+          wait "$legacy_pid"
+          wait "$notes_pid"
+          if [ -d "$BASE_DIR" ]; then
+            echo "APPCAST_DELTA_BASE_DIR=$BASE_DIR" >> "$GITHUB_ENV"
+          fi
 
       - name: Save compiler caches
         if: ${{ !cancelled() && (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') }}
@@ -280,142 +590,27 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-      - name: Verify observability credentials are not packaged
+      - name: Package ZIP, smoke-test, generate DMG, Sparkle deltas, and stage symbols
+        id: package
         env:
+          VERSION: ${{ steps.meta.outputs.version }}
           POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: python3 scripts/verify_posthog_release_secrets.py releases/Sorty.app
-
-      - name: Stage Sentry symbols
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          APPCAST_FILE_OVERRIDE: releases/appcast-v2.xml
+          APPCAST_RELEASE_NOTES_URL: https://github.com/${{ github.repository }}/releases/download/v${{ steps.meta.outputs.version }}/release-notes.html
         run: |
-          find .build/DerivedData -type d -name '*.dSYM' -prune -print0 > /tmp/sorty-symbol-paths
-          test -s /tmp/sorty-symbol-paths
-          COPYFILE_DISABLE=1 tar --null -czf release-symbols.tar.gz -T /tmp/sorty-symbol-paths
+          set -euo pipefail
+          python3 scripts/verify_posthog_release_secrets.py releases/Sorty.app
 
-      - name: Upload Sentry symbols
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-symbols
-          path: release-symbols.tar.gz
-          compression-level: 0
-          retention-days: 7
-
-      - name: Package universal ZIP
-        run: |
-          chmod +x ./scripts/package.sh
+          chmod +x ./scripts/package.sh ./scripts/smoke_test_app_launch.sh ./scripts/generate_appcast_ci.sh
           ZIP_NAME_OVERRIDE="Sorty.zip" ./scripts/package.sh
 
-      - name: Stage build artifacts
-        run: |
-          mkdir -p release-artifacts
-          cp "releases/Sorty.zip" "release-artifacts/"
-          cp ".build/logs/xcodebuild_compile.log" "release-artifacts/build_output_universal.log"
-
-          # Carry the pinned Sparkle tools to the release runner.
-          SIGN_UPDATE_TOOL=$(find \
-            ".build/artifacts" \
-            ".build/DerivedData/SourcePackages/artifacts" \
-            -name sign_update \
-            -type f \
-            -not -path "*/old_dsa_scripts/*" \
-            2>/dev/null | head -1)
-          if [ -z "$SIGN_UPDATE_TOOL" ] || [ ! -x "$SIGN_UPDATE_TOOL" ]; then
-            echo "Sparkle sign_update was not produced by the universal build." >&2
-            exit 1
-          fi
-          mkdir -p "release-artifacts/sparkle-tools"
-          cp "$SIGN_UPDATE_TOOL" "release-artifacts/sparkle-tools/"
-          if [ -x "${SIGN_UPDATE_TOOL%/*}/BinaryDelta" ]; then
-            cp "${SIGN_UPDATE_TOOL%/*}/BinaryDelta" "release-artifacts/sparkle-tools/"
-          fi
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-universal
-          path: release-artifacts/
-          compression-level: 0
-          retention-days: 7
-
-      - name: Upload failed build logs
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-build-logs
-          path: .build/logs/*.log
-          retention-days: 7
-          if-no-files-found: ignore
-
-  release:
-    runs-on: blacksmith-6vcpu-macos-26
-    needs:
-      - prepare-release
-      - unit-tests
-      - build-universal
-    if: |
-      !cancelled() && needs.prepare-release.result == 'success' &&
-      ((inputs.candidate_run != '' && needs.build-universal.result == 'skipped' && needs.unit-tests.result == 'skipped') ||
-       (needs.build-universal.result == 'success' && (needs.unit-tests.result == 'success' || inputs.reuse_test_run != '')))
-    outputs:
-      build_num: ${{ steps.identity.outputs.build }}
-    permissions:
-      actions: read
-      contents: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: ${{ inputs.validate_only && '1' || '0' }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Download universal artifacts
-        env:
-          SOURCE_RUN: ${{ inputs.candidate_run || github.run_id }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          for ATTEMPT in 1 2 3 4 5; do
-            ATTEMPT_DIR="artifact-download-${ATTEMPT}"
-            if gh run download "$SOURCE_RUN" \
-              --name release-universal \
-              --dir "$ATTEMPT_DIR"; then
-              mkdir -p artifacts
-              mv "$ATTEMPT_DIR" artifacts/universal
-              exit 0
-            fi
-
-            if [ "$ATTEMPT" -eq 5 ]; then
-              echo "Unable to download release-universal after ${ATTEMPT} attempts." >&2
-              exit 1
-            fi
-            sleep $((ATTEMPT * 10))
-          done
-
-      - name: Prepare universal release assets
-        run: |
-          mkdir -p releases
-          cp artifacts/universal/Sorty.zip releases/
-          ditto -x -k releases/Sorty.zip releases/
-
-          SPARKLE_BIN=".build/artifacts/sparkle/Sparkle/bin"
-          mkdir -p "$SPARKLE_BIN"
-          install -m 755 artifacts/universal/sparkle-tools/sign_update "$SPARKLE_BIN/"
-          if [ -f artifacts/universal/sparkle-tools/BinaryDelta ]; then
-            install -m 755 artifacts/universal/sparkle-tools/BinaryDelta "$SPARKLE_BIN/"
-          fi
-
-      - name: Read packaged build identity
-        id: identity
-        run: |
-          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' releases/Sorty.app/Contents/Info.plist)
-          [[ "$build" =~ ^[0-9]+$ ]] || exit 1
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-
-      - name: Validate downloadable app defaults and architecture
-        env:
-          VERSION: ${{ needs.prepare-release.outputs.version }}
-        run: |
           PLIST="releases/Sorty.app/Contents/Info.plist"
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
+          [[ "$build" =~ ^[0-9]+$ ]] || exit 1
+          echo "build_num=$build" >> "$GITHUB_OUTPUT"
+
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" = "$VERSION"
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PLIST")" = "15.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PLIST")" = \
@@ -446,89 +641,47 @@ jobs:
             exit 1
           fi
 
-      - name: Smoke test downloadable app launch
-        run: |
-          chmod +x scripts/smoke_test_app_launch.sh
-          scripts/smoke_test_app_launch.sh releases/Sorty.zip
-
-      - name: Generate release notes
-        run: |
-          python3 scripts/generate_sparkle_release_notes.py \
-            --version "${{ needs.prepare-release.outputs.version }}" \
-            --title "Sorty ${{ needs.prepare-release.outputs.version }}" \
-            --summary "UI cleanup and bug fixes across Sorty, with clearer previews, refined onboarding, restrained haptics, and fixes for providers, feedback, and file handling." \
-            --changelog CHANGELOG.md \
-            --markdown releases/release-notes.md \
-            --html releases/release-notes.html
-          grep -q '<h2>New</h2>' releases/release-notes.html
-          grep -q '<h2>Improved</h2>' releases/release-notes.html
-          grep -q '<h2>Fixed</h2>' releases/release-notes.html
-
-      - name: Restore validated installer and signed updates
-        if: inputs.candidate_run != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CANDIDATE: ${{ inputs.candidate_run }}
-        run: |
-          gh run download "$CANDIDATE" --name release-candidate --dir releases
-          gh run download "$CANDIDATE" --name release-dmg --dir releases
-          cd releases
-          shasum -a 256 -c candidate.sha256
-          hdiutil verify Sorty.dmg
-          set -o pipefail
-          gh release list --limit 20 --json tagName,isDraft,isPrerelease,publishedAt \
-            | jq -S 'map(select(.isDraft == false and .isPrerelease == false)) | sort_by(.tagName)' \
-            | cmp - stable.json
-
-      - name: Download recent stable Sparkle updates
-        if: inputs.candidate_run == ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          BASE_DIR="$RUNNER_TEMP/sorty-delta-base"
-          if ! gh release list --repo "$GITHUB_REPOSITORY" --limit 20 \
-            --json tagName,isDraft,isPrerelease,publishedAt > "$RUNNER_TEMP/releases.json" ||
-            ! TAGS=$(jq -r 'map(select(.isDraft == false and .isPrerelease == false and (.tagName | test("^v[0-9]+[.][0-9]+[.][0-9]+$")))) | sort_by(.publishedAt) | reverse | .[0:3][] | .tagName' "$RUNNER_TEMP/releases.json"); then
-            echo "::warning::Could not list prior releases. Offering the full update."
-            exit 0
+          # Stage universal artifacts and Sparkle tools for candidate promotion.
+          mkdir -p release-artifacts/sparkle-tools
+          cp "releases/Sorty.zip" "release-artifacts/"
+          cp ".build/logs/xcodebuild_compile.log" "release-artifacts/build_output_universal.log"
+          SIGN_UPDATE_TOOL=$(find \
+            ".build/artifacts" \
+            ".build/DerivedData/SourcePackages/artifacts" \
+            -name sign_update -type f -not -path "*/old_dsa_scripts/*" 2>/dev/null | head -1)
+          if [ -z "$SIGN_UPDATE_TOOL" ] || [ ! -x "$SIGN_UPDATE_TOOL" ]; then
+            echo "Sparkle sign_update was not produced by the universal build." >&2
+            exit 1
           fi
-          jq -S 'map(select(.isDraft == false and .isPrerelease == false)) | sort_by(.tagName)' \
-            "$RUNNER_TEMP/releases.json" > releases/stable.json
-          while IFS= read -r TAG; do
-            [ -n "$TAG" ] || continue
-            if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Sorty.zip --dir "$BASE_DIR/$TAG"; then
-              echo "::warning::Sorty.zip unavailable for $TAG. That build can use the full update."
-              rm -f "$BASE_DIR/$TAG/Sorty.zip"
-            fi
-          done <<< "$TAGS"
-          echo "APPCAST_DELTA_BASE_DIR=$BASE_DIR" >> "$GITHUB_ENV"
+          cp "$SIGN_UPDATE_TOOL" "release-artifacts/sparkle-tools/"
+          if [ -x "${SIGN_UPDATE_TOOL%/*}/BinaryDelta" ]; then
+            cp "${SIGN_UPDATE_TOOL%/*}/BinaryDelta" "release-artifacts/sparkle-tools/"
+          fi
 
-      - name: Generate appcast and package installer
-        if: inputs.candidate_run == ''
-        env:
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          APPCAST_FILE_OVERRIDE: releases/appcast-v2.xml
-          APPCAST_RELEASE_NOTES_URL: https://github.com/${{ github.repository }}/releases/download/v${{ needs.prepare-release.outputs.version }}/release-notes.html
-        run: |
-          chmod +x ./scripts/generate_appcast_ci.sh
-          # Both tasks only read the signed app. Keep signing credentials
-          # out of the installer and its Python dependencies.
-          env -u SPARKLE_PRIVATE_KEY bash scripts/package-dmg.sh &
+          # Run smoke test, DMG packaging, Sparkle delta/appcast generation, and Sentry symbol archiving concurrently.
+          env -u SPARKLE_PRIVATE_KEY -u POSTHOG_CLI_API_KEY -u SENTRY_AUTH_TOKEN \
+            scripts/smoke_test_app_launch.sh releases/Sorty.zip &
+          smoke_pid=$!
+
+          env -u SPARKLE_PRIVATE_KEY -u POSTHOG_CLI_API_KEY -u SENTRY_AUTH_TOKEN \
+            bash scripts/package-dmg.sh &
           dmg_pid=$!
-          status=0
-          ZIP_NAME_OVERRIDE="Sorty.zip" ./scripts/generate_appcast_ci.sh || status=$?
-          wait "$dmg_pid" || status=$?
-          exit "$status"
 
-      - name: Upload installer DMG
-        if: inputs.candidate_run == ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-dmg
-          path: releases/Sorty.dmg
-          retention-days: ${{ inputs.validate_only && 7 || 0 }}
-          compression-level: 0
-          if-no-files-found: error
+          (
+            find .build/DerivedData -type d -name '*.dSYM' -prune -print0 > /tmp/sorty-symbol-paths
+            test -s /tmp/sorty-symbol-paths
+            test -n "$(find .build/DerivedData -type f -path '*/Contents/Resources/DWARF/*' -print -quit)"
+            COPYFILE_DISABLE=1 tar --null -cf - -T /tmp/sorty-symbol-paths | gzip -1 > release-symbols.tar.gz
+          ) &
+          symbols_pid=$!
+
+          status=0
+          env -u POSTHOG_CLI_API_KEY -u SENTRY_AUTH_TOKEN \
+            ZIP_NAME_OVERRIDE="Sorty.zip" ./scripts/generate_appcast_ci.sh || status=$?
+          wait "$smoke_pid" || status=$?
+          wait "$dmg_pid" || status=$?
+          wait "$symbols_pid" || status=$?
+          exit "$status"
 
       - name: Validate Sparkle Update System
         id: sparkle
@@ -537,9 +690,9 @@ jobs:
           ./scripts/validate_sparkle.sh \
             --appcast releases/appcast-v2.xml \
             --minimum-build "${{ env.MINIMUM_PUBLISHED_BUILD }}" \
-            --expected-version "${{ needs.prepare-release.outputs.version }}" \
+            --expected-version "${{ steps.meta.outputs.version }}" \
             --expected-channel default \
-            --expected-release-tag "v${{ needs.prepare-release.outputs.version }}"
+            --expected-release-tag "v${{ steps.meta.outputs.version }}"
 
           DELTAS='(//item)[1]/*[local-name()="deltas" and namespace-uri()="http://www.andymatuschak.org/xml-namespaces/sparkle"]/enclosure'
           COUNT=$(xmllint --xpath "count($DELTAS)" releases/appcast-v2.xml)
@@ -552,23 +705,38 @@ jobs:
             echo EOF
           } >> "$GITHUB_OUTPUT"
 
-      - name: Preserve legacy key-transition appcast
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release download "${{ env.LEGACY_APPCAST_RELEASE }}" \
-            --pattern appcast.xml \
-            --dir releases \
-            --clobber
-          echo "${{ env.LEGACY_APPCAST_SHA256 }}  releases/appcast.xml" | shasum -a 256 -c -
-
       - name: Bind validated assets to this candidate
-        if: inputs.validate_only && inputs.candidate_run == '' && inputs.reuse_test_run == '' && hashFiles('releases/stable.json') != ''
+        if: inputs.reuse_test_run == '' && hashFiles('releases/stable.json') != ''
         id: candidate
         working-directory: releases
         run: |
           shopt -s nullglob
           shasum -a 256 Sorty.zip Sorty.dmg appcast-v2.xml release-notes.html stable.json *.delta > candidate.sha256
+
+      - name: Upload universal artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-universal
+          path: release-artifacts/
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload installer DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dmg
+          path: releases/Sorty.dmg
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload Sentry symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-symbols
+          path: release-symbols.tar.gz
+          compression-level: 0
+          retention-days: 7
 
       - name: Save signed candidate for promotion
         if: steps.candidate.outcome == 'success'
@@ -583,15 +751,79 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-      - name: Create tag
-        if: github.event_name == 'workflow_dispatch' && inputs.validate_only != true
+      - name: Summary
         run: |
-          TAG_NAME="v${{ needs.prepare-release.outputs.version }}"
+          echo "## Release Build Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Version**: ${{ steps.meta.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Build**: ${{ steps.package.outputs.build_num }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Validation only**: ${{ inputs.validate_only == true }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Assets" >> "$GITHUB_STEP_SUMMARY"
+          ls -la releases/ >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: |
+      !cancelled() && inputs.candidate_run == '' && inputs.validate_only != true &&
+      needs.build-and-package.result == 'success' &&
+      (needs.unit-tests.result == 'success' || inputs.reuse_test_run != '')
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    needs: [unit-tests, build-and-package]
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download release artifacts in parallel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build-and-package.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p releases artifacts/universal artifacts/symbols
+          pids=()
+
+          gh run download "$GITHUB_RUN_ID" --name release-universal --dir artifacts/universal &
+          pids+=("$!")
+          gh run download "$GITHUB_RUN_ID" --name release-candidate --dir releases &
+          pids+=("$!")
+          gh run download "$GITHUB_RUN_ID" --name release-dmg --dir releases &
+          pids+=("$!")
+          gh run download "$GITHUB_RUN_ID" --name release-symbols --dir artifacts/symbols &
+          pids+=("$!")
+          gh release download "${LEGACY_APPCAST_RELEASE}" --pattern appcast.xml --dir releases --clobber &
+          pids+=("$!")
+          python3 scripts/generate_sparkle_release_notes.py \
+            --version "$VERSION" \
+            --title "Sorty $VERSION" \
+            --summary "UI cleanup and bug fixes across Sorty, with clearer previews, refined onboarding, restrained haptics, and fixes for providers, feedback, and file handling." \
+            --changelog CHANGELOG.md \
+            --markdown releases/release-notes.md \
+            --html releases/release-notes.html &
+          pids+=("$!")
+
+          status=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || status=$?
+          done
+          cp artifacts/universal/Sorty.zip releases/
+          echo "${LEGACY_APPCAST_SHA256}  releases/appcast.xml" | shasum -a 256 -c -
+          exit "$status"
+
+      - name: Create tag
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          TAG_NAME="v${{ needs.build-and-package.outputs.version }}"
           if ! git tag -l | grep -q "^${TAG_NAME}$"; then
-            git tag -a "${TAG_NAME}" -m "Release ${{ needs.prepare-release.outputs.version }}"
+            git tag -a "${TAG_NAME}" -m "Release ${{ needs.build-and-package.outputs.version }}"
             git push origin "${TAG_NAME}"
           elif [[ "$(git rev-parse "${TAG_NAME}^{commit}")" != "$(git rev-parse HEAD)" ]]; then
-            # A stale tag would make GitHub, Sentry, and the shipped build disagree.
             echo "::error::${TAG_NAME} points to $(git rev-parse --short "${TAG_NAME}^{commit}"), but this build is $(git rev-parse --short HEAD). Move or delete the tag first."
             exit 1
           fi
@@ -599,7 +831,7 @@ jobs:
       - name: Extract changelog for release body
         id: changelog
         run: |
-          VERSION="${{ needs.prepare-release.outputs.version }}"
+          VERSION="${{ needs.build-and-package.outputs.version }}"
           CHANGELOG_CONTENT=$(awk -v version="$VERSION" '
             $0 ~ "^## \\[" version "\\]" {in_section=1; next}
             in_section && $0 ~ "^## \\[" {exit}
@@ -617,15 +849,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Create Release
-        if: inputs.validate_only != true
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ needs.prepare-release.outputs.version }}
-          name: ${{ env.PROJECT_NAME }} ${{ needs.prepare-release.outputs.version }}
+          tag_name: v${{ needs.build-and-package.outputs.version }}
+          name: ${{ env.PROJECT_NAME }} ${{ needs.build-and-package.outputs.version }}
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            ${{ steps.sparkle.outputs.delta_assets }}
+            ${{ needs.build-and-package.outputs.delta_assets }}
             releases/Sorty.zip
             releases/Sorty.dmg
             releases/appcast.xml
@@ -644,114 +875,85 @@ jobs:
             > ```
             > Paste the command into Terminal, press Return, enter your Mac password (typing stays hidden), then open Sorty from **Applications**.
 
-          prerelease: ${{ needs.prepare-release.outputs.is_prerelease == 'true' }}
+          prerelease: ${{ needs.build-and-package.outputs.is_prerelease == 'true' }}
 
-      - name: Verify published release
-        if: inputs.validate_only != true
+      - name: Verify published release and upload Sentry symbols
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.prepare-release.outputs.version }}
-          DELTA_ASSETS: ${{ steps.sparkle.outputs.delta_assets }}
-        run: |
-          EXPECTED_ASSETS=$(
-            {
-              printf '%s\n' Sorty.zip Sorty.dmg appcast-v2.xml appcast.xml release-notes.html
-              while IFS= read -r DELTA_ASSET; do
-                [ -n "$DELTA_ASSET" ] || continue
-                basename "$DELTA_ASSET"
-              done <<< "$DELTA_ASSETS"
-            } | sort
-          )
-          ACTUAL_ASSETS=$(gh release view "v${VERSION}" --json assets --jq '.assets[].name' | sort)
-          if [ "$ACTUAL_ASSETS" != "$EXPECTED_ASSETS" ]; then
-            echo "Unexpected release assets:" >&2
-            printf '%s\n' "$ACTUAL_ASSETS" >&2
-            exit 1
-          fi
-
-          curl --fail --silent --show-error --location --head \
-            "https://github.com/${{ github.repository }}/releases/latest/download/Sorty.zip" >/dev/null
-          curl --fail --silent --show-error --location \
-            "https://github.com/${{ github.repository }}/releases/latest/download/Sorty.zip" \
-            --output /tmp/Sorty.zip
-          cmp releases/Sorty.zip /tmp/Sorty.zip
-          curl --fail --silent --show-error --location \
-            "https://github.com/${{ github.repository }}/releases/latest/download/Sorty.dmg" \
-            --output /tmp/Sorty.dmg
-          cmp releases/Sorty.dmg /tmp/Sorty.dmg
-          curl --fail --silent --show-error --location \
-            "https://github.com/${{ github.repository }}/releases/latest/download/appcast-v2.xml" \
-            --output /tmp/appcast-v2.xml
-          cmp releases/appcast-v2.xml /tmp/appcast-v2.xml
-          while IFS= read -r DELTA_ASSET; do
-            [ -n "$DELTA_ASSET" ] || continue
-            DELTA_NAME=${DELTA_ASSET##*/}
-            curl --fail --silent --show-error --location \
-              "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$DELTA_NAME" \
-              --output "$RUNNER_TEMP/$DELTA_NAME"
-            cmp "$DELTA_ASSET" "$RUNNER_TEMP/$DELTA_NAME"
-          done <<< "$DELTA_ASSETS"
-          curl --fail --silent --show-error --location \
-            "https://github.com/${{ github.repository }}/releases/latest/download/appcast.xml" \
-            --output /tmp/appcast.xml
-          echo "${{ env.LEGACY_APPCAST_SHA256 }}  /tmp/appcast.xml" | shasum -a 256 -c -
-          curl --fail --silent --show-error --location \
-            "https://github.com/${{ github.repository }}/releases/latest/download/release-notes.html" \
-            --output /tmp/release-notes.html
-          grep -q '<h2>New</h2>' /tmp/release-notes.html
-          grep -q '<h2>Improved</h2>' /tmp/release-notes.html
-          grep -q '<h2>Fixed</h2>' /tmp/release-notes.html
-          curl --fail --silent --show-error --location --head \
-            "https://github.com/${{ github.repository }}/archive/refs/tags/v${VERSION}.zip" >/dev/null
-          curl --fail --silent --show-error --location --head \
-            "https://github.com/${{ github.repository }}/archive/refs/tags/v${VERSION}.tar.gz" >/dev/null
-
-      - name: Summary
-        run: |
-          echo "## Release Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Version**: ${{ needs.prepare-release.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Tag**: v${{ needs.prepare-release.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Pre-release**: ${{ needs.prepare-release.outputs.is_prerelease }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Validation only**: ${{ inputs.validate_only == true }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Assets" >> "$GITHUB_STEP_SUMMARY"
-          ls -la releases/ >> "$GITHUB_STEP_SUMMARY"
-
-  sentry-symbols:
-    if: "!cancelled() && needs.release.result == 'success'"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    needs: [prepare-release, release]
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: ${{ inputs.validate_only && '1' || '0' }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-symbols
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ inputs.candidate_run || github.run_id }}
-      - name: Extract symbols
-        run: |
-          tar -xzf release-symbols.tar.gz
-          test -n "$(find .build/DerivedData -type f -path '*/Contents/Resources/DWARF/*' -print -quit)"
-      - name: Publish Sentry release and symbols
-        if: inputs.validate_only != true
-        env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: sorty-z1
           SENTRY_PROJECT: sorty-macos
-          SENTRY_RELEASE: com.sorty.app@${{ needs.prepare-release.outputs.version }}+${{ needs.release.outputs.build_num }}
-          SENTRY_RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/v${{ needs.prepare-release.outputs.version }}
+          SENTRY_RELEASE: com.sorty.app@${{ needs.build-and-package.outputs.version }}+${{ needs.build-and-package.outputs.build_num }}
+          SENTRY_RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/v${{ needs.build-and-package.outputs.version }}
+          VERSION: ${{ needs.build-and-package.outputs.version }}
+          DELTA_ASSETS: ${{ needs.build-and-package.outputs.delta_assets }}
         run: |
-          test -n "${SENTRY_AUTH_TOKEN}"
-          npm exec --yes --package=@sentry/cli@3.6.2 -- bash -e -c '
-            sentry-cli releases new "$SENTRY_RELEASE" --url "$SENTRY_RELEASE_URL"
-            python3 .github/scripts/sentry-set-release-commits.py "$SENTRY_RELEASE"
-            sentry-cli debug-files upload --no-sources --wait-for 60 .build/DerivedData
-            sentry-cli releases finalize "$SENTRY_RELEASE"
-            sentry-cli deploys new --release "$SENTRY_RELEASE" --env production --name "$SENTRY_RELEASE" --url "$SENTRY_RELEASE_URL"
-          '
+          set -euo pipefail
+          (
+            EXPECTED_ASSETS=$(
+              {
+                printf '%s\n' Sorty.zip Sorty.dmg appcast-v2.xml appcast.xml release-notes.html
+                while IFS= read -r DELTA_ASSET; do
+                  [ -n "$DELTA_ASSET" ] || continue
+                  basename "$DELTA_ASSET"
+                done <<< "$DELTA_ASSETS"
+              } | sort
+            )
+            ACTUAL_ASSETS=$(gh release view "v${VERSION}" --json assets --jq '.assets[].name' | sort)
+            if [ "$ACTUAL_ASSETS" != "$EXPECTED_ASSETS" ]; then
+              echo "Unexpected release assets:" >&2
+              printf '%s\n' "$ACTUAL_ASSETS" >&2
+              exit 1
+            fi
+
+            curl --fail --silent --show-error --location --head \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Sorty.zip" >/dev/null
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Sorty.zip" --output /tmp/Sorty.zip
+            cmp releases/Sorty.zip /tmp/Sorty.zip
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Sorty.dmg" --output /tmp/Sorty.dmg
+            cmp releases/Sorty.dmg /tmp/Sorty.dmg
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/appcast-v2.xml" --output /tmp/appcast-v2.xml
+            cmp releases/appcast-v2.xml /tmp/appcast-v2.xml
+            while IFS= read -r DELTA_ASSET; do
+              [ -n "$DELTA_ASSET" ] || continue
+              DELTA_NAME=${DELTA_ASSET##*/}
+              curl --fail --silent --show-error --location \
+                "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$DELTA_NAME" \
+                --output "$RUNNER_TEMP/$DELTA_NAME"
+              cmp "$DELTA_ASSET" "$RUNNER_TEMP/$DELTA_NAME"
+            done <<< "$DELTA_ASSETS"
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/appcast.xml" --output /tmp/appcast.xml
+            echo "${LEGACY_APPCAST_SHA256}  /tmp/appcast.xml" | shasum -a 256 -c -
+            curl --fail --silent --show-error --location \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/release-notes.html" --output /tmp/release-notes.html
+            grep -q '<h2>New</h2>' /tmp/release-notes.html
+            grep -q '<h2>Improved</h2>' /tmp/release-notes.html
+            grep -q '<h2>Fixed</h2>' /tmp/release-notes.html
+            curl --fail --silent --show-error --location --head \
+              "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${VERSION}.zip" >/dev/null
+            curl --fail --silent --show-error --location --head \
+              "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${VERSION}.tar.gz" >/dev/null
+          ) &
+          verify_pid=$!
+
+          (
+            test -n "${SENTRY_AUTH_TOKEN}"
+            tar -xzf artifacts/symbols/release-symbols.tar.gz
+            npm exec --yes --package=@sentry/cli@3.6.2 -- bash -e -c '
+              sentry-cli releases new "$SENTRY_RELEASE" --url "$SENTRY_RELEASE_URL"
+              python3 .github/scripts/sentry-set-release-commits.py "$SENTRY_RELEASE"
+              sentry-cli debug-files upload --no-sources --wait-for 60 .build/DerivedData
+              sentry-cli releases finalize "$SENTRY_RELEASE"
+              sentry-cli deploys new --release "$SENTRY_RELEASE" --env production --name "$SENTRY_RELEASE" --url "$SENTRY_RELEASE_URL"
+            '
+          ) &
+          sentry_pid=$!
+
+          status=0
+          wait "$verify_pid" || status=$?
+          wait "$sentry_pid" || status=$?
+          exit "$status"

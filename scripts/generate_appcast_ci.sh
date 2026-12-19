@@ -100,7 +100,12 @@ generate_delta() (
 
     delta_name="${PROJECT_NAME}-${BUILD_NUM}-from-${old_build}.delta"
     delta_path="$work_dir/$delta_name"
-    "$binary_delta" create --version 4 "$old_app" "${APP_PLIST%/Contents/Info.plist}" "$delta_path" >&2 || return 1
+    local compression="${SPARKLE_DELTA_COMPRESSION:-lzfse}"
+    local -a delta_args=(create --version 4)
+    if [ "$compression" != "default" ]; then
+        delta_args+=(--compression "$compression")
+    fi
+    "$binary_delta" "${delta_args[@]}" "$old_app" "${APP_PLIST%/Contents/Info.plist}" "$delta_path" >&2 || return 1
     delta_size=$(stat -f%z "$delta_path") || return 1
     # Use Sparkle's size threshold so large patches use the full archive instead.
     [ "$delta_size" -gt 0 ] && [ "$delta_size" -le $((SIZE * 7 / 8)) ] || return 1
