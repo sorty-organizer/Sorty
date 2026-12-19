@@ -18,6 +18,19 @@ jobs:
         with:
           xcode-version: '26.3'
 
+      - name: Compute toolchain cache key
+        id: toolchain
+        run: |
+          TOOLCHAIN_KEY=$({ xcodebuild -version; swift --version; xcrun --sdk macosx --show-sdk-version; } | shasum -a 256 | awk '{print $1}')
+          echo "key=${TOOLCHAIN_KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiler caches
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          kind: xcode-release
+          toolchain: ${{ steps.toolchain.outputs.key }}
+
       - name: Build optimized universal app
         env:
           SORTY_BUILD_DIR: ${{ github.workspace }}/.build
@@ -43,6 +56,7 @@ jobs:
         with:
           name: Sorty-onboarding-fix
           path: releases/Sorty-onboarding-fix.zip
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
 

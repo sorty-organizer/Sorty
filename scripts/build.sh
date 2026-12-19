@@ -1388,8 +1388,12 @@ FINAL_APP_PATH="${APP_PATH}"
 STAGED_APP_PATH="${RELEASE_DIR}/.${PROJECT_NAME}.app.build.$$"
 APP_PATH="${STAGED_APP_PATH}"
 
+finder_pid=""
 cleanup_staged_app() {
     local exit_status=$?
+    if [ -n "$finder_pid" ]; then
+        wait "$finder_pid" || true
+    fi
     if is_truthy "${BUILD_AUTO_CLOSE_REQUEST_ACTIVE}"; then
         set_build_auto_close_request false
     fi
@@ -1720,6 +1724,13 @@ else
     mkdir -p "${MACOS_DIR}"
     mkdir -p "${RESOURCES_DIR}"
 
+    # The extension owns PlugIns and its own DerivedData. On CI it can
+    # build while we assemble MacOS, Resources and Frameworks.
+    if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$ENABLE_FINDER_EXTENSION" = true ]; then
+        bundle_finder_extension "$APP_PATH" "$BUILD_CONFIG" &
+        finder_pid=$!
+    fi
+
     # A preserved bundle may contain Finder/iCloud conflict copies such as
     # "Sorty (1)". codesign treats every file in Contents/MacOS as nested code,
     # so retain only the executable this build owns before resealing the app.
@@ -1818,7 +1829,11 @@ else
     validate_sorty_app_linkage "${APP_PATH}"
 
     # Embed Finder Sync extension
-    if [ "${ENABLE_FINDER_EXTENSION}" = "true" ]; then
+    if [ -n "$finder_pid" ]; then
+        wait "$finder_pid"
+        finder_pid=""
+        test -x "$APP_PATH/Contents/PlugIns/SortyFinderSync.appex/Contents/MacOS/SortyFinderSync"
+    elif [ "${ENABLE_FINDER_EXTENSION}" = "true" ]; then
         show_inline_step_progress 3 $TOTAL_STEPS "Assembling App Bundle" "Building Finder extension"
         bundle_finder_extension "${APP_PATH}" "${BUILD_CONFIG}"
     else

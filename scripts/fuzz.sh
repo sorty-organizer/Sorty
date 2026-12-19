@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/sorty-fuzz.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
-flags=(-swift-version 6 -package-name Sorty -O -whole-module-optimization -g -module-cache-path "$scratch/modules")
+flags=(-num-threads "$(sysctl -n hw.ncpu)" -swift-version 6 -package-name Sorty -O -whole-module-optimization -g -module-cache-path "$scratch/modules")
 xcrun swiftc "${flags[@]}" -emit-library -emit-module -module-name SortyFileSystem \
     -emit-module-path "$scratch/SortyFileSystem.swiftmodule" \
     Sources/SortyFileSystem/*.swift -o "$scratch/libSortyFileSystem.dylib"
