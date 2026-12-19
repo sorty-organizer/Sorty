@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Independent checks start together; none waits for the app build.
+  # Fast Ubuntu checks finish while macOS boots.
   security-checks:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
@@ -38,50 +38,12 @@ jobs:
       - name: Run Gitleaks
         run: gitleaks detect --source . --verbose
 
-      - name: Run standalone file-operation security regressions
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .agents/skills/sorty/scripts -p 'test_sorty_*.py'
-
-  fuzz:
-    runs-on: blacksmith-6vcpu-macos-26
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - name: Setup Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '26.3'
-      - name: Check source cache invalidation
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*cache.py'
-      - name: Fingerprint fuzz compiler and inputs
-        id: fuzz-key
-        shell: bash
+      - name: Run standalone security and cache regressions
         run: |
-          # Include paths as well as blob IDs so renames invalidate #file.
-          git ls-tree -r HEAD -- scripts/fuzz.sh scripts/fuzz Sources/SortyFileSystem Sources/SortyModels \
-            Sources/SortyAI/{SortyAIDependencies,ResponseParser,LLMJSONExtractor}.swift > "$RUNNER_TEMP/fuzz-inputs"
-          {
-            cat "$RUNNER_TEMP/fuzz-inputs"
-            pwd
-            sw_vers -buildVersion
-            xcodebuild -version
-            swift --version
-            xcrun --sdk macosx --show-sdk-version
-          } > "$RUNNER_TEMP/fuzz-key"
-          echo "key=$(shasum -a 256 "$RUNNER_TEMP/fuzz-key" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - name: Cache compiled fuzz harness
-        uses: actions/cache@v6
-        with:
-          key: fuzz-${{ runner.arch }}-${{ steps.fuzz-key.outputs.key }}
-          path: |
-            .build/ci-fuzz/sorty-fuzz
-            .build/ci-fuzz/libSortyFileSystem.dylib
-            .build/ci-fuzz/libSortyModels.dylib
-      - name: Fuzz filenames, paths, rename rules, and AI responses
-        env:
-          SORTY_FUZZ_CACHE: 'true'
-        run: bash scripts/fuzz.sh --seed 357813081177 --iterations 20000
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .agents/skills/sorty/scripts -p 'test_sorty_*.py'
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*cache.py'
 
-  # Keep compilation and app packaging together to reuse the same build outputs.
+  # Single macOS runner: compile app + tests once, then run tests, app assembly, and fuzzing concurrently.
   build-and-test:
     runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 30
@@ -96,11 +58,24 @@ jobs:
         with:
           xcode-version: '26.3'
 
-      - name: Compute toolchain cache key
-        id: toolchain
+      - name: Compute toolchain and fuzz cache keys
+        id: keys
+        shell: bash
         run: |
-          TOOLCHAIN_KEY=$({ xcodebuild -version; swift --version; xcrun --sdk macosx --show-sdk-version; } | shasum -a 256 | awk '{print $1}')
-          echo "key=${TOOLCHAIN_KEY}" >> "$GITHUB_OUTPUT"
+          TOOLCHAIN_INFO=$({ xcodebuild -version; swift --version; xcrun --sdk macosx --show-sdk-version; })
+          TOOLCHAIN_KEY=$(printf '%s\n' "$TOOLCHAIN_INFO" | shasum -a 256 | awk '{print $1}')
+          echo "toolchain=${TOOLCHAIN_KEY}" >> "$GITHUB_OUTPUT"
+
+          # Include paths as well as blob IDs so renames invalidate #file.
+          git ls-tree -r HEAD -- scripts/fuzz.sh scripts/fuzz Sources/SortyFileSystem Sources/SortyModels \
+            Sources/SortyAI/{SortyAIDependencies,ResponseParser,LLMJSONExtractor}.swift > "$RUNNER_TEMP/fuzz-inputs"
+          {
+            cat "$RUNNER_TEMP/fuzz-inputs"
+            pwd
+            sw_vers -buildVersion
+            printf '%s\n' "$TOOLCHAIN_INFO"
+          } > "$RUNNER_TEMP/fuzz-key"
+          echo "fuzz=$(shasum -a 256 "$RUNNER_TEMP/fuzz-key" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       # Keep the latest compatible build, isolated from universal release outputs.
       - name: Restore compiler caches
@@ -108,7 +83,16 @@ jobs:
         uses: ./.github/actions/build-cache-restore
         with:
           kind: spm-tests
-          toolchain: ${{ steps.toolchain.outputs.key }}
+          toolchain: ${{ steps.keys.outputs.toolchain }}
+
+      - name: Cache compiled fuzz harness
+        uses: actions/cache@v6
+        with:
+          key: fuzz-${{ runner.arch }}-${{ steps.keys.outputs.fuzz }}
+          path: |
+            .build/ci-fuzz/sorty-fuzz
+            .build/ci-fuzz/libSortyFileSystem.dylib
+            .build/ci-fuzz/libSortyModels.dylib
 
       - name: Configure test Keychain
         run: |
@@ -117,30 +101,17 @@ jobs:
           security unlock-keychain -p "" ci-test.keychain
           security set-keychain-settings -lut 21600 ci-test.keychain
 
-      - name: Compile tests (SPM)
+      - name: Compile app and tests (SPM)
         id: compile
         run: |
           set -o pipefail
           CORES=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
-          SORTY_BUILD_DIR="$GITHUB_WORKSPACE/.build" SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests swift test -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" --disable-index-store --disable-sandbox -j "$CORES" --list-tests | tee test_inventory.log
-
-      - name: Build app via script
-        id: app
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
-        env:
-          SORTY_BUILD_DIR: ${{ github.workspace }}/.build
-          AUTO_PRUNE_BUILD_CACHE: "false"
-          SKIP_TESTS: "true"
-          SKIP_GIT_INJECT: "true"
-          BUILD_CONFIG: "debug"
-          BUILD_FLAGS: "--disable-index-store -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only -Xswiftc -module-cache-path -Xswiftc ${{ github.workspace }}/.build/ModuleCache -Xcc -fmodules-cache-path=${{ github.workspace }}/.build/ModuleCache"
-          APP_ICON_VARIANT: "ci"
-          ENABLE_ADHOC_SIGNING: "false"
-          ENABLE_SPARKLE_SIGNING: "false"
-        run: |
-          chmod +x scripts/build.sh
-          ./scripts/build.sh
-          echo "✅ Build script succeeded"
+          SORTY_BUILD_DIR="$GITHUB_WORKSPACE/.build" SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests \
+            swift build --product Sorty --build-tests \
+            -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only \
+            -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" \
+            -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" \
+            --disable-index-store --disable-sandbox -j "$CORES"
 
       - name: Save compiler caches
         if: ${{ !cancelled() && (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') }}
@@ -153,14 +124,59 @@ jobs:
           dependency-hit: ${{ steps.build-cache.outputs.dependency-hit }}
           compilation-key: ${{ steps.build-cache.outputs.compilation-key }}
           compilation-hit: ${{ steps.build-cache.outputs.compilation-hit }}
-          compile-outcome: ${{ steps.app.outcome == 'failure' && 'failure' || steps.compile.outcome }}
+          compile-outcome: ${{ steps.compile.outcome }}
 
-      - name: Run tests (SPM)
+      - name: Run tests, assemble app, and fuzz concurrently
+        id: verify
+        env:
+          SORTY_BUILD_DIR: ${{ github.workspace }}/.build
+          AUTO_PRUNE_BUILD_CACHE: "false"
+          SKIP_TESTS: "true"
+          SKIP_COMPILE: "true"
+          SKIP_GIT_INJECT: "true"
+          BUILD_CONFIG: "debug"
+          BUILD_FLAGS: "--disable-index-store -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only -Xswiftc -module-cache-path -Xswiftc ${{ github.workspace }}/.build/ModuleCache -Xcc -fmodules-cache-path=${{ github.workspace }}/.build/ModuleCache"
+          APP_ICON_VARIANT: "ci"
+          ENABLE_ADHOC_SIGNING: "false"
+          ENABLE_SPARKLE_SIGNING: "false"
+          SORTY_FUZZ_CACHE: "true"
         run: |
           set -o pipefail
           CORES=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
-          SORTY_BUILD_DIR="$GITHUB_WORKSPACE/.build" SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests swift test -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" --disable-index-store --disable-sandbox --parallel --num-workers "$CORES" --skip-build -j "$CORES" 2>&1 | tee unit_test_output.log
-          echo "✅ Build & tests completed"
+          chmod +x scripts/build.sh
+
+          (
+            SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests \
+              swift test -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only \
+              -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" \
+              -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" \
+              --disable-index-store --disable-sandbox --parallel --num-workers "$CORES" --skip-build -j "$CORES" \
+              > unit_test_output.log 2>&1
+          ) &
+          test_pid=$!
+
+          (
+            ./scripts/build.sh > build_output.log 2>&1
+          ) &
+          app_pid=$!
+
+          (
+            bash scripts/fuzz.sh --seed 357813081177 --iterations 20000 > fuzz_output.log 2>&1
+          ) &
+          fuzz_pid=$!
+
+          status=0
+          wait "$test_pid" || { echo "::error::Unit tests failed"; status=1; }
+          wait "$app_pid" || { echo "::error::App assembly failed"; status=1; }
+          wait "$fuzz_pid" || { echo "::error::Fuzzing failed"; status=1; }
+
+          echo "=== Fuzz Output ==="
+          cat fuzz_output.log
+          echo "=== App Assembly ==="
+          tail -40 build_output.log
+          echo "=== Unit Test Summary ==="
+          tail -60 unit_test_output.log
+          exit "$status"
 
       - name: Pre-release validation
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -174,8 +190,8 @@ jobs:
         with:
           name: test-results
           path: |
-            test_inventory.log
             unit_test_output.log
             build_output.log
+            fuzz_output.log
           retention-days: 7
           if-no-files-found: ignore

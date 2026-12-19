@@ -1669,7 +1669,9 @@ else
             clean
         rm -rf "${BUILD_DIR}/hot-reload"
     fi
-    if ! run_with_swiftpm_db_recovery "swift_build" swift build --scratch-path "${BUILD_DIR}" -c "${BUILD_CONFIG}" --product "${SPM_BINARY_NAME}" "${BUILD_FLAGS_ARRAY[@]}"; then
+    if is_truthy "${SKIP_COMPILE:-false}"; then
+        log_detail "Skipping swift build (SKIP_COMPILE=true)"
+    elif ! run_with_swiftpm_db_recovery "swift_build" swift build --scratch-path "${BUILD_DIR}" -c "${BUILD_CONFIG}" --product "${SPM_BINARY_NAME}" "${BUILD_FLAGS_ARRAY[@]}"; then
         log_failure "Compilation failed"
         exit 1
     fi
