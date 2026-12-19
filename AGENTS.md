@@ -37,5 +37,5 @@
 
 ## Agent skill routing
 
-- The `sorty` skill lives in `.agents/skills/`. Shared Swift, writing, and Ponytail skills live in `~/.agents/skills/`.
+- Project-specific skills live in `.agents/skills/` (`sorty`, `sorty-release`, `test-audit`); shared Swift, writing, and Ponytail skills live globally in `~/.agents/skills/`.
 - See [agent skill routing](docs/agent-guides/skill-routing.md) for invocation and UI refinement rules.
