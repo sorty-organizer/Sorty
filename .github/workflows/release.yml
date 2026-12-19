@@ -646,9 +646,9 @@ jobs:
           cp "releases/Sorty.zip" "release-artifacts/"
           cp ".build/logs/xcodebuild_compile.log" "release-artifacts/build_output_universal.log"
           SIGN_UPDATE_TOOL=$(find \
-            ".build/artifacts" \
             ".build/DerivedData/SourcePackages/artifacts" \
-            -name sign_update -type f -not -path "*/old_dsa_scripts/*" 2>/dev/null | head -1)
+            ".build/artifacts" \
+            -name sign_update -type f -not -path "*/old_dsa_scripts/*" 2>/dev/null | head -1 || true)
           if [ -z "$SIGN_UPDATE_TOOL" ] || [ ! -x "$SIGN_UPDATE_TOOL" ]; then
             echo "Sparkle sign_update was not produced by the universal build." >&2
             exit 1
