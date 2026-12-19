@@ -146,16 +146,14 @@ Button("Organize") {}
 3. Register the client in [AIClientFactory.swift](Sources/SortyAI/AIClientFactory.swift).
    Keep credential resolution and transport details inside the AI target.
 4. Add focused coverage for the provider's distinct transport or authentication
-   contract. Follow the [test audit](.agents/skills/test-audit/SKILL.md) value bar;
-   reuse shared request and parser coverage.
+   contract. Reuse shared request and parser coverage.
 5. Update README.md and HELP.md for any user-facing setup or capability change.
 
 ## Testing Requirements
 
 ### Unit Tests
 
-Add tests for observable behavior and credible regressions. Before adding or
-changing a test, follow the [test audit](.agents/skills/test-audit/SKILL.md).
+Add tests for observable behavior and credible regressions.
 Extend existing owner-boundary coverage when it already exercises the contract;
 avoid tests that only restate defaults or implementation details.
 
@@ -220,7 +218,7 @@ Prefer small, reviewable commits and push them early. The goal is to get Blacksm
 ## Release Process
 
 Releases are validated and built on Blacksmith. Do not create release confidence from local `make release`, `make prerelease`, or `make ci` output.
-Use [the Sorty release checklist](.agents/skills/sorty-release/SKILL.md) to prepare version metadata, release notes, artwork, the in-app tour, Sparkle, and the website before publishing.
+Before publishing, prepare version metadata, release notes, artwork, the in-app tour, Sparkle, and the website.
 
 1. Push `main` and wait for **Swift CI** to pass on Blacksmith.
 2. Trigger the **Release** workflow from GitHub Actions with the target version, or push the intended `v*` tag.
