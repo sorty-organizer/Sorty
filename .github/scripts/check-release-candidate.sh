@@ -1,7 +1,7 @@
 #!/bin/bash
 # Only a first-attempt, fully tested main validation may supply release files.
 set -euo pipefail
-[[ "$CANDIDATE" =~ ^[1-9][0-9]*$ ]]
+[[ "$CANDIDATE" =~ ^[1-9][0-9]*$ ]] || exit 1
 test "$GITHUB_REF" = refs/heads/main
 test -z "$REUSE_TEST_RUN"
 run="repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE"

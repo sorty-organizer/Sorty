@@ -408,7 +408,7 @@ jobs:
         id: identity
         run: |
           build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' releases/Sorty.app/Contents/Info.plist)
-          [[ "$build" =~ ^[0-9]+$ ]]
+          [[ "$build" =~ ^[0-9]+$ ]] || exit 1
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - name: Validate downloadable app defaults and architecture
