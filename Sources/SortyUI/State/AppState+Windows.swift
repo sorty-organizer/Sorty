@@ -6,208 +6,135 @@ import AppKit
 // MARK: - Auxiliary Windows
 // Each method opens (or refocuses) one auxiliary window hosting its SwiftUI view.
 extension AppState {
-    public func showAbout() {
-        // Reuse the retained window, including after it has been closed.
-        if let existingWindow = aboutWindowController?.window {
-            existingWindow.makeKeyAndOrderFront(nil)
+    private func presentAuxiliaryWindow<Content: View>(
+        controller: ReferenceWritableKeyPath<AppState, NSWindowController?>,
+        title: String,
+        size: NSSize,
+        rootView: Content,
+        reuseOnlyIfVisible: Bool = false,
+        replaceContentOnReuse: Bool = false,
+        movableByBackground: Bool = true,
+        preferredContentSizing: Bool = false,
+        playHaptic: Bool = true
+    ) {
+        let makeHostingView = { () -> NSHostingView<Content> in
+            let view = NSHostingView(rootView: rootView)
+            if preferredContentSizing {
+                view.sizingOptions = [.preferredContentSize]
+            }
+            return view
+        }
+
+        if let existing = self[keyPath: controller]?.window,
+           (!reuseOnlyIfVisible || existing.isVisible) {
+            if replaceContentOnReuse {
+                existing.contentView = makeHostingView()
+            }
+            existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            if playHaptic { HapticFeedbackManager.shared.selection() }
             return
         }
-        
-        // Create a new About window
-        let aboutView = AboutView(openAccreditations: { [weak self] in
-            self?.showAccreditations(entryPoint: .about)
-        })
-        let hostingView = NSHostingView(rootView: aboutView)
-        
+
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 510),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        window.contentView = hostingView
-        window.title = "About Sorty"
+        window.contentView = makeHostingView()
+        window.title = title
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
+        window.isMovableByWindowBackground = movableByBackground
         window.isReleasedWhenClosed = false
         if #available(macOS 26.0, *) {
             window.backgroundColor = .clear
             window.isOpaque = false
         }
         window.center()
-        
-        // Retain the window controller to prevent deallocation
-        aboutWindowController = NSWindowController(window: window)
-        aboutWindowController?.showWindow(nil)
+
+        let windowController = NSWindowController(window: window)
+        self[keyPath: controller] = windowController
+        windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+        if playHaptic { HapticFeedbackManager.shared.selection() }
+    }
+
+    public func showAbout() {
+        presentAuxiliaryWindow(
+            controller: \.aboutWindowController,
+            title: "About Sorty",
+            size: NSSize(width: 420, height: 510),
+            rootView: AboutView(openAccreditations: { [weak self] in
+                self?.showAccreditations(entryPoint: .about)
+            }),
+            playHaptic: false
+        )
     }
 
     public func showBugReport() {
-        if let window = bugReportWindowController?.window, window.isVisible {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
-        }
-
-        let view = BugReportView(
-            diagnosticConfig: { [weak self] in self?.settingsViewModel?.config },
-            onClose: { [weak self] in self?.bugReportWindowController?.close() }
-        )
         // Keep the window height steady while the Sentry panel opens.
         // The analytics-off window stays compact because that panel is hidden.
         let showsSentryOption = AnalyticsManager.shared.consent == .granted
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: showsSentryOption ? 620 : 520),
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
+        presentAuxiliaryWindow(
+            controller: \.bugReportWindowController,
+            title: "Send Feedback",
+            size: NSSize(width: 560, height: showsSentryOption ? 620 : 520),
+            rootView: BugReportView(
+                diagnosticConfig: { [weak self] in self?.settingsViewModel?.config },
+                onClose: { [weak self] in self?.bugReportWindowController?.close() }
+            ),
+            reuseOnlyIfVisible: true,
+            movableByBackground: false,
+            preferredContentSizing: true
         )
-        // Size the window to the view so it grows with the text box and panels.
-        let hostingView = NSHostingView(rootView: view)
-        hostingView.sizingOptions = [.preferredContentSize]
-        window.contentView = hostingView
-        window.title = "Send Feedback"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isReleasedWhenClosed = false
-        if #available(macOS 26.0, *) {
-            window.backgroundColor = .clear
-            window.isOpaque = false
-        }
-        window.center()
-
-        bugReportWindowController = NSWindowController(window: window)
-        bugReportWindowController?.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        HapticFeedbackManager.shared.selection()
     }
 
     public func showInternetAccessPolicy(entryPoint: InternetAccessPolicyEntryPoint = .appMenu) {
-        let policyView = InternetAccessPolicyView(
-            showBackButton: entryPoint == .about,
-            onBack: entryPoint == .about ? { [weak self] in
-                self?.internetAccessPolicyWindowController?.close()
-                self?.showAbout()
-                HapticFeedbackManager.shared.selection()
-            } : nil
+        presentAuxiliaryWindow(
+            controller: \.internetAccessPolicyWindowController,
+            title: "Internet Access Policy",
+            size: NSSize(width: 760, height: 560),
+            rootView: InternetAccessPolicyView(
+                showBackButton: entryPoint == .about,
+                onBack: entryPoint == .about ? { [weak self] in
+                    self?.internetAccessPolicyWindowController?.close()
+                    self?.showAbout()
+                    HapticFeedbackManager.shared.selection()
+                } : nil
+            ),
+            replaceContentOnReuse: true
         )
-        let hostingView = NSHostingView(rootView: policyView)
-
-        if let existingWindow = internetAccessPolicyWindowController?.window {
-            existingWindow.contentView = hostingView
-            existingWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            HapticFeedbackManager.shared.selection()
-            return
-        }
-
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = hostingView
-        window.title = "Internet Access Policy"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        if #available(macOS 26.0, *) {
-            window.backgroundColor = .clear
-            window.isOpaque = false
-        }
-        window.center()
-
-        internetAccessPolicyWindowController = NSWindowController(window: window)
-        internetAccessPolicyWindowController?.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        HapticFeedbackManager.shared.selection()
     }
 
     public func showAccreditations(entryPoint: AccreditationsEntryPoint = .help) {
-        let accreditationsView = AccreditationsView(
-            showBackButton: entryPoint == .about,
-            onBack: entryPoint == .about ? { [weak self] in
-                self?.accreditationsWindowController?.close()
-                self?.showAbout()
-                HapticFeedbackManager.shared.selection()
-            } : nil
+        presentAuxiliaryWindow(
+            controller: \.accreditationsWindowController,
+            title: "Sorty Accreditations",
+            size: NSSize(width: 380, height: 500),
+            rootView: AccreditationsView(
+                showBackButton: entryPoint == .about,
+                onBack: entryPoint == .about ? { [weak self] in
+                    self?.accreditationsWindowController?.close()
+                    self?.showAbout()
+                    HapticFeedbackManager.shared.selection()
+                } : nil
+            ),
+            replaceContentOnReuse: true
         )
-        let hostingView = NSHostingView(rootView: accreditationsView)
-
-        if let existingWindow = accreditationsWindowController?.window {
-            existingWindow.contentView = hostingView
-            existingWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            HapticFeedbackManager.shared.selection()
-            return
-        }
-
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 500),
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = hostingView
-        window.title = "Sorty Accreditations"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        if #available(macOS 26.0, *) {
-            window.backgroundColor = .clear
-            window.isOpaque = false
-        }
-        window.center()
-
-        accreditationsWindowController = NSWindowController(window: window)
-        accreditationsWindowController?.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        HapticFeedbackManager.shared.selection()
     }
 
     public func showThanksForUsingSorty() {
-        // If window already exists and is visible, just bring it to front
-        if let existingWindow = thanksWindowController?.window, existingWindow.isVisible {
-            existingWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            HapticFeedbackManager.shared.selection()
-            return
-        }
-
-        let thanksView = ThanksForUsingSortyView()
-        let hostingView = NSHostingView(rootView: thanksView)
-
-        let window = NSWindow(
-            contentRect: NSRect(
-                x: 0,
-                y: 0,
+        presentAuxiliaryWindow(
+            controller: \.thanksWindowController,
+            title: "Thanks for Using Sorty",
+            size: NSSize(
                 width: ThanksForUsingSortyView.preferredWindowWidth,
                 height: ThanksForUsingSortyView.preferredWindowHeight
             ),
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
+            rootView: ThanksForUsingSortyView(),
+            reuseOnlyIfVisible: true
         )
-        window.contentView = hostingView
-        window.title = "Thanks for Using Sorty"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        if #available(macOS 26.0, *) {
-            window.backgroundColor = .clear
-            window.isOpaque = false
-        }
-        window.center()
-
-        thanksWindowController = NSWindowController(window: window)
-        thanksWindowController?.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        HapticFeedbackManager.shared.selection()
     }
 }

@@ -94,7 +94,9 @@ public actor FileSystemManager {
     }
     #endif
 
-    private func isCrossVolume(from source: URL, to destination: URL) -> Bool {
+    /// Returns whether `source` and `destination` live on different volumes, or
+    /// `nil` when either volume identifier cannot be read.
+    private func crossVolumeByIdentifier(from source: URL, to destination: URL) -> Bool? {
         #if DEBUG
         if let crossVolumeDetectorOverride {
             return crossVolumeDetectorOverride(source, destination)
@@ -118,12 +120,16 @@ public actor FileSystemManager {
 
         guard let sourceVolume = sourceValues?.volumeIdentifier as? NSObject,
               let destVolume = destValues?.volumeIdentifier as? NSObject else {
-            // Volume identity unknown: take the safe copy-then-verify path
-            // rather than assuming a same-volume rename will work.
-            return true
+            return nil
         }
 
         return !sourceVolume.isEqual(destVolume)
+    }
+
+    private func isCrossVolume(from source: URL, to destination: URL) -> Bool {
+        // Volume identity unknown: take the safe copy-then-verify path
+        // rather than assuming a same-volume rename will work.
+        crossVolumeByIdentifier(from: source, to: destination) ?? true
     }
 
     /// Capacity-screening variant of `isCrossVolume`. Some SMB/NFS mounts do
@@ -132,30 +138,9 @@ public actor FileSystemManager {
     /// rename is not charged against the destination's free space. The actual
     /// move keeps the conservative copy path when identity is unknown.
     private func isCrossVolumeForCapacity(from source: URL, to destination: URL) -> Bool {
-        #if DEBUG
-        if let crossVolumeDetectorOverride {
-            return crossVolumeDetectorOverride(source, destination)
+        if let result = crossVolumeByIdentifier(from: source, to: destination) {
+            return result
         }
-        #endif
-
-        let sourceValues = try? source.resourceValues(forKeys: [.volumeIdentifierKey])
-        var probe = destination.deletingLastPathComponent()
-        var destValues: URLResourceValues?
-        while destValues == nil {
-            if fileManager.fileExists(atPath: probe.path) {
-                destValues = try? probe.resourceValues(forKeys: [.volumeIdentifierKey])
-                break
-            }
-            let parent = probe.deletingLastPathComponent()
-            guard parent.path != probe.path else { break }
-            probe = parent
-        }
-
-        if let sourceVolume = sourceValues?.volumeIdentifier as? NSObject,
-           let destVolume = destValues?.volumeIdentifier as? NSObject {
-            return !sourceVolume.isEqual(destVolume)
-        }
-
         // Same resolved volume root means same volume; anything else stays
         // conservative.
         return destinationVolume(for: source).key != destinationVolume(for: destination).key
@@ -1720,119 +1705,45 @@ public actor FileSystemManager {
         for operation in reversedOps {
             do {
                 switch operation.type {
-            case .moveFile, .renameFile:
-                if let destinationPath = operation.destinationPath {
-                    // Check if the moved file still exists at destination
-                    if fileManager.fileExists(atPath: destinationPath) {
-                        // Ensure the original directory exists
-                        let originalDir = URL(fileURLWithPath: operation.sourcePath).deletingLastPathComponent()
-                        if !fileManager.fileExists(atPath: originalDir.path) {
-                            try fileManager.createDirectory(at: originalDir, withIntermediateDirectories: true)
-                        }
-
-                        // Determine final source path (handle conflicts)
-                        let destinationURL = URL(fileURLWithPath: destinationPath)
-                        var finalSourcePath = operation.sourcePath
-                        if fileManager.fileExists(atPath: finalSourcePath) {
-                            var isDirectory: ObjCBool = false
-                            if fileManager.fileExists(atPath: finalSourcePath, isDirectory: &isDirectory), isDirectory.boolValue {
-                                _ = try? removeEmptyFolder(at: finalSourcePath)
-                            }
-                        }
-                        if fileManager.fileExists(atPath: finalSourcePath) {
-                            // Original location is occupied. The file being
-                            // restored is not a conflict when it is the same
-                            // object (case-only rename on a case-insensitive
-                            // volume), so exclude it from uniqueness.
-                            let uniqueURL = try generateUniqueURL(
-                                for: URL(fileURLWithPath: finalSourcePath),
-                                excludingSource: destinationURL
-                            )
-                            finalSourcePath = uniqueURL.path
-                        }
-
-                        // Move file back, preserving the remote/external copy until a
-                        // cross-volume restore has been fully staged and verified.
-                        let finalSourceURL = URL(fileURLWithPath: finalSourcePath)
-                        if isCrossVolume(from: destinationURL, to: finalSourceURL) {
-                            let handler = crossVolumeProgressHandler
-                            try await copyWithProgress(
-                                from: destinationURL,
-                                to: finalSourceURL
-                            ) { progress in
-                                handler?(destinationURL.lastPathComponent, progress)
-                            }
+                case .moveFile, .renameFile:
+                    if let destinationPath = operation.destinationPath {
+                        if let parentFolder = try await restoreMovedFile(
+                            from: destinationPath,
+                            to: operation.sourcePath
+                        ) {
+                            successCount += 1
+                            foldersToCleanup.insert(parentFolder)
                         } else {
-                            try fileManager.moveItem(at: destinationURL, to: finalSourceURL)
+                            let filename = URL(fileURLWithPath: destinationPath).lastPathComponent
+                            missingFiles.append(filename)
+                            retryableFailedOperationIDs.append(operation.id)
+                            ModelLog.debug("Cannot restore - file no longer exists: \(destinationPath)")
                         }
+                    }
+
+                case .createFolder:
+                    // Mark for cleanup (will be handled in second pass)
+                    foldersToCleanup.insert(operation.sourcePath)
+
+                case .deleteFile:
+                    // Cannot undo deletion without backup - log warning
+                    ModelLog.debug("Cannot undo deletion: \(operation.sourcePath)")
+                    missingFiles.append(URL(fileURLWithPath: operation.sourcePath).lastPathComponent)
+
+                case .copyFile:
+                    if let destinationPath = operation.destinationPath,
+                       fileManager.fileExists(atPath: destinationPath) {
+                        try fileManager.removeItem(atPath: destinationPath)
                         successCount += 1
-
-                        // Mark parent folder for potential cleanup
-                        let parentFolder = URL(fileURLWithPath: destinationPath).deletingLastPathComponent().path
-                        foldersToCleanup.insert(parentFolder)
-                    } else {
-                        // File no longer exists - track as missing
-                        let filename = URL(fileURLWithPath: destinationPath).lastPathComponent
-                        missingFiles.append(filename)
-                        retryableFailedOperationIDs.append(operation.id)
-                        ModelLog.debug("Cannot restore - file no longer exists: \(destinationPath)")
                     }
-                }
 
-            case .createFolder:
-                // Mark for cleanup (will be handled in second pass)
-                foldersToCleanup.insert(operation.sourcePath)
-
-            case .deleteFile:
-                // Cannot undo deletion without backup - log warning
-                ModelLog.debug("Cannot undo deletion: \(operation.sourcePath)")
-                missingFiles.append(URL(fileURLWithPath: operation.sourcePath).lastPathComponent)
-
-            case .copyFile:
-                // Remove the copy if it exists
-                if let destinationPath = operation.destinationPath,
-                   fileManager.fileExists(atPath: destinationPath) {
-                    try fileManager.removeItem(atPath: destinationPath)
-                    successCount += 1
-                }
-                
-            case .tagFile:
-                let tagURL = URL(fileURLWithPath: operation.sourcePath)
-                guard fileManager.fileExists(atPath: tagURL.path) else {
-                    missingFiles.append(tagURL.lastPathComponent)
-                    retryableFailedOperationIDs.append(operation.id)
-                    break
-                }
-                var tagFailures = 0
-                var attemptedRestores = 0
-                if let originalTags = operation.metadata?.originalTags {
-                    attemptedRestores += 1
-                    do {
-                        try (tagURL as NSURL).setResourceValue(originalTags, forKey: .tagNamesKey)
-                    } catch {
-                        tagFailures += 1
-                        ModelLog.debug("Failed to restore tags for \(tagURL.path): \(error.localizedDescription)")
-                    }
-                }
-                if operation.metadata?.newComment != nil {
-                    attemptedRestores += 1
-                    do {
-                        try setFinderComment(operation.metadata?.originalComment, for: tagURL)
-                    } catch {
-                        tagFailures += 1
-                        ModelLog.debug("Failed to restore comment for \(tagURL.path): \(error.localizedDescription)")
-                    }
-                }
-                if attemptedRestores == 0 {
-                    // No tag/comment payload recorded; nothing to restore.
-                    break
-                }
-                if tagFailures == 0 {
-                    successCount += 1
-                } else {
-                    missingFiles.append(tagURL.lastPathComponent)
-                    retryableFailedOperationIDs.append(operation.id)
-                }
+                case .tagFile:
+                    restoreTagOperation(
+                        operation,
+                        successCount: &successCount,
+                        missingFiles: &missingFiles,
+                        retryableFailedOperationIDs: &retryableFailedOperationIDs
+                    )
                 }
             } catch is CancellationError {
                 throw CancellationError()
@@ -1903,52 +1814,16 @@ public actor FileSystemManager {
         switch operation.type {
         case .moveFile, .renameFile:
             if let destinationPath = operation.destinationPath {
-                if fileManager.fileExists(atPath: destinationPath) {
-                    let originalDir = URL(fileURLWithPath: operation.sourcePath).deletingLastPathComponent()
-                    if !fileManager.fileExists(atPath: originalDir.path) {
-                        try fileManager.createDirectory(at: originalDir, withIntermediateDirectories: true)
-                    }
-
-                    let destinationURL = URL(fileURLWithPath: destinationPath)
-                    var finalSourcePath = operation.sourcePath
-                    if fileManager.fileExists(atPath: finalSourcePath) {
-                        var isDirectory: ObjCBool = false
-                        if fileManager.fileExists(atPath: finalSourcePath, isDirectory: &isDirectory), isDirectory.boolValue {
-                            _ = try? removeEmptyFolder(at: finalSourcePath)
-                        }
-                    }
-                    if fileManager.fileExists(atPath: finalSourcePath) {
-                        // As in reverseOperations: the file being restored is
-                        // not a conflict with itself (case-only rename on a
-                        // case-insensitive volume).
-                        let uniqueURL = try generateUniqueURL(
-                            for: URL(fileURLWithPath: finalSourcePath),
-                            excludingSource: destinationURL
-                        )
-                        finalSourcePath = uniqueURL.path
-                    }
-
-                    let finalSourceURL = URL(fileURLWithPath: finalSourcePath)
-                    if isCrossVolume(from: destinationURL, to: finalSourceURL) {
-                        let handler = crossVolumeProgressHandler
-                        try await copyWithProgress(
-                            from: destinationURL,
-                            to: finalSourceURL
-                        ) { progress in
-                            handler?(destinationURL.lastPathComponent, progress)
-                        }
-                    } else {
-                        try fileManager.moveItem(at: destinationURL, to: finalSourceURL)
-                    }
+                if let parentFolder = try await restoreMovedFile(
+                    from: destinationPath,
+                    to: operation.sourcePath
+                ) {
                     successCount += 1
-
-                    let parentFolder = URL(fileURLWithPath: destinationPath).deletingLastPathComponent().path
                     if !protectedFolders.contains(normalizedPath(parentFolder)) {
                         _ = try? removeEmptyFolder(at: parentFolder)
                     }
                 } else {
-                    let filename = URL(fileURLWithPath: destinationPath).lastPathComponent
-                    missingFiles.append(filename)
+                    missingFiles.append(URL(fileURLWithPath: destinationPath).lastPathComponent)
                     retryableFailedOperationIDs.append(operation.id)
                 }
             }
@@ -1972,38 +1847,12 @@ public actor FileSystemManager {
             }
 
         case .tagFile:
-            let url = URL(fileURLWithPath: operation.sourcePath)
-            if fileManager.fileExists(atPath: url.path) {
-                var singleFailures = 0
-                var singleAttempted = 0
-                if let originalTags = operation.metadata?.originalTags {
-                    singleAttempted += 1
-                    do {
-                        try (url as NSURL).setResourceValue(originalTags, forKey: .tagNamesKey)
-                    } catch {
-                        singleFailures += 1
-                        ModelLog.debug("Failed to restore tags for \(url.path): \(error.localizedDescription)")
-                    }
-                }
-                if operation.metadata?.newComment != nil {
-                    singleAttempted += 1
-                    do {
-                        try setFinderComment(operation.metadata?.originalComment, for: url)
-                    } catch {
-                        singleFailures += 1
-                        ModelLog.debug("Failed to restore comment for \(url.path): \(error.localizedDescription)")
-                    }
-                }
-                if singleAttempted > 0, singleFailures == 0 {
-                    successCount += 1
-                } else if singleAttempted > 0 {
-                    missingFiles.append(url.lastPathComponent)
-                    retryableFailedOperationIDs.append(operation.id)
-                }
-            } else {
-                missingFiles.append(url.lastPathComponent)
-                retryableFailedOperationIDs.append(operation.id)
-            }
+            restoreTagOperation(
+                operation,
+                successCount: &successCount,
+                missingFiles: &missingFiles,
+                retryableFailedOperationIDs: &retryableFailedOperationIDs
+            )
         }
 
         return RestoreResult(
@@ -2011,6 +1860,97 @@ public actor FileSystemManager {
             missingFiles: missingFiles,
             retryableFailedOperationIDs: retryableFailedOperationIDs
         )
+    }
+
+    /// Moves a file back from `destinationPath` to `originalSourcePath`,
+    /// returning the vacated parent folder path when the file existed.
+    private func restoreMovedFile(
+        from destinationPath: String,
+        to originalSourcePath: String
+    ) async throws -> String? {
+        guard fileManager.fileExists(atPath: destinationPath) else { return nil }
+
+        let originalDir = URL(fileURLWithPath: originalSourcePath).deletingLastPathComponent()
+        if !fileManager.fileExists(atPath: originalDir.path) {
+            try fileManager.createDirectory(at: originalDir, withIntermediateDirectories: true)
+        }
+
+        let destinationURL = URL(fileURLWithPath: destinationPath)
+        var finalSourcePath = originalSourcePath
+        if fileManager.fileExists(atPath: finalSourcePath) {
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: finalSourcePath, isDirectory: &isDirectory), isDirectory.boolValue {
+                _ = try? removeEmptyFolder(at: finalSourcePath)
+            }
+        }
+        if fileManager.fileExists(atPath: finalSourcePath) {
+            // Original location is occupied. The file being restored is not a
+            // conflict when it is the same object (case-only rename on a
+            // case-insensitive volume), so exclude it from uniqueness.
+            let uniqueURL = try generateUniqueURL(
+                for: URL(fileURLWithPath: finalSourcePath),
+                excludingSource: destinationURL
+            )
+            finalSourcePath = uniqueURL.path
+        }
+
+        // Move file back, preserving the remote/external copy until a
+        // cross-volume restore has been fully staged and verified.
+        let finalSourceURL = URL(fileURLWithPath: finalSourcePath)
+        if isCrossVolume(from: destinationURL, to: finalSourceURL) {
+            let handler = crossVolumeProgressHandler
+            try await copyWithProgress(
+                from: destinationURL,
+                to: finalSourceURL
+            ) { progress in
+                handler?(destinationURL.lastPathComponent, progress)
+            }
+        } else {
+            try fileManager.moveItem(at: destinationURL, to: finalSourceURL)
+        }
+
+        return destinationURL.deletingLastPathComponent().path
+    }
+
+    private func restoreTagOperation(
+        _ operation: FileOperation,
+        successCount: inout Int,
+        missingFiles: inout [String],
+        retryableFailedOperationIDs: inout [UUID]
+    ) {
+        let tagURL = URL(fileURLWithPath: operation.sourcePath)
+        guard fileManager.fileExists(atPath: tagURL.path) else {
+            missingFiles.append(tagURL.lastPathComponent)
+            retryableFailedOperationIDs.append(operation.id)
+            return
+        }
+        var tagFailures = 0
+        var attemptedRestores = 0
+        if let originalTags = operation.metadata?.originalTags {
+            attemptedRestores += 1
+            do {
+                try (tagURL as NSURL).setResourceValue(originalTags, forKey: .tagNamesKey)
+            } catch {
+                tagFailures += 1
+                ModelLog.debug("Failed to restore tags for \(tagURL.path): \(error.localizedDescription)")
+            }
+        }
+        if operation.metadata?.newComment != nil {
+            attemptedRestores += 1
+            do {
+                try setFinderComment(operation.metadata?.originalComment, for: tagURL)
+            } catch {
+                tagFailures += 1
+                ModelLog.debug("Failed to restore comment for \(tagURL.path): \(error.localizedDescription)")
+            }
+        }
+        guard attemptedRestores > 0 else { return }
+        if tagFailures == 0 {
+            successCount += 1
+        } else {
+            missingFiles.append(tagURL.lastPathComponent)
+            retryableFailedOperationIDs.append(operation.id)
+        }
     }
 
     /// Remove only the requested folder when it contains no significant files.

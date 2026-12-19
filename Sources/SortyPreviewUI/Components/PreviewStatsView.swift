@@ -169,152 +169,27 @@ struct PreviewStatsView: View {
     }
     
     private func detailedStatsView(stats: GenerationStats) -> some View {
-        LazyVGrid(columns: [
-            GridItem(.flexible(minimum: 10, maximum: .infinity), spacing: 12),
-            GridItem(.flexible(minimum: 10, maximum: .infinity), spacing: 12),
-            GridItem(.flexible(minimum: 10, maximum: .infinity), spacing: 12),
-            GridItem(.flexible(minimum: 10, maximum: .infinity), spacing: 12)
-        ], spacing: 12) {
-            NerdStatPillExpanded(
-                icon: "clock.fill",
-                color: SortyDesignSystem.Colors.info,
-                title: "AI Time",
-                value: GenerationStats.formatDuration(stats.duration),
-                unit: nil
-            )
+        let accent = SortyDesignSystem.Colors.resolvedAccent
+        let columns = Array(repeating: GridItem(.flexible(minimum: 10, maximum: .infinity), spacing: 12), count: 4)
+        let items: [NerdStatGridItem] = [
+            .init("clock.fill", SortyDesignSystem.Colors.info, "AI Time", GenerationStats.formatDuration(stats.duration)),
+            .init("bolt.fill", accent, "Throughput", String(format: "%.1f", stats.tps), "tok/s"),
+            .init("timer", SortyDesignSystem.Colors.success, "TTFT", GenerationStats.formatDuration(stats.ttft)),
+            stats.promptTokens.map { .init("text.alignleft", accent, "Prompt", GenerationStats.formatCount($0), "tok") },
+            .init("text.bubble", accent, "Response", GenerationStats.formatCount(stats.responseTokens), "tok"),
+            stats.totalContextTokens.map { .init("sum", accent, "Context", GenerationStats.formatCount($0), "tok") },
+            stats.filesScanned.map { .init("doc.text.magnifyingglass", accent, "Files Reviewed", GenerationStats.formatCount($0), "files") },
+            stats.formattedTotalFileSize.map { .init("internaldrive", accent, "Data Volume", $0) },
+            stats.scanDuration.map { .init("stopwatch", accent, "Scan Duration", GenerationStats.formatDuration($0)) },
+            stats.hasBillableCost ? .init("dollarsign.circle", SortyDesignSystem.Colors.success, "Estimated Cost", GenerationStats.formatCost(stats.computedCost)) : nil,
+            (stats.duplicatesFound ?? 0) > 0 ? .init("doc.on.doc", SortyDesignSystem.Colors.error, "Duplicates", GenerationStats.formatCount(stats.duplicatesFound!), "files") : nil,
+            (stats.retryCount ?? 0) > 0 ? .init("arrow.clockwise", accent, "Retries", GenerationStats.formatCount(stats.retryCount!)) : nil,
+            stats.estimatedTimeSaved > 0 ? .init("sparkles", SortyDesignSystem.Colors.warning, "Est. Time Saved", GenerationStats.formatDuration(stats.estimatedTimeSaved)) : nil,
+            stats.provider.map { .init("network", .secondary, "Provider", $0) },
+            .init("cpu", .primary, "Model", stats.model),
+        ].compactMap { $0 }
 
-            NerdStatPillExpanded(
-                icon: "bolt.fill",
-                color: SortyDesignSystem.Colors.resolvedAccent,
-                title: "Throughput",
-                value: String(format: "%.1f", stats.tps),
-                unit: "tok/s"
-            )
-            
-            NerdStatPillExpanded(
-                icon: "timer",
-                color: SortyDesignSystem.Colors.success,
-                title: "TTFT",
-                value: GenerationStats.formatDuration(stats.ttft),
-                unit: nil
-            )
-
-            if let promptTokens = stats.promptTokens {
-                NerdStatPillExpanded(
-                    icon: "text.alignleft",
-                    color: SortyDesignSystem.Colors.resolvedAccent,
-                    title: "Prompt",
-                    value: GenerationStats.formatCount(promptTokens),
-                    unit: "tok"
-                )
-            }
-
-            NerdStatPillExpanded(
-                icon: "text.bubble",
-                color: SortyDesignSystem.Colors.resolvedAccent,
-                title: "Response",
-                value: GenerationStats.formatCount(stats.responseTokens),
-                unit: "tok"
-            )
-
-            if let totalContextTokens = stats.totalContextTokens {
-                NerdStatPillExpanded(
-                    icon: "sum",
-                    color: SortyDesignSystem.Colors.resolvedAccent,
-                    title: "Context",
-                    value: GenerationStats.formatCount(totalContextTokens),
-                    unit: "tok"
-                )
-            }
-
-            if let filesScanned = stats.filesScanned {
-                NerdStatPillExpanded(
-                    icon: "doc.text.magnifyingglass",
-                    color: SortyDesignSystem.Colors.resolvedAccent,
-                    title: "Files Reviewed",
-                    value: GenerationStats.formatCount(filesScanned),
-                    unit: "files"
-                )
-            }
-
-            if let totalFileSize = stats.formattedTotalFileSize {
-                NerdStatPillExpanded(
-                    icon: "internaldrive",
-                    color: SortyDesignSystem.Colors.resolvedAccent,
-                    title: "Data Volume",
-                    value: totalFileSize,
-                    unit: nil
-                )
-            }
-
-            if let scanDuration = stats.scanDuration {
-                NerdStatPillExpanded(
-                    icon: "stopwatch",
-                    color: SortyDesignSystem.Colors.resolvedAccent,
-                    title: "Scan Duration",
-                    value: GenerationStats.formatDuration(scanDuration),
-                    unit: nil
-                )
-            }
-
-            if stats.hasBillableCost {
-                NerdStatPillExpanded(
-                    icon: "dollarsign.circle",
-                    color: SortyDesignSystem.Colors.success,
-                    title: "Estimated Cost",
-                    value: GenerationStats.formatCost(stats.computedCost),
-                    unit: nil
-                )
-            }
-
-            if let duplicatesFound = stats.duplicatesFound, duplicatesFound > 0 {
-                NerdStatPillExpanded(
-                    icon: "doc.on.doc",
-                    color: SortyDesignSystem.Colors.error,
-                    title: "Duplicates",
-                    value: GenerationStats.formatCount(duplicatesFound),
-                    unit: "files"
-                )
-            }
-
-            if let retryCount = stats.retryCount, retryCount > 0 {
-                NerdStatPillExpanded(
-                    icon: "arrow.clockwise",
-                    color: SortyDesignSystem.Colors.resolvedAccent,
-                    title: "Retries",
-                    value: GenerationStats.formatCount(retryCount),
-                    unit: nil
-                )
-            }
-
-            if stats.estimatedTimeSaved > 0 {
-                NerdStatPillExpanded(
-                    icon: "sparkles",
-                    color: SortyDesignSystem.Colors.warning,
-                    title: "Est. Time Saved",
-                    value: GenerationStats.formatDuration(stats.estimatedTimeSaved),
-                    unit: nil
-                )
-            }
-
-            if let provider = stats.provider {
-                NerdStatPillExpanded(
-                    icon: "network",
-                    color: .secondary,
-                    title: "Provider",
-                    value: provider,
-                    unit: nil
-                )
-            }
-            
-            NerdStatPillExpanded(
-                icon: "cpu",
-                color: .primary,
-                title: "Model",
-                value: stats.model,
-                unit: nil
-            )
-        }
+        return NerdStatGrid(columns: columns, spacing: 12, items: items)
     }
 }
 

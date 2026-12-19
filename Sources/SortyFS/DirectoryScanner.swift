@@ -194,27 +194,11 @@ package actor DirectoryScanner {
         exclusionMatcher: ExclusionMatcher? = nil,
         protectsProjectFolders: Bool = false
     ) async throws -> [FileItem] {
-        guard !isScanning else {
-            throw ScannerError.alreadyScanning
-        }
-
-        isScanning = true
-        scannedCount = 0
-        cloudPlaceholdersSkipped = 0
-        symlinksSkipped = 0
-        isPaused = false
-        lastScanWasDegraded = false
-        degradationReason = nil
+        try beginScanSession(validating: url, fileManager: FileManager.default)
         deepScanAnalyzedCount = 0
         lastProtectedProjectFolders = []
         cloudOnlyFilesKept = 0
         lastCloudOnlyFileCount = 0
-
-        // Lazy initialization of memory pressure monitoring
-        if !isMonitoringSetup {
-            setupMemoryPressureMonitoring()
-            isMonitoringSetup = true
-        }
 
         defer {
             isScanning = false
@@ -223,21 +207,6 @@ package actor DirectoryScanner {
 
         var files: [FileItem] = []
         let fileManager = FileManager.default
-
-        guard url.isFileURL else {
-            throw ScannerError.invalidURL
-        }
-
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-            throw ScannerError.pathNotFound
-        }
-        guard isDirectory.boolValue else {
-            throw ScannerError.notDirectory
-        }
-        guard fileManager.isReadableFile(atPath: url.path) else {
-            throw ScannerError.pathNotReadable
-        }
         let rootFinderLabelNumber = try? url.resourceValues(
             forKeys: [.labelNumberKey]
         ).labelNumber
@@ -277,20 +246,8 @@ package actor DirectoryScanner {
         return files
     }
 
-    /// Builds a low-memory inventory specifically for duplicate detection.
-    ///
-    /// The first pass records only file-size frequencies and retains a complete
-    /// semantic inventory while it remains safely bounded. Large directories
-    /// use a second metadata-only pass that materializes only files whose sizes
-    /// occur more than once, so unique files never enter the hashing pipeline.
-    package func scanDirectoryForDuplicates(
-        at url: URL,
-        settings: DuplicateSettings,
-        includeHidden: Bool = false,
-        skipCloudPlaceholders: Bool = true,
-        semanticFileLimit: Int? = nil,
-        progressHandler: (@MainActor @Sendable (_ scanned: Int, _ stage: String) -> Void)? = nil
-    ) async throws -> DuplicateScanInventory {
+    /// Validates `url` as a readable directory and resets per-scan counters.
+    private func beginScanSession(validating url: URL, fileManager: FileManager) throws {
         guard !isScanning else {
             throw ScannerError.alreadyScanning
         }
@@ -308,25 +265,43 @@ package actor DirectoryScanner {
             isMonitoringSetup = true
         }
 
+        do {
+            guard url.isFileURL else { throw ScannerError.invalidURL }
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
+                throw ScannerError.pathNotFound
+            }
+            guard isDirectory.boolValue else { throw ScannerError.notDirectory }
+            guard fileManager.isReadableFile(atPath: url.path) else {
+                throw ScannerError.pathNotReadable
+            }
+        } catch {
+            isScanning = false
+            pauseTimeoutTask?.cancel()
+            throw error
+        }
+    }
+
+    /// Builds a low-memory inventory specifically for duplicate detection.
+    ///
+    /// The first pass records only file-size frequencies and retains a complete
+    /// semantic inventory while it remains safely bounded. Large directories
+    /// use a second metadata-only pass that materializes only files whose sizes
+    /// occur more than once, so unique files never enter the hashing pipeline.
+    package func scanDirectoryForDuplicates(
+        at url: URL,
+        settings: DuplicateSettings,
+        includeHidden: Bool = false,
+        skipCloudPlaceholders: Bool = true,
+        semanticFileLimit: Int? = nil,
+        progressHandler: (@MainActor @Sendable (_ scanned: Int, _ stage: String) -> Void)? = nil
+    ) async throws -> DuplicateScanInventory {
+        let fileManager = FileManager.default
+        try beginScanSession(validating: url, fileManager: fileManager)
+
         defer {
             isScanning = false
             pauseTimeoutTask?.cancel()
-        }
-
-        let fileManager = FileManager.default
-        guard url.isFileURL else {
-            throw ScannerError.invalidURL
-        }
-
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-            throw ScannerError.pathNotFound
-        }
-        guard isDirectory.boolValue else {
-            throw ScannerError.notDirectory
-        }
-        guard fileManager.isReadableFile(atPath: url.path) else {
-            throw ScannerError.pathNotReadable
         }
 
         await checkMemoryPressure()

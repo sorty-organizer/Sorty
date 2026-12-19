@@ -19,7 +19,7 @@ package struct OnboardingScreenBackdropBlurPresenter: NSViewRepresentable {
     }
 
     package func makeNSView(context: Context) -> NSView {
-        let view = ScreenTrackingView()
+        let view = OnboardingScreenTrackingView()
         view.onWindowChanged = { window in
             context.coordinator.attach(to: window)
         }
@@ -50,81 +50,17 @@ package struct OnboardingScreenBackdropBlurPresenter: NSViewRepresentable {
 
         func attach(to window: NSWindow?) {
             // Window notifications handle geometry changes; ordinary view updates must not re-order the screen panel.
-            guard hostWindow !== window else { return }
-
-            removeObservers()
-            pendingDismissal?.cancel()
-            pendingDismissal = nil
-            isHostClosing = false
-            hostWindow = window
-
-            guard let window else {
-                dismissPanel()
-                return
-            }
-
-            if panel == nil {
-                panel = makeBackdropPanel()
-            }
-
-            let center = NotificationCenter.default
-            observers = [
-                center.addMainActorObserver(forName: NSWindow.didMoveNotification, object: window) { [weak self] in
-                    self?.updatePanelFrame()
-                },
-                center.addMainActorObserver(forName: NSWindow.didResizeNotification, object: window) { [weak self] in
-                    self?.updatePanelFrame()
-                },
-                center.addMainActorObserver(forName: NSWindow.didChangeScreenNotification, object: window) { [weak self] in
-                    self?.updatePanelFrame()
-                },
-                center.addMainActorObserver(forName: NSWindow.willEnterFullScreenNotification, object: window) { [weak self] in
-                    self?.hidePanelImmediately()
-                },
-                center.addMainActorObserver(forName: NSWindow.didExitFullScreenNotification, object: window) { [weak self] in
-                    self?.updatePanelFrame()
-                },
-                center.addMainActorObserver(forName: NSWindow.didMiniaturizeNotification, object: window) { [weak self] in
-                    self?.hidePanelImmediately()
-                },
-                center.addMainActorObserver(forName: NSWindow.didDeminiaturizeNotification, object: window) { [weak self] in
-                    self?.updatePanelFrame()
-                },
-                center.addMainActorObserver(forName: NSWindow.willCloseNotification, object: window) { [weak self] in
-                    self?.hostWillClose()
-                },
-                center.addMainActorObserver(forName: NSApplication.didResignActiveNotification, object: nil) { [weak self] in
-                    self?.hidePanelImmediately()
-                },
-                center.addMainActorObserver(forName: NSApplication.didBecomeActiveNotification, object: nil) { [weak self] in
-                    self?.updatePanelFrame()
-                }
-            ]
-
-            updatePanelFrame()
+            attachHostWindow(
+                window,
+                includeResize: true,
+                makePanel: { makeBackdropPanel() },
+                onGeometryChange: { [weak self] in self?.updatePanelFrame() },
+                onReveal: { [weak self] in self?.updatePanelFrame() }
+            )
         }
 
         private func makeBackdropPanel() -> NSPanel {
-            let panel = NSPanel(
-                contentRect: .zero,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.isOpaque = false
-            panel.hasShadow = false
-            panel.ignoresMouseEvents = true
-            panel.hidesOnDeactivate = true
-            panel.isReleasedWhenClosed = false
-            panel.level = .normal
-            panel.alphaValue = 0
-            panel.collectionBehavior = [
-                .canJoinAllSpaces,
-                .fullScreenAuxiliary,
-                .ignoresCycle,
-                .stationary
-            ]
-
+            let panel = makeOverlayPanel()
             // AppKit NSPanel cannot use the SwiftUI `systemLiquidGlassBackground`
             // modifier, so the fullscreen panel uses an AppKit behind-window
             // material directly.
@@ -168,16 +104,6 @@ package struct OnboardingScreenBackdropBlurPresenter: NSViewRepresentable {
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 panel.animator().alphaValue = opacity
             }
-        }
-
-    }
-
-    final class ScreenTrackingView: NSView {
-        var onWindowChanged: ((NSWindow?) -> Void)?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            onWindowChanged?(window)
         }
     }
 }

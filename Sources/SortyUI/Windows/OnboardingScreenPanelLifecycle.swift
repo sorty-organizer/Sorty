@@ -61,4 +61,83 @@ package class OnboardingScreenPanelLifecycle {
         observers.removeAll()
     }
 
+    package final func makeOverlayPanel(clearBackground: Bool = false) -> NSPanel {
+        let panel = NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        if clearBackground {
+            panel.backgroundColor = .clear
+        }
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = true
+        panel.isReleasedWhenClosed = false
+        panel.level = .normal
+        panel.alphaValue = 0
+        panel.collectionBehavior = [
+            .canJoinAllSpaces,
+            .fullScreenAuxiliary,
+            .ignoresCycle,
+            .stationary
+        ]
+        return panel
+    }
+
+    package final func attachHostWindow(
+        _ window: NSWindow?,
+        includeResize: Bool = false,
+        makePanel: () -> NSPanel,
+        onGeometryChange: @escaping @MainActor () -> Void,
+        onReveal: @escaping @MainActor () -> Void
+    ) {
+        guard hostWindow !== window else { return }
+
+        removeObservers()
+        pendingDismissal?.cancel()
+        pendingDismissal = nil
+        isHostClosing = false
+        hostWindow = window
+
+        guard let window else {
+            dismissPanel()
+            return
+        }
+
+        if panel == nil {
+            panel = makePanel()
+        }
+
+        let center = NotificationCenter.default
+        var installed: [NSObjectProtocol] = [
+            center.addMainActorObserver(forName: NSWindow.didMoveNotification, object: window) { onGeometryChange() },
+            center.addMainActorObserver(forName: NSWindow.didChangeScreenNotification, object: window) { onGeometryChange() },
+            center.addMainActorObserver(forName: NSWindow.willEnterFullScreenNotification, object: window) { [weak self] in self?.hidePanelImmediately() },
+            center.addMainActorObserver(forName: NSWindow.didExitFullScreenNotification, object: window) { onReveal() },
+            center.addMainActorObserver(forName: NSWindow.didMiniaturizeNotification, object: window) { [weak self] in self?.hidePanelImmediately() },
+            center.addMainActorObserver(forName: NSWindow.didDeminiaturizeNotification, object: window) { onReveal() },
+            center.addMainActorObserver(forName: NSWindow.willCloseNotification, object: window) { [weak self] in self?.hostWillClose() },
+            center.addMainActorObserver(forName: NSApplication.didResignActiveNotification, object: nil) { [weak self] in self?.hidePanelImmediately() },
+            center.addMainActorObserver(forName: NSApplication.didBecomeActiveNotification, object: nil) { onReveal() }
+        ]
+        if includeResize {
+            installed.append(
+                center.addMainActorObserver(forName: NSWindow.didResizeNotification, object: window) { onGeometryChange() }
+            )
+        }
+        observers = installed
+        onReveal()
+    }
+}
+
+final class OnboardingScreenTrackingView: NSView {
+    var onWindowChanged: ((NSWindow?) -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        onWindowChanged?(window)
+    }
 }
