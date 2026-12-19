@@ -106,7 +106,7 @@ jobs:
           CORES=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
           SORTY_BUILD_DIR="$GITHUB_WORKSPACE/.build" SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests \
             swift build --build-tests \
-            -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only \
+            -debug-info-format none \
             -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" \
             -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" \
             --disable-index-store --disable-sandbox -j "$CORES"
@@ -133,7 +133,7 @@ jobs:
           SKIP_COMPILE: "true"
           SKIP_GIT_INJECT: "true"
           BUILD_CONFIG: "debug"
-          BUILD_FLAGS: "--disable-index-store -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only -Xswiftc -module-cache-path -Xswiftc ${{ github.workspace }}/.build/ModuleCache -Xcc -fmodules-cache-path=${{ github.workspace }}/.build/ModuleCache"
+          BUILD_FLAGS: "--disable-index-store -debug-info-format none -Xswiftc -module-cache-path -Xswiftc ${{ github.workspace }}/.build/ModuleCache -Xcc -fmodules-cache-path=${{ github.workspace }}/.build/ModuleCache"
           APP_ICON_VARIANT: "ci"
           ENABLE_ADHOC_SIGNING: "false"
           ENABLE_SPARKLE_SIGNING: "false"
@@ -145,7 +145,7 @@ jobs:
 
           (
             SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests \
-              swift test -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only \
+              swift test -debug-info-format none \
               -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" \
               -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" \
               --disable-index-store --disable-sandbox --parallel --num-workers "$CORES" --skip-build -j "$CORES" \

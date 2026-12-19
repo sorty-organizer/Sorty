@@ -23,7 +23,7 @@ if isHotReloadBuild {
 var sortyAppSwiftSettings: [SwiftSetting] = [
     .define("DEBUG", .when(configuration: .debug)),
     .unsafeFlags(["-enable-batch-mode"], .when(configuration: .debug)),
-    .unsafeFlags(["-whole-module-optimization"], .when(configuration: .release))
+    .unsafeFlags(["-enable-batch-mode", "-Osize", "-gline-tables-only"], .when(configuration: .release))
 ]
 var sortyLibSwiftSettings = sortyAppSwiftSettings + [
     .unsafeFlags(["-strict-concurrency=minimal"])
@@ -231,7 +231,29 @@ var packageTargets: [Target] = [
         swiftSettings: sortyLibSwiftSettings
     )
 ]
+var packageDependencies: [Package.Dependency] = [
+    // Upstream Permiso currently targets macOS 26, so Sorty vendors a local
+    // package variant that preserves the same overlay UI on macOS 15.
+    .package(path: "Packages/Permiso"),
+    // Beam 0.1.0 is vendored so its shader loader can resolve SwiftPM
+    // resources from a signed macOS app's Contents/Resources directory.
+    .package(path: "Packages/Beam"),
+    .package(
+        url: "https://github.com/PostHog/posthog-ios.git",
+        exact: "3.93.6"
+    ),
+    // Expose only the pinned Sentry binary we link, avoiding downloads of
+    // six unused variants from the upstream package manifest.
+    .package(path: "Packages/sentry-cocoa"),
+    // Exact on purpose: Release resolves through xcodebuild, whose lockfile is
+    // gitignored, so a range would ship whatever Sparkle is newest that day.
+    // Upgrade deliberately and test an installed update.
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0")
+]
+
 if isHotReloadBuild {
+    // Pinned InjectionLite sources with Sorty's reentrant-save protection.
+    packageDependencies.append(.package(path: "Packages/InjectionLite"))
     packageProducts.append(
         .executable(
             name: "SortyHotReloadPreparer",
@@ -254,26 +276,6 @@ let package = Package(
         .macOS(.v15)
     ],
     products: packageProducts,
-    dependencies: [
-        // Upstream Permiso currently targets macOS 26, so Sorty vendors a local
-        // package variant that preserves the same overlay UI on macOS 15.
-        .package(path: "Packages/Permiso"),
-        // Beam 0.1.0 is vendored so its shader loader can resolve SwiftPM
-        // resources from a signed macOS app's Contents/Resources directory.
-        .package(path: "Packages/Beam"),
-        .package(
-            url: "https://github.com/PostHog/posthog-ios.git",
-            exact: "3.93.6"
-        ),
-        // Expose only the pinned Sentry binary we link, avoiding downloads of
-        // six unused variants from the upstream package manifest.
-        .package(path: "Packages/sentry-cocoa"),
-        // Pinned InjectionLite sources with Sorty's reentrant-save protection.
-        .package(path: "Packages/InjectionLite"),
-        // Exact on purpose: Release resolves through xcodebuild, whose lockfile is
-        // gitignored, so a range would ship whatever Sparkle is newest that day.
-        // Upgrade deliberately and test an installed update.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0")
-    ],
+    dependencies: packageDependencies,
     targets: packageTargets
 )

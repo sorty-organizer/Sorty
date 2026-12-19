@@ -40,7 +40,7 @@ runs:
         case "$KIND" in spm-tests|xcode-release) ;; *) exit 1 ;; esac
         # Absolute paths are part of compiler commands and incremental databases.
         WORKSPACE_KEY=$(printf '%s' "$GITHUB_WORKSPACE" | shasum -a 256 | cut -c1-16)
-        BASE="$RUNNER_OS-$RUNNER_ARCH-$KIND-v7-$TOOLCHAIN-$WORKSPACE_KEY"
+        BASE="$RUNNER_OS-$RUNNER_ARCH-$KIND-v8-$TOOLCHAIN-$WORKSPACE_KEY"
         echo "dependency-hash=$DEPENDENCIES" >> "$GITHUB_OUTPUT"
         echo "prefix=$BASE" >> "$GITHUB_OUTPUT"
         echo "dependencies=$BASE-deps-$DEPENDENCIES" >> "$GITHUB_OUTPUT"
@@ -94,47 +94,6 @@ runs:
           ${{ steps.keys.outputs.prefix }}-products-${{ steps.keys.outputs.dependency-hash }}-${{ github.sha }}-
           ${{ steps.keys.outputs.prefix }}-products-${{ steps.keys.outputs.dependency-hash }}-
           ${{ steps.keys.outputs.prefix }}-products-
-
-    - name: Seed compiler outputs from the previous full snapshot
-      id: legacy
-      if: steps.products.outputs.cache-matched-key == ''
-      uses: actions/cache/restore@v6
-      with:
-        path: |
-          .build
-          !.build/checkouts
-          !.build/repositories
-          !.build/artifacts
-          !.build/DerivedData/SourcePackages
-          !.build/CompilationCache.noindex
-          !.build/**/index
-          !.build/**/Index.noindex
-          !.build/logs
-          !.build/**/*.log
-          !.build/.lock
-          !.build/.sorty-cache/cold
-        key: ${{ steps.keys.outputs.prefix }}-outputs-${{ steps.keys.outputs.dependency-hash }}-${{ github.sha }}-${{ github.job }}
-        restore-keys: |
-          ${{ steps.keys.outputs.prefix }}-outputs-${{ steps.keys.outputs.dependency-hash }}-${{ github.sha }}-
-          ${{ steps.keys.outputs.prefix }}-outputs-${{ steps.keys.outputs.dependency-hash }}-
-          ${{ steps.keys.outputs.prefix }}-outputs-
-
-    # Migrate existing v6 snapshots once rather than forcing a cold compile.
-    # These paths must match the old cache action's path/version exactly.
-    - name: Seed new layers from the previous cache
-      if: steps.products.outputs.cache-matched-key == '' && steps.legacy.outputs.cache-matched-key == ''
-      uses: actions/cache/restore@v6
-      with:
-        path: |
-          .build
-          !.build/**/index
-          !.build/**/Index.noindex
-          !.build/logs
-          !.build/**/*.log
-        key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.kind }}-v6-${{ inputs.toolchain }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/**/Package.swift') }}-${{ github.sha }}
-        restore-keys: |
-          ${{ runner.os }}-${{ runner.arch }}-${{ inputs.kind }}-v6-${{ inputs.toolchain }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/**/Package.swift') }}-
-          ${{ runner.os }}-${{ runner.arch }}-${{ inputs.kind }}-v6-${{ inputs.toolchain }}-
 
     - name: Restore Xcode compilation results
       id: compilation

@@ -1,33 +1,6 @@
 {
-  "originHash" : "80ae700bc25f30d893dd0523c117f77d52f22d0c2758a6089883a1cc06cccdd0",
+  "originHash" : "5d8b373853f6912c0c243e9ffb1bd02f896a6ecd8b9ddfb8b415293f4980fef9",
   "pins" : [
-    {
-      "identity" : "dlkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/johnno1962/DLKit",
-      "state" : {
-        "revision" : "018d2895322c4d619de4474f991dfa9405bbac38",
-        "version" : "3.6.0"
-      }
-    },
-    {
-      "identity" : "fishhook",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/johnno1962/fishhook",
-      "state" : {
-        "revision" : "51b4b873fb03072921337fc4b86a45e2fb24556e",
-        "version" : "1.2.2"
-      }
-    },
-    {
-      "identity" : "popen",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/johnno1962/Popen",
-      "state" : {
-        "revision" : "038db824a3c72b88199de2c55884b9d81486ec12",
-        "version" : "2.2.2"
-      }
-    },
     {
       "identity" : "posthog-ios",
       "kind" : "remoteSourceControl",
@@ -44,15 +17,6 @@
       "state" : {
         "revision" : "eef1a539a373c1f1a320624b1130fc5de7b2e100",
         "version" : "2.10.0"
-      }
-    },
-    {
-      "identity" : "swiftregex5",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/johnno1962/SwiftRegex5",
-      "state" : {
-        "revision" : "84c3fa9a180b2c02e65e9a61287445b0482a5efe",
-        "version" : "6.3.0"
       }
     }
   ],
