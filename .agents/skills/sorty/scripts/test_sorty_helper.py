@@ -190,11 +190,12 @@ class SortyHelperTests(unittest.TestCase):
                     {"source": source_name, "destination": moved},
                     {"source": "sample.txt", "destination": f"{parent}/sample.txt"},
                 ])
+                state = self.state / source_name
                 with self.assertRaisesRegex(sorty_helper.SortyError, "destination.*symlinked parent"):
-                    sorty_helper.apply_plan(plan, self.state)
+                    sorty_helper.apply_plan(plan, state)
                 self.assertTrue(payload.exists())
                 self.assertEqual(list(outside.iterdir()), [])
-                journal = max((self.state / "journals").glob("*.jsonl"), key=lambda p: p.stat().st_mtime_ns)
+                journal, = (state / "journals").glob("*.jsonl")
                 self.assertEqual(sorty_helper.rollback(journal)["status"], "completed")
                 self.assertTrue(source.exists())
                 payload.unlink()
