@@ -38,10 +38,8 @@ jobs:
       - name: Run Gitleaks
         run: gitleaks detect --source . --verbose
 
-      - name: Run standalone security and cache regressions
-        run: |
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .agents/skills/sorty/scripts -p 'test_sorty_*.py'
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*cache.py'
+      - name: Run standalone file-operation security regressions
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .agents/skills/sorty/scripts -p 'test_sorty_*.py'
 
   # Single macOS runner: compile app + tests once, then run tests, app assembly, and fuzzing concurrently.
   build-and-test:
@@ -107,7 +105,7 @@ jobs:
           set -o pipefail
           CORES=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
           SORTY_BUILD_DIR="$GITHUB_WORKSPACE/.build" SORTY_VERBOSE=true ./scripts/swift_retry.sh ci_tests \
-            swift build --product Sorty --build-tests \
+            swift build --build-tests \
             -debug-info-format none -Xswiftc -gline-tables-only -Xcc -gline-tables-only \
             -Xswiftc -module-cache-path -Xswiftc "$GITHUB_WORKSPACE/.build/ModuleCache" \
             -Xcc "-fmodules-cache-path=$GITHUB_WORKSPACE/.build/ModuleCache" \
@@ -161,6 +159,7 @@ jobs:
           app_pid=$!
 
           (
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*cache.py' > cache_test_output.log 2>&1
             bash scripts/fuzz.sh --seed 357813081177 --iterations 20000 > fuzz_output.log 2>&1
           ) &
           fuzz_pid=$!

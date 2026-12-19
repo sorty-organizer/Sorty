@@ -157,7 +157,8 @@ jobs:
           grep -q '<h2>Fixed</h2>' releases/release-notes.html
           python3 .github/scripts/verify-release-candidate.py \
             releases Info.plist "$VERSION" "${MINIMUM_PUBLISHED_BUILD}"
-          tar -tzf artifacts/symbols/release-symbols.tar.gz | grep -q '/Contents/Resources/DWARF/'
+          tar -tzf artifacts/symbols/release-symbols.tar.gz > "$RUNNER_TEMP/symbols.list"
+          grep -q '/Contents/Resources/DWARF/' "$RUNNER_TEMP/symbols.list"
 
       - name: Create tag
         if: inputs.validate_only != true
