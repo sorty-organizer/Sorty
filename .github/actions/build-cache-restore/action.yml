@@ -40,7 +40,7 @@ runs:
         case "$KIND" in spm-tests|xcode-release) ;; *) exit 1 ;; esac
         # Absolute paths are part of compiler commands and incremental databases.
         WORKSPACE_KEY=$(printf '%s' "$GITHUB_WORKSPACE" | shasum -a 256 | cut -c1-16)
-        BASE="$RUNNER_OS-$RUNNER_ARCH-$KIND-v8-$TOOLCHAIN-$WORKSPACE_KEY"
+        BASE="$RUNNER_OS-$RUNNER_ARCH-$KIND-v9-$TOOLCHAIN-$WORKSPACE_KEY"
         echo "dependency-hash=$DEPENDENCIES" >> "$GITHUB_OUTPUT"
         echo "prefix=$BASE" >> "$GITHUB_OUTPUT"
         echo "dependencies=$BASE-deps-$DEPENDENCIES" >> "$GITHUB_OUTPUT"

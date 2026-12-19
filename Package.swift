@@ -23,7 +23,7 @@ if isHotReloadBuild {
 var sortyAppSwiftSettings: [SwiftSetting] = [
     .define("DEBUG", .when(configuration: .debug)),
     .unsafeFlags(["-enable-batch-mode"], .when(configuration: .debug)),
-    .unsafeFlags(["-enable-batch-mode", "-Osize", "-gline-tables-only"], .when(configuration: .release))
+    .unsafeFlags(["-no-whole-module-optimization", "-enable-batch-mode", "-Osize", "-gline-tables-only"], .when(configuration: .release))
 ]
 var sortyLibSwiftSettings = sortyAppSwiftSettings + [
     .unsafeFlags(["-strict-concurrency=minimal"])
