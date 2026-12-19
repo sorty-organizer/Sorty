@@ -45,7 +45,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ inputs.reuse_test_run && '0' || '1' }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Validate reused test run
@@ -127,8 +127,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -202,8 +200,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -349,7 +345,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ inputs.validate_only && '1' || '0' }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download universal artifacts
@@ -426,16 +422,6 @@ jobs:
           chmod +x scripts/smoke_test_app_launch.sh
           scripts/smoke_test_app_launch.sh releases/Sorty.zip
 
-      - name: Package installer DMG
-        run: bash scripts/package-dmg.sh
-
-      - name: Upload installer DMG
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-dmg
-          path: releases/Sorty.dmg
-          if-no-files-found: error
-
       - name: Generate release notes
         run: |
           python3 scripts/generate_sparkle_release_notes.py \
@@ -469,14 +455,29 @@ jobs:
           done <<< "$TAGS"
           echo "APPCAST_DELTA_BASE_DIR=$BASE_DIR" >> "$GITHUB_ENV"
 
-      - name: Generate Appcast
+      - name: Generate appcast and package installer
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           APPCAST_FILE_OVERRIDE: releases/appcast-v2.xml
           APPCAST_RELEASE_NOTES_URL: https://github.com/${{ github.repository }}/releases/download/v${{ needs.prepare-release.outputs.version }}/release-notes.html
         run: |
           chmod +x ./scripts/generate_appcast_ci.sh
-          ZIP_NAME_OVERRIDE="Sorty.zip" ./scripts/generate_appcast_ci.sh
+          # Both tasks only read the signed app. Keep signing credentials
+          # out of the installer and its Python dependencies.
+          env -u SPARKLE_PRIVATE_KEY bash scripts/package-dmg.sh &
+          dmg_pid=$!
+          status=0
+          ZIP_NAME_OVERRIDE="Sorty.zip" ./scripts/generate_appcast_ci.sh || status=$?
+          wait "$dmg_pid" || status=$?
+          exit "$status"
+
+      - name: Upload installer DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dmg
+          path: releases/Sorty.dmg
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Validate Sparkle Update System
         id: sparkle
@@ -653,7 +654,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ inputs.validate_only && '1' || '0' }}
       - uses: actions/download-artifact@v8
         with:
           name: release-symbols

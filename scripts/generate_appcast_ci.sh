@@ -1,5 +1,5 @@
 #!/bin/bash
-# Generate a signed Sparkle ZIP enclosure and an optional delta in CI.
+# Generate a signed Sparkle ZIP enclosure and optional deltas in CI.
 # Usage: ./scripts/generate_appcast_ci.sh
 # Requires: SPARKLE_PRIVATE_KEY environment variable (Sparkle private key from generate_keys)
 
@@ -137,14 +137,35 @@ EOF
 APPCAST_DELTAS_XML=""
 if [ -n "${APPCAST_DELTA_BASE_DIR:-}" ]; then
     DELTA_ENCLOSURES=""
+    # One worker per stable base (at most three). Collect in source order
+    # so completion timing never changes the feed or mixes XML fragments.
+    results=$(mktemp -d)
+    trap 'rm -rf "$results"' EXIT
+    workers=()
+    bases=()
+    collect_deltas() {
+        local i enclosure
+        for i in "${!workers[@]}"; do
+            if wait "${workers[$i]}"; then
+                enclosure=$(cat "$results/$i")
+                DELTA_ENCLOSURES+="$enclosure"$'\n'
+            else
+                log_warning "No usable delta from $(basename "$(dirname "${bases[$i]}")"). That build can use the signed ZIP."
+            fi
+        done
+        workers=()
+        bases=()
+    }
     for base_zip in "$APPCAST_DELTA_BASE_DIR"/*/Sorty.zip; do
         [ -f "$base_zip" ] || continue
-        if enclosure=$(generate_delta "$base_zip"); then
-            DELTA_ENCLOSURES+="$enclosure"$'\n'
-        else
-            log_warning "No usable delta from $(basename "$(dirname "$base_zip")"). That build can use the signed ZIP."
+        generate_delta "$base_zip" > "$results/${#workers[@]}" &
+        workers+=("$!")
+        bases+=("$base_zip")
+        if [ "${#workers[@]}" -eq 3 ]; then
+            collect_deltas
         fi
     done
+    collect_deltas
     if [ -n "$DELTA_ENCLOSURES" ]; then
         APPCAST_DELTAS_XML=$(printf '      <sparkle:deltas>\n%s      </sparkle:deltas>' "$DELTA_ENCLOSURES")
     fi
