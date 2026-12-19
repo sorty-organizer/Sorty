@@ -892,26 +892,18 @@ public final class ReliabilityManager {
         // stay local; only fixed causes and valid HTTP status codes are reported.
         if let aiError = error as? AIClientError {
             switch aiError {
-            case .missingAPIURL:
-                return .init(category: "configuration", cause: "missing_api_url")
-            case .missingAPIKey:
-                return .init(category: "authentication", cause: "missing_api_key")
-            case .invalidURL:
-                return .init(category: "configuration", cause: "invalid_api_url")
-            case .invalidResponse:
-                return .init(category: "validation", cause: "invalid_response")
-            case .invalidResponseFormat:
-                return .init(category: "validation", cause: "invalid_response_format")
-            case .jsonDecodingError:
-                return .init(category: "validation", cause: "json_decoding_failed")
-            case .internetAccessBlocked:
-                return .init(category: "network", cause: "privacy_mode_blocked")
+            case .missingAPIURL: return .init(category: "configuration", cause: "missing_api_url")
+            case .missingAPIKey: return .init(category: "authentication", cause: "missing_api_key")
+            case .invalidURL: return .init(category: "configuration", cause: "invalid_api_url")
+            case .invalidResponse: return .init(category: "validation", cause: "invalid_response")
+            case .invalidResponseFormat: return .init(category: "validation", cause: "invalid_response_format")
+            case .jsonDecodingError: return .init(category: "validation", cause: "json_decoding_failed")
+            case .internetAccessBlocked: return .init(category: "network", cause: "privacy_mode_blocked")
             case .networkError(let underlying):
                 let classification = classify(underlying)
-                if classification.category == "unknown" {
-                    return .init(category: "network", cause: "connection_failed")
-                }
-                return classification
+                return classification.category == "unknown"
+                    ? .init(category: "network", cause: "connection_failed")
+                    : classification
             case .cliExecutionFailed(let exitCode, _):
                 return .init(
                     category: exitCode == 127 ? "configuration" : "cli",
@@ -925,130 +917,85 @@ public final class ReliabilityManager {
             }
         }
         if let organizationError = error as? OrganizationError {
-            let category: String
-            let cause: String
-            switch organizationError {
-            case .clientNotConfigured: category = "configuration"; cause = "client_not_configured"
-            case .noCurrentPlan: category = "validation"; cause = "missing_plan"
-            case .planDirectoryMismatch: category = "validation"; cause = "plan_directory_mismatch"
-            case .fileMoveFailed: category = "filesystem"; cause = "file_move_failed"
-            case .cancelled: category = "cancellation"; cause = "cancelled"
-            case .revertAlreadyInProgress: category = "workflow"; cause = "revert_in_progress"
+            let pair: (String, String) = switch organizationError {
+            case .clientNotConfigured: ("configuration", "client_not_configured")
+            case .noCurrentPlan: ("validation", "missing_plan")
+            case .planDirectoryMismatch: ("validation", "plan_directory_mismatch")
+            case .fileMoveFailed: ("filesystem", "file_move_failed")
+            case .cancelled: ("cancellation", "cancelled")
+            case .revertAlreadyInProgress: ("workflow", "revert_in_progress")
             }
-            return .init(category: category, cause: cause)
+            return .init(category: pair.0, cause: pair.1)
         }
         if let learningsError = error as? LearningsFileError {
-            switch learningsError {
-            case .noEncryptionKey:
-                return .init(category: "authentication", cause: "learnings_key_unavailable")
-            case .keychainSaveFailed:
-                return .init(category: "authentication", cause: "learnings_key_save_failed")
-            case .keychainDeleteFailed:
-                return .init(category: "authentication", cause: "learnings_key_delete_failed")
-            case .encryptionFailed:
-                return .init(category: "validation", cause: "learnings_encryption_failed")
-            case .decryptionFailed:
-                return .init(category: "validation", cause: "learnings_decryption_failed")
-            case .corruptProfileQuarantined:
-                return .init(category: "validation", cause: "learnings_profile_quarantined")
+            let pair: (String, String) = switch learningsError {
+            case .noEncryptionKey: ("authentication", "learnings_key_unavailable")
+            case .keychainSaveFailed: ("authentication", "learnings_key_save_failed")
+            case .keychainDeleteFailed: ("authentication", "learnings_key_delete_failed")
+            case .encryptionFailed: ("validation", "learnings_encryption_failed")
+            case .decryptionFailed: ("validation", "learnings_decryption_failed")
+            case .corruptProfileQuarantined: ("validation", "learnings_profile_quarantined")
             }
+            return .init(category: pair.0, cause: pair.1)
         }
         if error is DecodingError {
             return .init(category: "validation", cause: "decoding_failed")
         }
-
         if let fileError = error as? FileSystemError {
-            let cause: String
-            switch fileError {
-            case .fileNotFound: cause = "file_not_found"
-            case .permissionDenied: cause = "access_denied"
-            case .diskFull: cause = "disk_full"
-            case .readOnlyFileSystem: cause = "read_only_filesystem"
-            case .quotaExceeded: cause = "quota_exceeded"
-            case .uniqueNameExhausted: cause = "unique_name_exhausted"
-            case .partialFailure: cause = "partial_failure"
-            case .partialApplyFailure: cause = "partial_apply_failure"
-            case .preValidationFailed: cause = "prevalidation_failed"
-            case .crossVolumeCopyVerificationFailed: cause = "copy_verification_failed"
-            case .destinationEscapesBaseDirectory: cause = "destination_outside_base"
+            let cause: String = switch fileError {
+            case .fileNotFound: "file_not_found"
+            case .permissionDenied: "access_denied"
+            case .diskFull: "disk_full"
+            case .readOnlyFileSystem: "read_only_filesystem"
+            case .quotaExceeded: "quota_exceeded"
+            case .uniqueNameExhausted: "unique_name_exhausted"
+            case .partialFailure: "partial_failure"
+            case .partialApplyFailure: "partial_apply_failure"
+            case .preValidationFailed: "prevalidation_failed"
+            case .crossVolumeCopyVerificationFailed: "copy_verification_failed"
+            case .destinationEscapesBaseDirectory: "destination_outside_base"
             }
             return .init(category: "filesystem", cause: cause)
+        }
+        if let catalogError = error as? ModelCatalogError {
+            let pair: (String, String) = switch catalogError {
+            case .invalidURL: ("configuration", "invalid_model_url")
+            case .fetchFailed: ("provider", "model_list_failed")
+            case .decodingFailed: ("validation", "invalid_model_list")
+            case .privacyModeBlocked: ("network", "privacy_mode_blocked")
+            case .unexpectedOllamaResponse: ("configuration", "not_ollama_server")
+            }
+            return .init(category: pair.0, cause: pair.1)
         }
 
         let nsError = error as NSError
         let description = nsError.localizedDescription.lowercased()
 
-        if let catalogError = error as? ModelCatalogError {
-            switch catalogError {
-            case .invalidURL:
-                return .init(category: "configuration", cause: "invalid_model_url")
-            case .fetchFailed:
-                return .init(category: "provider", cause: "model_list_failed")
-            case .decodingFailed:
-                return .init(category: "validation", cause: "invalid_model_list")
-            case .privacyModeBlocked:
-                return .init(category: "network", cause: "privacy_mode_blocked")
-            case .unexpectedOllamaResponse:
-                return .init(category: "configuration", cause: "not_ollama_server")
-            }
-        }
-
         if (nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorTimedOut)
-            || description.contains("timed out")
-            || description.contains("timeout")
-        {
+            || description.contains("timed out") || description.contains("timeout") {
             return .init(category: "network", cause: "timeout")
         }
         if nsError.domain == NSURLErrorDomain {
-            return .init(
-                category: "network",
-                cause: "connection_failed"
-            )
+            return .init(category: "network", cause: "connection_failed")
         }
         if nsError.domain == NSPOSIXErrorDomain || nsError.domain == NSCocoaErrorDomain {
-            if description.contains("permission")
-                || description.contains("not permitted")
-                || description.contains("access")
-            {
-                return .init(
-                    category: "permission",
-                    cause: "access_denied"
-                )
-            }
-            return .init(
-                category: "filesystem",
-                cause: "file_operation_failed"
-            )
+            let isPermission = description.contains("permission")
+                || description.contains("not permitted") || description.contains("access")
+            return isPermission
+                ? .init(category: "permission", cause: "access_denied")
+                : .init(category: "filesystem", cause: "file_operation_failed")
         }
-        if description.contains("api key")
-            || description.contains("authentication")
-            || description.contains("unauthorized")
-        {
-            return .init(
-                category: "authentication",
-                cause: "credentials_rejected"
-            )
+        if description.contains("api key") || description.contains("authentication") || description.contains("unauthorized") {
+            return .init(category: "authentication", cause: "credentials_rejected")
         }
         if description.contains("configuration") || description.contains("not configured") {
-            return .init(
-                category: "configuration",
-                cause: "missing_or_invalid_configuration"
-            )
+            return .init(category: "configuration", cause: "missing_or_invalid_configuration")
         }
-        if description.contains("validation")
-            || description.contains("invalid response")
-            || description.contains("decode")
-        {
-            return .init(
-                category: "validation",
-                cause: "invalid_data"
-            )
+        if description.contains("validation") || description.contains("invalid response") || description.contains("decode") {
+            return .init(category: "validation", cause: "invalid_data")
         }
 
-        return .init(
-            category: "unknown",
-            cause: "unclassified"
-        )
+        return .init(category: "unknown", cause: "unclassified")
     }
 
     /// Keep diagnostics numeric or allowlisted. Never serialize NSError userInfo,

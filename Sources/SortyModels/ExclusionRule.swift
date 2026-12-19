@@ -83,45 +83,23 @@ public enum FileTypeCategory: String, Codable, CaseIterable, Identifiable, Senda
 
     public var id: String { rawValue }
 
-    public var extensions: [String] {
+    private var spec: (extensions: [String], icon: String) {
         switch self {
-        case .images:
-            return ["jpg", "jpeg", "png", "gif", "bmp", "tiff", "tif", "heic", "heif", "webp", "svg", "raw", "cr2", "nef", "arw", "dng", "ico", "psd", "ai"]
-        case .videos:
-            return ["mp4", "mov", "avi", "mkv", "wmv", "flv", "webm", "m4v", "mpeg", "mpg", "3gp", "mts", "m2ts", "vob"]
-        case .audio:
-            return ["mp3", "wav", "aac", "flac", "ogg", "wma", "m4a", "aiff", "alac", "midi", "mid"]
-        case .documents:
-            return ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt", "ods", "odp", "pages", "numbers", "keynote", "md", "markdown", "epub", "mobi"]
-        case .archives:
-            return ["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "dmg", "iso", "pkg", "deb", "rpm"]
-        case .code:
-            return ["swift", "py", "js", "ts", "html", "css", "java", "c", "cpp", "h", "hpp", "m", "mm", "rb", "php", "go", "rs", "kt", "scala", "sh", "bash", "zsh", "json", "xml", "yaml", "yml", "toml", "sql"]
-        case .applications:
-            return ["app", "exe", "msi", "apk", "ipa"]
-        case .fonts:
-            return ["ttf", "otf", "woff", "woff2", "eot", "fon"]
-        case .databases:
-            return ["db", "sqlite", "sqlite3", "mdb", "accdb", "realm"]
-        case .other:
-            return []
+        case .images: (["jpg", "jpeg", "png", "gif", "bmp", "tiff", "tif", "heic", "heif", "webp", "svg", "raw", "cr2", "nef", "arw", "dng", "ico", "psd", "ai"], "photo")
+        case .videos: (["mp4", "mov", "avi", "mkv", "wmv", "flv", "webm", "m4v", "mpeg", "mpg", "3gp", "mts", "m2ts", "vob"], "film")
+        case .audio: (["mp3", "wav", "aac", "flac", "ogg", "wma", "m4a", "aiff", "alac", "midi", "mid"], "music.note")
+        case .documents: (["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt", "ods", "odp", "pages", "numbers", "keynote", "md", "markdown", "epub", "mobi"], "doc.text")
+        case .archives: (["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "dmg", "iso", "pkg", "deb", "rpm"], "archivebox")
+        case .code: (["swift", "py", "js", "ts", "html", "css", "java", "c", "cpp", "h", "hpp", "m", "mm", "rb", "php", "go", "rs", "kt", "scala", "sh", "bash", "zsh", "json", "xml", "yaml", "yml", "toml", "sql"], "curlybraces")
+        case .applications: (["app", "exe", "msi", "apk", "ipa"], "app.badge")
+        case .fonts: (["ttf", "otf", "woff", "woff2", "eot", "fon"], "textformat.abc")
+        case .databases: (["db", "sqlite", "sqlite3", "mdb", "accdb", "realm"], "cylinder")
+        case .other: ([], "questionmark.folder")
         }
     }
 
-    public var icon: String {
-        switch self {
-        case .images: return "photo"
-        case .videos: return "film"
-        case .audio: return "music.note"
-        case .documents: return "doc.text"
-        case .archives: return "archivebox"
-        case .code: return "curlybraces"
-        case .applications: return "app.badge"
-        case .fonts: return "textformat.abc"
-        case .databases: return "cylinder"
-        case .other: return "questionmark.folder"
-        }
-    }
+    public var extensions: [String] { spec.extensions }
+    public var icon: String { spec.icon }
 }
 
 public enum ExclusionSizeUnit: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -373,59 +351,30 @@ public struct ExclusionRule: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    public var aiToolName: String {
+    private var aiToolMeta: (name: String, icon: String, displayName: String) {
         switch type {
-        case .fileExtension: "match_file_extension"
-        case .fileName: "match_file_name"
-        case .folderName: "match_folder_name"
-        case .pathContains: isFolderTreePathRule ? "protect_folder" : "match_path"
-        case .regex: "match_regular_expression"
-        case .fileSize: "compare_file_size"
-        case .creationDate: "compare_creation_age"
-        case .modificationDate: "compare_modification_age"
-        case .hiddenFiles: "match_hidden_files"
-        case .systemFiles: "match_macos_files"
-        case .finderTag: "match_finder_tag"
-        case .fileType: "match_file_category"
-        case .customScript: "run_custom_matcher"
+        case .fileExtension: ("match_file_extension", "doc.badge.gearshape.fill", "File extension")
+        case .fileName: ("match_file_name", "doc.text.magnifyingglass", "File name")
+        case .folderName: ("match_folder_name", "folder.badge.minus", "Folder name")
+        case .pathContains:
+            isFolderTreePathRule
+                ? ("protect_folder", "folder.fill.badge.minus", "Protected folder")
+                : ("match_path", "point.bottomleft.forward.to.point.topright.scurvepath", "Path match")
+        case .regex: ("match_regular_expression", "textformat.alt", "Name pattern")
+        case .fileSize: ("compare_file_size", "internaldrive.fill", "File size")
+        case .creationDate: ("compare_creation_age", "calendar.badge.minus", "Creation date")
+        case .modificationDate: ("compare_modification_age", "clock.badge", "Modified date")
+        case .hiddenFiles: ("match_hidden_files", "eye.slash.fill", "Hidden files")
+        case .systemFiles: ("match_macos_files", "gearshape.2.fill", "macOS files")
+        case .finderTag: ("match_finder_tag", "tag.fill", "Finder tag")
+        case .fileType: ("match_file_category", "square.grid.2x2.fill", "File category")
+        case .customScript: ("run_custom_matcher", "applescript.fill", "Custom matcher")
         }
     }
 
-    public var aiToolIcon: String {
-        switch type {
-        case .fileExtension: "doc.badge.gearshape.fill"
-        case .fileName: "doc.text.magnifyingglass"
-        case .folderName: "folder.badge.minus"
-        case .pathContains: isFolderTreePathRule ? "folder.fill.badge.minus" : "point.bottomleft.forward.to.point.topright.scurvepath"
-        case .regex: "textformat.alt"
-        case .fileSize: "internaldrive.fill"
-        case .creationDate: "calendar.badge.minus"
-        case .modificationDate: "clock.badge"
-        case .hiddenFiles: "eye.slash.fill"
-        case .systemFiles: "gearshape.2.fill"
-        case .finderTag: "tag.fill"
-        case .fileType: "square.grid.2x2.fill"
-        case .customScript: "applescript.fill"
-        }
-    }
-
-    public var aiToolDisplayName: String {
-        switch type {
-        case .fileExtension: "File extension"
-        case .fileName: "File name"
-        case .folderName: "Folder name"
-        case .pathContains: isFolderTreePathRule ? "Protected folder" : "Path match"
-        case .regex: "Name pattern"
-        case .fileSize: "File size"
-        case .creationDate: "Creation date"
-        case .modificationDate: "Modified date"
-        case .hiddenFiles: "Hidden files"
-        case .systemFiles: "macOS files"
-        case .finderTag: "Finder tag"
-        case .fileType: "File category"
-        case .customScript: "Custom matcher"
-        }
-    }
+    public var aiToolName: String { aiToolMeta.name }
+    public var aiToolIcon: String { aiToolMeta.icon }
+    public var aiToolDisplayName: String { aiToolMeta.displayName }
 
     public var promptDescription: String {
         var components = ["tool=\(aiToolName)", "match=\(interpretedMatchDescription)"]

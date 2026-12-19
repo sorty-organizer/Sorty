@@ -572,72 +572,30 @@ public class NotificationManager: ObservableObject {
     
     /// Show a notification based on type and user preferences
     public func show(_ type: NotificationType) {
-        ensureLazySetup()
-        let settingsValue = settings.settings
-        
-        DebugLogger.log("NotificationManager: show() called with type, inAppHUD=\(settingsValue.inAppHUD), systemNotifications=\(settingsValue.systemNotifications)")
-        
-        guard !isSuppressed(type) else { return }
-        
-        // Create notification content
-        let (title, message, icon, iconColor) = notificationContent(for: type)
-
-        if shouldPlayCompletionSound(for: type) {
-            playCompletionSoundIfEnabled()
-        }
-        
-        // Show in-app HUD if enabled AND app is active
-        if settingsValue.inAppHUD && NSApplication.shared.isActive {
-            showHUD(
-                title: title,
-                message: message,
-                icon: icon,
-                iconColor: iconColor,
-                playSound: settingsValue.hudSounds,
-                defaultAction: defaultHUDAction(for: type)
-            )
-        } else {
-            DebugLogger.log("NotificationManager: skipping HUD (inAppHUD=\(settingsValue.inAppHUD), isActive=\(NSApplication.shared.isActive))")
-        }
-        
-        // Show system notification: always for critical errors, otherwise when enabled + shouldShow
-        let isCriticalError = type.isCritical
-        let isAppBackgrounded = !NSApplication.shared.isActive
-        let shouldShowSystem = type.shouldShowSystem
-        
-        // Request user attention (dock bounce) for critical errors and key background events
-        if shouldRequestAttention(for: type, isAppBackgrounded: isAppBackgrounded) {
-            requestAttention(isCritical: isCriticalError)
-        }
-        
-        if isCriticalError || (settingsValue.systemNotifications && (shouldShowSystem || isAppBackgrounded)) {
-            Task {
-                await showSystemNotification(
-                    type: type,
-                    title: title,
-                    message: message,
-                    playSound: settingsValue.systemNotificationSounds
-                )
-            }
-        } else {
-            DebugLogger.log("NotificationManager: skipping system notification (enabled=\(settingsValue.systemNotifications), shouldShow=\(shouldShowSystem), critical=\(isCriticalError))")
-            trackAnalytics(.shown, type: type, backend: "native", detail: "hud only")
-        }
+        showNotification(type, actionHandler: nil)
     }
-    
+
     /// Show a notification with a custom action handler
     public func show(_ type: NotificationType, actionHandler: @escaping NotificationActionHandler) {
+        showNotification(type, actionHandler: actionHandler)
+    }
+
+    private func showNotification(_ type: NotificationType, actionHandler: NotificationActionHandler?) {
         ensureLazySetup()
-        guard !isSuppressed(type) else { return }
         let settingsValue = settings.settings
-        
-        // Create notification content
+
+        if actionHandler == nil {
+            DebugLogger.log("NotificationManager: show() called with type, inAppHUD=\(settingsValue.inAppHUD), systemNotifications=\(settingsValue.systemNotifications)")
+        }
+
+        guard !isSuppressed(type) else { return }
+
         let (title, message, icon, iconColor) = notificationContent(for: type)
 
         if shouldPlayCompletionSound(for: type) {
             playCompletionSoundIfEnabled()
         }
-        
+
         // Show in-app HUD if enabled AND app is active
         if settingsValue.inAppHUD && NSApplication.shared.isActive {
             showHUD(
@@ -648,17 +606,21 @@ public class NotificationManager: ObservableObject {
                 playSound: settingsValue.hudSounds,
                 defaultAction: defaultHUDAction(for: type, actionHandler: actionHandler)
             )
+        } else if actionHandler == nil {
+            DebugLogger.log("NotificationManager: skipping HUD (inAppHUD=\(settingsValue.inAppHUD), isActive=\(NSApplication.shared.isActive))")
         }
-        
+
         // Show system notification: always for critical errors, otherwise when enabled + shouldShow or backgrounded
         let isCriticalError = type.isCritical
         let isAppBackgrounded = !NSApplication.shared.isActive
+        let shouldShowSystem = type.shouldShowSystem
 
+        // Request user attention (dock bounce) for critical errors and key background events
         if shouldRequestAttention(for: type, isAppBackgrounded: isAppBackgrounded) {
             requestAttention(isCritical: isCriticalError)
         }
-        
-        if isCriticalError || (settingsValue.systemNotifications && (type.shouldShowSystem || isAppBackgrounded)) {
+
+        if isCriticalError || (settingsValue.systemNotifications && (shouldShowSystem || isAppBackgrounded)) {
             Task {
                 await showSystemNotification(
                     type: type,
@@ -668,6 +630,9 @@ public class NotificationManager: ObservableObject {
                     actionHandler: actionHandler
                 )
             }
+        } else if actionHandler == nil {
+            DebugLogger.log("NotificationManager: skipping system notification (enabled=\(settingsValue.systemNotifications), shouldShow=\(shouldShowSystem), critical=\(isCriticalError))")
+            trackAnalytics(.shown, type: type, backend: "native", detail: "hud only")
         }
     }
     

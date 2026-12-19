@@ -273,3 +273,18 @@ Consolidated repeated implementation across `SortyFS`, `SortyCore`, `SortyLearni
 
 - Net reduction: 621 production lines across these two batches (`140,216 -> 139,595`); 2,846 since baseline (2.00%). Production total: 139,595 lines; 25,643 remain to reach the 20% target.
 - Local `swift build --disable-index-store --disable-sandbox` succeeded; hosted Blacksmith Swift CI validation triggered on push.
+
+## Table-driven provider/rule/error specs and shared catalog/notification/beam helpers
+
+Replaced scattered parallel switches and duplicated pipelines with single-source-of-truth specs and shared helpers across `SortyModels`, `SortyCore`, `SortyFileSystem`, `SortyUI`, `SortyDuplicatesUI`, `SortyOnboardingUI`, `SortySettingsUI`, and `SortyLib`:
+
+- `AIConfig`: collapsed 13 separate `AIProvider` switches into a single `Spec` table; paired `displayName` + help/prompt copy on `OrganizationMode`, `ReasoningEffort`, `VisionBatchStrategy`, `RenameSeparatorPreference`, `RenameCaseStyle`, `RenameDatePolicy`, and `NamingStyle`; simplified `AIConfig.default` to rely on `init` defaults.
+- `ModelCatalog`: extracted shared `fetchModelData` and `fetchFallbackCatalog` helpers and replaced duplicate `anthropicFallbackModels`, `geminiFallbackModels`, and `appleFoundationModels` lists with `fallbackModels(for:)`.
+- `ExclusionRule`: paired `FileTypeCategory` extensions + icon and `ExclusionRule` AI tool name/icon/displayName into single switches.
+- `NotificationManager`: unified the two `show(_:)` overloads behind `showNotification(_:actionHandler:)`.
+- `ReliabilityManager`: collapsed repetitive `classify(_:)` switch returns into concise `(category, cause)` switch expressions.
+- `ReferenceBeamStroke` / `ScanProgressView` / `AnalysisProgressView`: extracted shared `BeamProgressSurface`.
+- `UserFacingError` / onboarding / settings connection tests: extracted `DecodingError.diagnosticSummary`.
+
+- Net reduction: 489 production lines across two commits (`139,595 -> 139,106`); 3,335 since baseline (2.34%). Production total: 139,106 lines; 25,154 remain to reach the 20% target.
+- Commit `f27aeb91` passed Blacksmith Swift CI ([run 50447844953](https://github.com/sorty-organizer/Sorty/actions/runs/50447844953)); follow-up commit validated on Blacksmith on push.
