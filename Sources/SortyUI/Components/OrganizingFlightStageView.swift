@@ -26,6 +26,9 @@ package struct OrganizingFlightStageView: View {
     var maxBuckets: Int = 5
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.controlActiveState) private var controlActiveState
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isWindowVisible = true
 
     @State private var flightProgress: CGFloat = 0
     @State private var flightDestination: CGSize = .zero
@@ -76,6 +79,11 @@ package struct OrganizingFlightStageView: View {
     }
 
     private var bucketCount: Int { visibleSuggestions.count }
+
+    private var shouldRunFlightCycle: Bool {
+        !systemReduceMotion && isWindowVisible && controlActiveState != .inactive
+            && scenePhase == .active && bucketCount > 0
+    }
 
     package var body: some View {
         Group {
@@ -134,12 +142,20 @@ package struct OrganizingFlightStageView: View {
                         .allowsHitTesting(false)
                 }
                 .frame(width: stageWidth, height: stageHeight)
+                .background(WindowVisibilityReader(isVisible: $isWindowVisible))
                 .accessibilityHidden(true)
                 .onAppear {
                     mergeDisplayedSuggestions(animated: false)
                     startCycleIfNeeded()
                 }
                 .onDisappear { stopCycle() }
+                .onChange(of: shouldRunFlightCycle) { _, isActive in
+                    if isActive {
+                        startCycleIfNeeded()
+                    } else {
+                        stopCycle()
+                    }
+                }
                 .onChange(of: suggestions) { _, _ in
                     mergeDisplayedSuggestions(animated: true)
                 }
@@ -315,7 +331,7 @@ package struct OrganizingFlightStageView: View {
     // MARK: - Animation cycle
 
     private func startCycleIfNeeded() {
-        guard flightTask == nil, !systemReduceMotion, bucketCount > 0 else { return }
+        guard flightTask == nil, shouldRunFlightCycle else { return }
 
         flightTask = Task { @MainActor in
             while !Task.isCancelled {

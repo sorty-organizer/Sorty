@@ -834,14 +834,22 @@ public actor SemanticDuplicateDetector {
         var groups: [SemanticDuplicateGroup] = []
         var processedIds: Set<UUID> = []
 
-        let withContent = documents
-            .filter { $0.hasSemanticContent }
-            .sorted { $0.path < $1.path }
-            .prefix(Self.maximumVibeCandidateCount)
+        let withContent = Array(
+            documents
+                .filter { $0.hasSemanticContent }
+                .sorted { $0.path < $1.path }
+                .prefix(Self.maximumVibeCandidateCount)
+        )
+        // Precompute tokenized text features once per file instead of
+        // re-tokenizing inside the O(n^2) pair comparison loop.
+        let precomputedFeatures: [TextFeatures?] = withContent.map { item in
+            guard let text = item.semanticTextContent else { return nil }
+            return Self.textFeatures(text)
+        }
 
         for i in 0..<withContent.count {
             guard !processedIds.contains(withContent[i].id),
-                  let content1 = withContent[i].semanticTextContent else { continue }
+                  let features1 = precomputedFeatures[i] else { continue }
 
             var similarFiles: [FileItem] = [withContent[i]]
             var lowestSimilarityInGroup = 1.0
@@ -849,9 +857,9 @@ public actor SemanticDuplicateDetector {
 
             for j in (i + 1)..<withContent.count {
                 guard !processedIds.contains(withContent[j].id),
-                      let content2 = withContent[j].semanticTextContent else { continue }
+                      let features2 = precomputedFeatures[j] else { continue }
 
-                let similarity = Self.textSimilarity(content1, content2)
+                let similarity = Self.textSimilarity(features1, features2)
                 comparedCount += 1
                 if comparedCount.isMultiple(of: Self.contentPairYieldInterval) {
                     await Task.yield()
@@ -883,23 +891,21 @@ public actor SemanticDuplicateDetector {
     }
 
     private func generateFeaturePrint(at url: URL) async -> VNFeaturePrintObservation? {
-        guard let cgImage = loadCGImage(from: url) else { return nil }
+        autoreleasepool {
+            guard let cgImage = loadCGImage(from: url) else { return nil }
 
-        let request = VNGenerateImageFeaturePrintRequest()
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let request = VNGenerateImageFeaturePrintRequest()
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
 
-        do {
-            try handler.perform([request])
-        } catch {
-            ModelLog.debug("Failed to generate feature print: \(error.localizedDescription)")
-            return nil
+            do {
+                try handler.perform([request])
+            } catch {
+                ModelLog.debug("Failed to generate feature print: \(error.localizedDescription)")
+                return nil
+            }
+
+            return request.results?.first
         }
-
-        guard let result = request.results?.first else {
-            return nil
-        }
-
-        return result
     }
 
     private func loadCGImage(from url: URL) -> CGImage? {

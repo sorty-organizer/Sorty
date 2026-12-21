@@ -81,10 +81,14 @@ struct RenameShiftIndicator: View {
     var isMostRecent = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.controlActiveState) private var controlActiveState
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isWindowVisible = true
     @State private var pulse = false
 
     private var shouldPulse: Bool {
-        isActive && isMostRecent && !reduceMotion
+        isActive && isMostRecent && !reduceMotion && isWindowVisible
+            && controlActiveState != .inactive && scenePhase == .active
     }
 
     var body: some View {
@@ -97,44 +101,33 @@ struct RenameShiftIndicator: View {
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(isUnchanged ? Color.secondary : SortyDesignSystem.Colors.resolvedAccent)
                 .symbolReplaceTransition(animationValue: isUnchanged)
-                .scaleEffect(isActive && pulse ? 1.12 : 1)
+                .scaleEffect(shouldPulse && pulse ? 1.12 : 1)
 
             Capsule()
                 .fill((isUnchanged ? Color.secondary : SortyDesignSystem.Colors.resolvedAccent).opacity(0.18))
                 .frame(width: 16, height: 2)
         }
         .frame(width: 56)
+        .background(WindowVisibilityReader(isVisible: $isWindowVisible))
         .onAppear {
-            guard shouldPulse else { return }
+            updatePulseAnimation()
+        }
+        .onChange(of: shouldPulse) { _, _ in
+            updatePulseAnimation()
+        }
+    }
+
+    private func updatePulseAnimation() {
+        if shouldPulse {
             withAnimation(.smooth(duration: 0.5).repeatForever(autoreverses: true)) {
                 pulse = true
             }
-        }
-        .onChange(of: isActive) { _, active in
-            if active, shouldPulse {
-                withAnimation(.smooth(duration: 0.5).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
-            } else {
-                withAnimation(.smooth(duration: 0.2)) {
-                    pulse = false
-                }
-            }
-        }
-        .onChange(of: isMostRecent) { _, _ in
-            if shouldPulse {
-                withAnimation(.smooth(duration: 0.5).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
-            } else {
-                withAnimation(.smooth(duration: 0.2)) {
-                    pulse = false
-                }
-            }
-        }
-        .onChange(of: reduceMotion) { _, shouldReduceMotion in
-            guard shouldReduceMotion else { return }
+        } else if reduceMotion {
             withAnimation(nil) {
+                pulse = false
+            }
+        } else {
+            withAnimation(.smooth(duration: 0.2)) {
                 pulse = false
             }
         }

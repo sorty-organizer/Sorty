@@ -118,8 +118,10 @@ struct UnifiedFileDetailRow: View {
                     .truncationMode(.middle)
             } icon: {
                 AppKitImageView(
-                    image: NSWorkspace.shared.icon(
-                        forFile: fileURL.deletingLastPathComponent().path),
+                    image: AnalysisIconProvider.icon(
+                        forFileAtPath: fileURL.deletingLastPathComponent().path,
+                        size: NSSize(width: 12, height: 12)
+                    ),
                     size: CGSize(width: 12, height: 12)
                 )
                 .frame(width: 12, height: 12)

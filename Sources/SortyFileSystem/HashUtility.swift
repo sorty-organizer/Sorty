@@ -50,7 +50,7 @@ public enum HashUtility {
         }
     }
 
-    private static let streamingBufferSize = 1024 * 1024
+    private static let streamingBufferSize = 256 * 1024
     private static let sampleSize = 64 * 1024
     /// Cooperative yield interval while streaming a file. Hashing runs on
     /// `.utility` tasks (see callers); yielding every 8 MB keeps long hashes
@@ -70,10 +70,15 @@ public enum HashUtility {
         computeSHA256Result(for: url).value
     }
 
+    private struct OpenedRegularFile {
+        let descriptor: Int32
+        let size: UInt64
+    }
+
     /// Opens a path without blocking and rejects anything that is not a regular
     /// file. A FIFO opened for reading would otherwise block in `open(2)`
     /// forever, and devices or directories are never hashable content.
-    private static func openRegularFile(at url: URL) -> Result<FileHandle, ReadFailure> {
+    private static func openRegularFile(at url: URL) -> Result<OpenedRegularFile, ReadFailure> {
         let descriptor = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else {
             return .failure(posixReadFailure())
@@ -98,11 +103,13 @@ public enum HashUtility {
         // Macs, which surfaced as main-thread hangs during duplicate scans.
         _ = fcntl(descriptor, F_NOCACHE, 1)
 
-        return .success(FileHandle(fileDescriptor: descriptor, closeOnDealloc: true))
+        return .success(OpenedRegularFile(
+            descriptor: descriptor,
+            size: UInt64(max(0, fileStatus.st_size))
+        ))
     }
 
-    private static func posixReadFailure() -> ReadFailure {
-        let code = errno
+    private static func posixReadFailure(_ code: Int32 = errno) -> ReadFailure {
         return ReadFailure(
             NSError(
                 domain: NSPOSIXErrorDomain,
@@ -112,19 +119,61 @@ public enum HashUtility {
         )
     }
 
-    package static func computeSHA256Result(for url: URL) -> ReadResult<String> {
-        let handle: FileHandle
-        switch openRegularFile(at: url) {
-        case .success(let openedHandle):
-            handle = openedHandle
-        case .failure(let failure):
-            return .failure(failure)
+    /// Reads up to `count` bytes from `descriptor` into `baseAddress`, retrying on `EINTR`.
+    private static func posixRead(
+        descriptor: Int32,
+        into baseAddress: UnsafeMutableRawPointer,
+        count: Int
+    ) -> Result<Int, ReadFailure> {
+        while true {
+            let bytesRead = Darwin.read(descriptor, baseAddress, count)
+            if bytesRead >= 0 {
+                return .success(bytesRead)
+            }
+            if errno == EINTR {
+                continue
+            }
+            return .failure(posixReadFailure())
         }
-        
-        defer {
-            try? handle.close()
+    }
+
+    /// Reads exactly `count` bytes from `descriptor` starting at `offset`, returning `nil` on EOF/short read.
+    private static func posixReadExact(
+        descriptor: Int32,
+        into baseAddress: UnsafeMutableRawPointer,
+        count: Int,
+        atOffset offset: off_t
+    ) -> Result<Bool, ReadFailure> {
+        var totalRead = 0
+        while totalRead < count {
+            let bytesRead = Darwin.pread(
+                descriptor,
+                baseAddress.advanced(by: totalRead),
+                count - totalRead,
+                offset + off_t(totalRead)
+            )
+            if bytesRead > 0 {
+                totalRead += bytesRead
+                continue
+            }
+            if bytesRead == 0 {
+                return .success(false)
+            }
+            if errno == EINTR {
+                continue
+            }
+            return .failure(posixReadFailure())
         }
-        
+        return .success(true)
+    }
+
+    private static func streamSHA256(
+        descriptor: Int32,
+        buffer: UnsafeMutableRawBufferPointer
+    ) -> ReadResult<String> {
+        guard let baseAddress = buffer.baseAddress else {
+            return .failure(ReadFailure(message: "Unable to allocate read buffer."))
+        }
         var hasher = SHA256()
         var bytesSinceYield = 0
 
@@ -133,100 +182,126 @@ public enum HashUtility {
                 return .cancelled
             }
 
-            do {
-                guard let data = try handle.read(upToCount: streamingBufferSize), !data.isEmpty else {
-                    break
+            switch posixRead(descriptor: descriptor, into: baseAddress, count: buffer.count) {
+            case .success(let bytesRead):
+                if bytesRead == 0 {
+                    return .success(hexDigest(hasher.finalize()))
                 }
-                hasher.update(data: data)
-                bytesSinceYield += data.count
+                hasher.update(bufferPointer: UnsafeRawBufferPointer(start: baseAddress, count: bytesRead))
+                bytesSinceYield += bytesRead
                 yieldThreadIfNeeded(&bytesSinceYield)
-            } catch {
-                return .failure(ReadFailure(error))
+            case .failure(let failure):
+                return .failure(failure)
             }
         }
-        
-        return .success(hexDigest(hasher.finalize()))
     }
 
-    package static func computeSampleFingerprintResult(for url: URL) -> ReadResult<SampleFingerprint> {
-        let handle: FileHandle
+    package static func computeSHA256Result(for url: URL) -> ReadResult<String> {
+        let opened: OpenedRegularFile
         switch openRegularFile(at: url) {
-        case .success(let openedHandle):
-            handle = openedHandle
+        case .success(let file):
+            opened = file
         case .failure(let failure):
             return .failure(failure)
         }
 
         defer {
-            try? handle.close()
+            close(opened.descriptor)
         }
 
-        do {
-            let fileSize = try handle.seekToEnd()
-            try handle.seek(toOffset: 0)
+        let bufferSize = opened.size > 0
+            ? min(streamingBufferSize, Int(min(opened.size, UInt64(streamingBufferSize))))
+            : 1
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: max(1, bufferSize), alignment: 4096)
+        defer { buffer.deallocate() }
 
-            if fileSize <= UInt64(sampleSize * 2) {
-                var hasher = SHA256()
-                var bytesSinceYield = 0
-                while true {
-                    if Task.isCancelled {
-                        return .cancelled
-                    }
-
-                    guard let data = try handle.read(upToCount: streamingBufferSize),
-                          !data.isEmpty else {
-                        break
-                    }
-                    hasher.update(data: data)
-                    bytesSinceYield += data.count
-                    yieldThreadIfNeeded(&bytesSinceYield)
-                }
-
-                return .success(
-                    SampleFingerprint(
-                        digest: hexDigest(hasher.finalize()),
-                        isFullFileHash: true
-                    )
-                )
-            }
-
-            guard !Task.isCancelled,
-                  let prefix = try handle.read(upToCount: sampleSize),
-                  prefix.count == sampleSize else {
-                return Task.isCancelled
-                    ? .cancelled
-                    : .failure(ReadFailure(message: "The file changed while it was being read."))
-            }
-
-            try handle.seek(toOffset: fileSize - UInt64(sampleSize))
-            guard !Task.isCancelled,
-                  let suffix = try handle.read(upToCount: sampleSize),
-                  suffix.count == sampleSize else {
-                return Task.isCancelled
-                    ? .cancelled
-                    : .failure(ReadFailure(message: "The file changed while it was being read."))
-            }
-
-            var hasher = SHA256()
-            var bigEndianFileSize = fileSize.bigEndian
-            withUnsafeBytes(of: &bigEndianFileSize) { bytes in
-                hasher.update(bufferPointer: bytes)
-            }
-            hasher.update(data: prefix)
-            hasher.update(data: suffix)
-
-            return .success(
-                SampleFingerprint(
-                    digest: hexDigest(hasher.finalize()),
-                    isFullFileHash: false
-                )
-            )
-        } catch {
-            return .failure(ReadFailure(error))
-        }
+        return streamSHA256(descriptor: opened.descriptor, buffer: buffer)
     }
 
+    package static func computeSampleFingerprintResult(for url: URL) -> ReadResult<SampleFingerprint> {
+        let opened: OpenedRegularFile
+        switch openRegularFile(at: url) {
+        case .success(let file):
+            opened = file
+        case .failure(let failure):
+            return .failure(failure)
+        }
+
+        defer {
+            close(opened.descriptor)
+        }
+
+        let fileSize = opened.size
+        if fileSize <= UInt64(sampleSize * 2) {
+            let bufferSize = fileSize > 0 ? Int(fileSize) : 1
+            let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: bufferSize, alignment: 4096)
+            defer { buffer.deallocate() }
+
+            switch streamSHA256(descriptor: opened.descriptor, buffer: buffer) {
+            case .success(let digest):
+                return .success(SampleFingerprint(digest: digest, isFullFileHash: true))
+            case .failure(let failure):
+                return .failure(failure)
+            case .cancelled:
+                return .cancelled
+            }
+        }
+
+        guard !Task.isCancelled else { return .cancelled }
+
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: sampleSize, alignment: 4096)
+        defer { buffer.deallocate() }
+        guard let baseAddress = buffer.baseAddress else {
+            return .failure(ReadFailure(message: "Unable to allocate read buffer."))
+        }
+
+        var hasher = SHA256()
+        var bigEndianFileSize = fileSize.bigEndian
+        withUnsafeBytes(of: &bigEndianFileSize) { bytes in
+            hasher.update(bufferPointer: bytes)
+        }
+
+        switch posixReadExact(descriptor: opened.descriptor, into: baseAddress, count: sampleSize, atOffset: 0) {
+        case .success(true):
+            hasher.update(bufferPointer: UnsafeRawBufferPointer(start: baseAddress, count: sampleSize))
+        case .success(false):
+            return .failure(ReadFailure(message: "The file changed while it was being read."))
+        case .failure(let failure):
+            return .failure(failure)
+        }
+
+        guard !Task.isCancelled else { return .cancelled }
+
+        let suffixOffset = off_t(fileSize - UInt64(sampleSize))
+        switch posixReadExact(descriptor: opened.descriptor, into: baseAddress, count: sampleSize, atOffset: suffixOffset) {
+        case .success(true):
+            hasher.update(bufferPointer: UnsafeRawBufferPointer(start: baseAddress, count: sampleSize))
+        case .success(false):
+            return .failure(ReadFailure(message: "The file changed while it was being read."))
+        case .failure(let failure):
+            return .failure(failure)
+        }
+
+        return .success(
+            SampleFingerprint(
+                digest: hexDigest(hasher.finalize()),
+                isFullFileHash: false
+            )
+        )
+    }
+
+    private static let hexCharacters: [UInt8] = Array("0123456789abcdef".utf8)
+
     private static func hexDigest<D: Digest>(_ digest: D) -> String {
-        digest.map { String(format: "%02x", $0) }.joined()
+        let byteCount = D.byteCount
+        return String(unsafeUninitializedCapacity: byteCount * 2) { destination in
+            var index = 0
+            for byte in digest {
+                destination[index] = hexCharacters[Int(byte >> 4)]
+                destination[index + 1] = hexCharacters[Int(byte & 0x0F)]
+                index += 2
+            }
+            return index
+        }
     }
 }

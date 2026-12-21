@@ -294,7 +294,6 @@ public struct LoadingDotsView: View {
             ) { timeline in
                 dots(at: timeline.date.timeIntervalSinceReferenceDate)
             }
-            .drawingGroup(opaque: false)
             .background(WindowVisibilityReader(isVisible: $isWindowVisible))
         }
     }

@@ -174,7 +174,13 @@ private struct ExpiringThumbnail: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
             } else {
-                AppKitImageView(image: NSWorkspace.shared.icon(forFile: url.path), size: CGSize(width: 32, height: 32))
+                AppKitImageView(
+                    image: AnalysisIconProvider.icon(
+                        forFileAtPath: url.path,
+                        size: NSSize(width: 32, height: 32)
+                    ),
+                    size: CGSize(width: 32, height: 32)
+                )
             }
         }
         .frame(width: 36, height: 36)

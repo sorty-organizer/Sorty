@@ -43,6 +43,21 @@ package enum AnalysisIconProvider {
         return image
     }
 
+    package static func icon(forFileAtPath path: String, size: NSSize = NSSize(width: 32, height: 32)) -> NSImage {
+        let key = "path:\(path)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+        if let image = cache.object(forKey: key as NSString) {
+            return image
+        }
+        let image = copiedIcon(NSWorkspace.shared.icon(forFile: path))
+        image.size = size
+        cache.setObject(image, forKey: key as NSString, cost: imageCost(image))
+        return image
+    }
+
+    package static func clearCache() {
+        cache.removeAllObjects()
+    }
+
     /// Copies a shared workspace icon so view recycling never mutates the
     /// shared instance. Falls back to the original on copy failure instead
     /// of trapping on `as!`.

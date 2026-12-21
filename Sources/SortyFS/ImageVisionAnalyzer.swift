@@ -50,42 +50,44 @@ public final class ImageVisionAnalyzer: Sendable {
         }
 
         return await Task.detached(priority: .utility) {
-            guard !Task.isCancelled else { return nil }
+            autoreleasepool {
+                guard !Task.isCancelled else { return nil }
 
-            if let cached = self.cachedImageData(for: url) {
-                return cached
+                if let cached = self.cachedImageData(for: url) {
+                    return cached
+                }
+
+                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+                    ModelLog.debug("ImageVisionAnalyzer: failed to create image source for \(url.lastPathComponent)")
+                    return nil
+                }
+
+                // Downsample while decoding so very large source images never need a
+                // full-resolution bitmap in memory before being reduced for upload.
+                let thumbnailOptions: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: Int(self.maxDimension),
+                    kCGImageSourceShouldCacheImmediately: true,
+                ]
+                guard let preparedImage = CGImageSourceCreateThumbnailAtIndex(
+                    source,
+                    0,
+                    thumbnailOptions as CFDictionary
+                ) else {
+                    ModelLog.debug("ImageVisionAnalyzer: failed to downsample \(url.lastPathComponent)")
+                    return nil
+                }
+
+                guard !Task.isCancelled else { return nil }
+                guard let jpegData = self.convertToJPEG(preparedImage) else {
+                    ModelLog.debug("ImageVisionAnalyzer: failed to convert image to JPEG \(url.lastPathComponent)")
+                    return nil
+                }
+
+                self.persistCache(jpegData, for: url, pruneAfterWrite: pruneAfterWrite)
+                return jpegData
             }
-
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-                ModelLog.debug("ImageVisionAnalyzer: failed to create image source for \(url.lastPathComponent)")
-                return nil
-            }
-
-            // Downsample while decoding so very large source images never need a
-            // full-resolution bitmap in memory before being reduced for upload.
-            let thumbnailOptions: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: Int(self.maxDimension),
-                kCGImageSourceShouldCacheImmediately: true,
-            ]
-            guard let preparedImage = CGImageSourceCreateThumbnailAtIndex(
-                source,
-                0,
-                thumbnailOptions as CFDictionary
-            ) else {
-                ModelLog.debug("ImageVisionAnalyzer: failed to downsample \(url.lastPathComponent)")
-                return nil
-            }
-
-            guard !Task.isCancelled else { return nil }
-            guard let jpegData = self.convertToJPEG(preparedImage) else {
-                ModelLog.debug("ImageVisionAnalyzer: failed to convert image to JPEG \(url.lastPathComponent)")
-                return nil
-            }
-
-            self.persistCache(jpegData, for: url, pruneAfterWrite: pruneAfterWrite)
-            return jpegData
         }.value
     }
     
@@ -207,27 +209,31 @@ public final class ImageVisionAnalyzer: Sendable {
         maxPages: Int
     ) async -> [String: Data] {
         await Task.detached(priority: .utility) {
-            guard let document = PDFDocument(url: url) else {
-                ModelLog.debug("ImageVisionAnalyzer: failed to open PDF \(url.lastPathComponent)")
-                return [:]
-            }
-
-            let pagesToRender = min(document.pageCount, maxPages)
-            guard pagesToRender > 0 else {
-                return [:]
-            }
-
-            var rendered: [String: Data] = [:]
-            for pageIndex in 0..<pagesToRender {
-                guard let page = document.page(at: pageIndex),
-                      let image = self.renderPDFPage(page),
-                      let jpegData = self.convertToJPEG(image) else {
-                    continue
+            autoreleasepool {
+                guard let document = PDFDocument(url: url) else {
+                    ModelLog.debug("ImageVisionAnalyzer: failed to open PDF \(url.lastPathComponent)")
+                    return [:]
                 }
-                rendered["\(displayName) [Page \(pageIndex + 1)]"] = jpegData
-            }
 
-            return rendered
+                let pagesToRender = min(document.pageCount, maxPages)
+                guard pagesToRender > 0 else {
+                    return [:]
+                }
+
+                var rendered: [String: Data] = [:]
+                for pageIndex in 0..<pagesToRender {
+                    autoreleasepool {
+                        guard let page = document.page(at: pageIndex),
+                              let image = self.renderPDFPage(page),
+                              let jpegData = self.convertToJPEG(image) else {
+                            return
+                        }
+                        rendered["\(displayName) [Page \(pageIndex + 1)]"] = jpegData
+                    }
+                }
+
+                return rendered
+            }
         }.value
     }
 

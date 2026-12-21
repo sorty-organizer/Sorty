@@ -58,6 +58,10 @@ public struct FileThumbnailView: View {
         return cache
     }()
 
+    package static func clearIconCache() {
+        iconCache.removeAllObjects()
+    }
+
     /// Resolve the system icon for a URL once, returning a copied image to avoid
     /// shared reference invalidation during view recycling
     private static func resolveIcon(for url: URL, utTypeHint: UTType?) -> NSImage {

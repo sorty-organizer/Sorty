@@ -248,66 +248,73 @@ public actor VisionAnalyzer {
             request.usesLanguageCorrection = true
             request.recognitionLanguages = recognitionLanguages
 
-            // Perform the request
-            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            // Perform the request inside an autoreleasepool so Vision's
+            // temporary image/ML buffers release immediately on worker threads.
+            autoreleasepool {
+                let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
 
-            do {
-                try handler.perform([request])
-            } catch {
-                ModelLog.debug("Failed to perform OCR: \(error.localizedDescription)")
-                resumeOnce(nil)
+                do {
+                    try handler.perform([request])
+                } catch {
+                    ModelLog.debug("Failed to perform OCR: \(error.localizedDescription)")
+                    resumeOnce(nil)
+                }
             }
         }
     }
 
     /// Extract image dimensions for duplicate comparison
     public func getImageDimensions(at url: URL) -> (width: Int, height: Int)? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
-              let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight as String] as? Int else {
-            return nil
+        autoreleasepool {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+                  let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
+                  let height = properties[kCGImagePropertyPixelHeight as String] as? Int else {
+                return nil
+            }
+            return (width, height)
         }
-        return (width, height)
     }
 
     /// Generate a perceptual hash for near-duplicate detection
     /// Uses a simplified average hash algorithm
     public func generatePerceptualHash(at url: URL) async -> String? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let cgImage = CGImageSourceCreateThumbnailAtIndex(
-                source,
-                0,
-                [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 64,
-                    kCGImageSourceShouldCacheImmediately: false,
-                ] as CFDictionary
-              ) else {
-            return nil
+        autoreleasepool {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let cgImage = CGImageSourceCreateThumbnailAtIndex(
+                    source,
+                    0,
+                    [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 64,
+                        kCGImageSourceShouldCacheImmediately: false,
+                    ] as CFDictionary
+                  ) else {
+                return nil
+            }
+
+            // Resize to 8x8 and convert to grayscale for hash
+            guard let resized = resizeImage(cgImage, to: CGSize(width: 8, height: 8)),
+                  let grayscale = convertToGrayscale(resized) else {
+                return nil
+            }
+
+            // Calculate average pixel value
+            let pixelData = getPixelValues(from: grayscale)
+            guard pixelData.count == 64 else { return nil }
+
+            let average = pixelData.reduce(0, +) / Double(pixelData.count)
+
+            // Generate hash: 1 if pixel > average, 0 otherwise
+            var hash = ""
+            for pixel in pixelData {
+                hash += pixel > average ? "1" : "0"
+            }
+
+            // Convert binary to hex for compact storage
+            return binaryToHex(hash)
         }
-
-        // Resize to 8x8 and convert to grayscale for hash
-        guard let resized = resizeImage(cgImage, to: CGSize(width: 8, height: 8)),
-              let grayscale = convertToGrayscale(resized) else {
-            return nil
-        }
-
-        // Calculate average pixel value
-        let pixelData = getPixelValues(from: grayscale)
-        guard pixelData.count == 64 else { return nil }
-
-        let average = pixelData.reduce(0, +) / Double(pixelData.count)
-
-        // Generate hash: 1 if pixel > average, 0 otherwise
-        var hash = ""
-        for pixel in pixelData {
-            hash += pixel > average ? "1" : "0"
-        }
-
-        // Convert binary to hex for compact storage
-        return binaryToHex(hash)
     }
 
     // MARK: - Image Processing Helpers

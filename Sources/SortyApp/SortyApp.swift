@@ -246,11 +246,21 @@ class SortyAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    var onEvictTransientCaches: (@MainActor () -> Void)?
+
     private func clearImageCaches() {
         cacheEvictionTask?.cancel()
         cacheEvictionTask = nil
         FileThumbnailProvider.shared.clearCache()
         SortyResources.clearImageCache()
+        #if canImport(SortyLib)
+            FileThumbnailView.clearIconCache()
+            AnalysisIconProvider.clearCache()
+            onEvictTransientCaches?()
+            Task(priority: .utility) {
+                await ContentAnalyzer.evictSharedCacheMemory()
+            }
+        #endif
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -1063,6 +1073,9 @@ struct SortyApp: App {
             notificationLoad
         )
 
+        appDelegate.onEvictTransientCaches = { [weak organizationHistory] in
+            organizationHistory?.evictDetailCache()
+        }
         appDelegate.updateActivationPolicy(hideDockIcon: hideDockIcon)
         loginItemManager.startUp()
         syncLoginItemState()

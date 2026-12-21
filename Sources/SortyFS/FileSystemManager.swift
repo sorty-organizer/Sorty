@@ -24,7 +24,7 @@ public actor FileSystemManager {
     private var availableCapacityOverride: (@Sendable (URL) -> Int64?)?
     #endif
 
-    private static let crossVolumeChunkSize: Int = 1_024 * 1_024 * 4 // 4 MB
+    private static let crossVolumeChunkSize: Int = 1_024 * 1_024 // 1 MB reusable buffer
     private static let largeFileThreshold: UInt64 = 50 * 1_024 * 1_024 // 50 MB
     /// Upper bound for collision-uniquify attempts. Prevents an unbounded
     /// `while fileExists` loop when a directory is densely populated.
@@ -58,22 +58,24 @@ public actor FileSystemManager {
         var pending = [(url, ".")]
         while let (itemURL, relativePath) = pending.popLast() {
             try Task.checkCancellation()
-            let attributes = try fileManager.attributesOfItem(atPath: itemURL.path)
-            guard let type = attributes[.type] as? FileAttributeType else {
-                throw FileSystemError.crossVolumeCopyVerificationFailed(itemURL.path)
-            }
-            items[relativePath] = TransferItem(
-                type: type,
-                size: type == .typeDirectory ? 0 : (attributes[.size] as? UInt64 ?? 0),
-                modificationDate: attributes[.modificationDate] as? Date,
-                fileNumber: attributes[.systemFileNumber] as? UInt64
-            )
-            if type == .typeDirectory {
-                // contentsOfDirectory throws on unreadable children instead
-                // of accepting a silently incomplete enumerator snapshot.
-                for child in try fileManager.contentsOfDirectory(at: itemURL, includingPropertiesForKeys: nil) {
-                    let childPath = relativePath == "." ? child.lastPathComponent : relativePath + "/" + child.lastPathComponent
-                    pending.append((child, childPath))
+            try autoreleasepool {
+                let attributes = try fileManager.attributesOfItem(atPath: itemURL.path)
+                guard let type = attributes[.type] as? FileAttributeType else {
+                    throw FileSystemError.crossVolumeCopyVerificationFailed(itemURL.path)
+                }
+                items[relativePath] = TransferItem(
+                    type: type,
+                    size: type == .typeDirectory ? 0 : (attributes[.size] as? UInt64 ?? 0),
+                    modificationDate: attributes[.modificationDate] as? Date,
+                    fileNumber: attributes[.systemFileNumber] as? UInt64
+                )
+                if type == .typeDirectory {
+                    // contentsOfDirectory throws on unreadable children instead
+                    // of accepting a silently incomplete enumerator snapshot.
+                    for child in try fileManager.contentsOfDirectory(at: itemURL, includingPropertiesForKeys: nil) {
+                        let childPath = relativePath == "." ? child.lastPathComponent : relativePath + "/" + child.lastPathComponent
+                        pending.append((child, childPath))
+                    }
                 }
             }
         }
@@ -94,6 +96,21 @@ public actor FileSystemManager {
     }
     #endif
 
+    private func volumeIdentifier(forExistingDirectory directoryURL: URL) -> NSObject? {
+        let key = directoryURL.path
+        if directoryListingCacheGeneration != 0, let cached = volumeIdentifierCache[key] {
+            return cached
+        }
+        guard let values = try? directoryURL.resourceValues(forKeys: [.volumeIdentifierKey]),
+              let identifier = values.volumeIdentifier as? NSObject else {
+            return nil
+        }
+        if directoryListingCacheGeneration != 0 {
+            volumeIdentifierCache[key] = identifier
+        }
+        return identifier
+    }
+
     /// Returns whether `source` and `destination` live on different volumes, or
     /// `nil` when either volume identifier cannot be read.
     private func crossVolumeByIdentifier(from source: URL, to destination: URL) -> Bool? {
@@ -103,14 +120,21 @@ public actor FileSystemManager {
         }
         #endif
 
-        let sourceValues = try? source.resourceValues(forKeys: [.volumeIdentifierKey])
+        let sourceParent = source.deletingLastPathComponent()
+        let sourceVolume = volumeIdentifier(forExistingDirectory: sourceParent)
+            ?? ((try? source.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject)
+
         // The destination may not exist yet, so walk up to the nearest
         // existing ancestor for a meaningful destination volume.
         var probe = destination.deletingLastPathComponent()
-        var destValues: URLResourceValues?
-        while destValues == nil {
+        var destVolume: NSObject?
+        while destVolume == nil {
+            if directoryListingCacheGeneration != 0, let cached = volumeIdentifierCache[probe.path] {
+                destVolume = cached
+                break
+            }
             if fileManager.fileExists(atPath: probe.path) {
-                destValues = try? probe.resourceValues(forKeys: [.volumeIdentifierKey])
+                destVolume = volumeIdentifier(forExistingDirectory: probe)
                 break
             }
             let parent = probe.deletingLastPathComponent()
@@ -118,8 +142,7 @@ public actor FileSystemManager {
             probe = parent
         }
 
-        guard let sourceVolume = sourceValues?.volumeIdentifier as? NSObject,
-              let destVolume = destValues?.volumeIdentifier as? NSObject else {
+        guard let sourceVolume, let destVolume else {
             return nil
         }
 
@@ -180,9 +203,9 @@ public actor FileSystemManager {
         return nil
     }
 
-    /// The errno captured right after a failed `createFile`, mapped the same way.
-    private func storageErrorForCurrentErrno(path: String) -> FileSystemError? {
-        switch errno {
+    /// The errno captured right after a failed POSIX/file call, mapped to a storage error.
+    private func storageErrorForErrno(_ code: Int32, path: String) -> FileSystemError? {
+        switch code {
         case ENOSPC:
             return .diskFull(path: path, underlyingErrno: ENOSPC)
         case EROFS:
@@ -192,6 +215,10 @@ public actor FileSystemManager {
         default:
             return nil
         }
+    }
+
+    private func storageErrorForCurrentErrno(path: String) -> FileSystemError? {
+        storageErrorForErrno(errno, path: path)
     }
 
     private func isFileExistsError(_ error: Error) -> Bool {
@@ -226,30 +253,80 @@ public actor FileSystemManager {
         }
 
         if fileSize > Self.largeFileThreshold {
-            guard let readHandle = FileHandle(forReadingAtPath: source.path) else {
+            let readFD = open(source.path, O_RDONLY | O_CLOEXEC)
+            guard readFD >= 0 else {
                 throw FileSystemError.fileNotFound(path: source.path, underlyingErrno: errno)
             }
+            _ = fcntl(readFD, F_NOCACHE, 1)
 
-            guard fileManager.createFile(atPath: stagingURL.path, contents: nil),
-                  let writeHandle = FileHandle(forWritingAtPath: stagingURL.path) else {
-                try? readHandle.close()
-                throw storageErrorForCurrentErrno(path: stagingURL.path) ?? FileSystemError.permissionDenied(path: stagingURL.path, underlyingErrno: errno)
+            let writeFD = open(stagingURL.path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o644)
+            guard writeFD >= 0 else {
+                let openErr = errno
+                close(readFD)
+                throw storageErrorForErrno(openErr, path: stagingURL.path)
+                    ?? FileSystemError.permissionDenied(path: stagingURL.path, underlyingErrno: openErr)
+            }
+            _ = fcntl(writeFD, F_NOCACHE, 1)
+
+            let buffer = UnsafeMutableRawBufferPointer.allocate(
+                byteCount: Self.crossVolumeChunkSize,
+                alignment: 4096
+            )
+            var readClosed = false
+            var writeClosed = false
+            defer {
+                buffer.deallocate()
+                if !writeClosed { close(writeFD) }
+                if !readClosed { close(readFD) }
             }
 
             do {
+                guard let baseAddress = buffer.baseAddress else {
+                    throw POSIXError(.ENOMEM)
+                }
                 var bytesWritten: UInt64 = 0
                 while true {
                     try Task.checkCancellation()
-                    let chunk = try readHandle.read(upToCount: Self.crossVolumeChunkSize) ?? Data()
-                    if chunk.isEmpty { break }
-                    try writeHandle.write(contentsOf: chunk)
-                    bytesWritten += UInt64(chunk.count)
+                    var bytesRead: Int
+                    while true {
+                        bytesRead = Darwin.read(readFD, baseAddress, buffer.count)
+                        if bytesRead >= 0 { break }
+                        if errno == EINTR { continue }
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                    if bytesRead == 0 { break }
+
+                    var offset = 0
+                    while offset < bytesRead {
+                        let written = Darwin.write(
+                            writeFD,
+                            baseAddress.advanced(by: offset),
+                            bytesRead - offset
+                        )
+                        if written > 0 {
+                            offset += written
+                        } else if errno == EINTR {
+                            continue
+                        } else {
+                            let writeErr = errno
+                            throw storageErrorForErrno(writeErr, path: stagingURL.path)
+                                ?? POSIXError(POSIXErrorCode(rawValue: writeErr) ?? .EIO)
+                        }
+                    }
+
+                    bytesWritten += UInt64(bytesRead)
                     let progress = Double(bytesWritten) / Double(fileSize)
                     progressHandler?(min(progress, 1.0))
                 }
-                try writeHandle.synchronize()
-                try writeHandle.close()
-                try readHandle.close()
+                if fsync(writeFD) != 0 {
+                    let syncErr = errno
+                    throw storageErrorForErrno(syncErr, path: stagingURL.path)
+                        ?? POSIXError(POSIXErrorCode(rawValue: syncErr) ?? .EIO)
+                }
+                close(writeFD)
+                writeClosed = true
+                close(readFD)
+                readClosed = true
                 guard copyfile(
                     source.path,
                     stagingURL.path,
@@ -259,8 +336,6 @@ public actor FileSystemManager {
                     throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
                 }
             } catch {
-                try? writeHandle.close()
-                try? readHandle.close()
                 // Partial staging content is removed by the defer above.
                 throw storageError(for: error, path: stagingURL.path) ?? error
             }
@@ -396,6 +471,7 @@ public actor FileSystemManager {
     /// instead of N. Only active while directoryListingCacheGeneration != 0
     /// (i.e. inside applyOrganization); all other callers bypass the cache.
     private var directoryListingCache: [String: [URL]] = [:]
+    private var volumeIdentifierCache: [String: NSObject] = [:]
     private var directoryListingCacheGeneration = 0
     private var applyGenerationCounter = 0
 
@@ -403,11 +479,13 @@ public actor FileSystemManager {
         applyGenerationCounter &+= 1
         directoryListingCacheGeneration = applyGenerationCounter
         directoryListingCache.removeAll(keepingCapacity: true)
+        volumeIdentifierCache.removeAll(keepingCapacity: true)
     }
 
     private func endListingCacheScope() {
         directoryListingCacheGeneration = 0
         directoryListingCache.removeAll(keepingCapacity: false)
+        volumeIdentifierCache.removeAll(keepingCapacity: false)
     }
 
     private func invalidateListingCache(forParent parentURL: URL) {
@@ -1314,6 +1392,7 @@ public actor FileSystemManager {
         let renameMappings = renameMappingsByFileID(in: suggestion)
         
         let folderURL = try resolveDestinationFolderURL(folderName: suggestion.folderName, parentURL: parentURL)
+        var verifiedFolderExists = false
 
         for file in suggestion.files {
             try Task.checkCancellation()
@@ -1357,11 +1436,14 @@ public actor FileSystemManager {
             if sourceURL.standardizedFileURL.path != destinationURL.standardizedFileURL.path {
                 if !dryRun {
                     do {
-                        if !fileManager.fileExists(atPath: folderURL.path) {
-                            try await withRetry {
-                                try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
+                        if !verifiedFolderExists {
+                            if !fileManager.fileExists(atPath: folderURL.path) {
+                                try await withRetry {
+                                    try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
+                                }
+                                invalidateListingCache(forParent: folderURL.deletingLastPathComponent())
                             }
-                            invalidateListingCache(forParent: folderURL.deletingLastPathComponent())
+                            verifiedFolderExists = true
                         }
 
                         // Snapshot fast path: sources only disappear mid-apply,
@@ -1502,15 +1584,20 @@ public actor FileSystemManager {
         ) else {
             return paths
         }
-        for case let item as URL in enumerator {
+        let snapshotKeys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isDirectoryKey]
+        while let item = autoreleasepool(invoking: { enumerator.nextObject() as? URL }) {
+            let (normalized, shouldSkip) = autoreleasepool { () -> (String, Bool) in
+                let skip = (try? item.resourceValues(forKeys: snapshotKeys)).map {
+                    $0.isSymbolicLink == true && $0.isDirectory == true
+                } ?? false
+                return (normalizedPath(item.path), skip)
+            }
             // Never follow symlinked directories: they can escape the apply
             // root and would bloat (or loop) the snapshot.
-            if (try? item.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
-                if (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                    enumerator.skipDescendants()
-                }
+            if shouldSkip {
+                enumerator.skipDescendants()
             }
-            paths.insert(normalizedPath(item.path))
+            paths.insert(normalized)
         }
         return paths
     }

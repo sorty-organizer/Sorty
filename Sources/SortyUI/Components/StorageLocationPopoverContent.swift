@@ -33,7 +33,10 @@ package struct StorageLocationPopoverContent: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 AppKitImageView(
-                    image: NSWorkspace.shared.icon(forFile: path),
+                    image: AnalysisIconProvider.icon(
+                        forFileAtPath: path,
+                        size: NSSize(width: 24, height: 24)
+                    ),
                     size: CGSize(width: 24, height: 24)
                 )
                 .frame(width: 24, height: 24)

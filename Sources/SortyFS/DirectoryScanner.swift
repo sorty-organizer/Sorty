@@ -357,12 +357,14 @@ package actor DirectoryScanner {
             rootDirectoryIDs.insert(key)
         }
 
-        while let fileURL = enumerator.nextObject() as? URL {
+        while let fileURL = autoreleasepool(invoking: { enumerator.nextObject() as? URL }) {
             try Task.checkCancellation()
 
             let resourceValues: URLResourceValues
             do {
-                resourceValues = try fileURL.resourceValues(forKeys: resourceKeys)
+                resourceValues = try autoreleasepool {
+                    try fileURL.resourceValues(forKeys: resourceKeys)
+                }
             } catch {
                 unavailableFiles.append(
                     UnavailableDuplicateFile(
@@ -506,10 +508,12 @@ package actor DirectoryScanner {
         // collected. Seed only the root and build a fresh set during pass two.
         var secondPassVisitedDirectoryIDs = rootDirectoryIDs
 
-        while let fileURL = candidateEnumerator.nextObject() as? URL {
+        while let fileURL = autoreleasepool(invoking: { candidateEnumerator.nextObject() as? URL }) {
             try Task.checkCancellation()
 
-            guard let resourceValues = try? fileURL.resourceValues(forKeys: resourceKeys) else {
+            guard let resourceValues = autoreleasepool(invoking: {
+                try? fileURL.resourceValues(forKeys: resourceKeys)
+            }) else {
                 continue
             }
 
@@ -807,7 +811,8 @@ package actor DirectoryScanner {
         // enrichPendingEntries), never serially inside this loop.
         var pending: [PendingScanEntry] = []
 
-        while let fileURL = enumerator.nextObject() as? URL {
+        let resourceKeySet = Set(resourceKeys)
+        while let fileURL = autoreleasepool(invoking: { enumerator.nextObject() as? URL }) {
             // Check and wait if paused due to memory pressure
             try await waitIfPaused()
             try Task.checkCancellation()
@@ -821,7 +826,9 @@ package actor DirectoryScanner {
 
             // Get file attributes. The enumerator already skips hidden files when requested,
             // so avoid an extra per-file resource lookup for large directories.
-            let resourceValues = try? fileURL.resourceValues(forKeys: Set(resourceKeys))
+            let resourceValues = autoreleasepool {
+                try? fileURL.resourceValues(forKeys: resourceKeySet)
+            }
 
             // Never follow symlinks: breaks `ln -s .. A/loop` cycles and keeps
             // directory symlinks from escaping the scan root.

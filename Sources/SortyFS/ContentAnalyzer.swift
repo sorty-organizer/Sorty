@@ -148,6 +148,22 @@ actor SharedContentMetadataCache {
         totalByteCost = 0
     }
 
+    /// Flushes any dirty entries to disk and releases the in-memory table so
+    /// idle background operation and memory-pressure events do not retain up to
+    /// 32 MiB of cached metadata in RAM. The next scan transparently reloads
+    /// from the LZFSE disk cache.
+    func evictMemoryForIdleOrPressure() {
+        guard hasLoaded, inFlight.isEmpty else { return }
+        if isDirty {
+            flushTask?.cancel()
+            flushTask = nil
+            saveToDisk()
+        }
+        entries.removeAll(keepingCapacity: false)
+        totalByteCost = 0
+        hasLoaded = false
+    }
+
     private func insert(_ metadata: ContentMetadata, for key: Key) {
         // Cheap size estimate (no per-insert JSON encode): paths, options,
         // and extracted text summed from UTF-8 counts, capped per field.
@@ -347,6 +363,9 @@ actor SharedContentMetadataCache {
 
 /// Actor that analyzes file content
 public actor ContentAnalyzer {
+    public static func evictSharedCacheMemory() async {
+        await SharedContentMetadataCache.shared.evictMemoryForIdleOrPressure()
+    }
     static let defaultTextPreviewLength = 1600
 
     private let maxPreviewLength = ContentAnalyzer.defaultTextPreviewLength
@@ -538,21 +557,23 @@ public actor ContentAnalyzer {
 
     /// Light PDF extraction: only metadata (title, author, page count), no text extraction
     private func extractPDFMetadataOnly(from url: URL) -> ContentMetadata? {
-        guard let document = PDFDocument(url: url) else { return nil }
+        autoreleasepool {
+            guard let document = PDFDocument(url: url) else { return nil }
 
-        var metadata = ContentMetadata()
+            var metadata = ContentMetadata()
 
-        if let attributes = document.documentAttributes {
-            metadata.documentTitle = attributes[PDFDocumentAttribute.titleAttribute] as? String
-            metadata.author = attributes[PDFDocumentAttribute.authorAttribute] as? String
-            if let keywordsString = attributes[PDFDocumentAttribute.keywordsAttribute] as? String {
-                metadata.keywords = keywordsString.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            if let attributes = document.documentAttributes {
+                metadata.documentTitle = attributes[PDFDocumentAttribute.titleAttribute] as? String
+                metadata.author = attributes[PDFDocumentAttribute.authorAttribute] as? String
+                if let keywordsString = attributes[PDFDocumentAttribute.keywordsAttribute] as? String {
+                    metadata.keywords = keywordsString.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                }
             }
+
+            metadata.pageCount = document.pageCount
+
+            return metadata.isEmpty ? nil : metadata
         }
-
-        metadata.pageCount = document.pageCount
-
-        return metadata.isEmpty ? nil : metadata
     }
 
     private func performOCROnPDFPage(_ page: PDFPage) async -> OCRResult? {
@@ -610,62 +631,64 @@ public actor ContentAnalyzer {
     // MARK: - EXIF Extraction
 
     private func extractEXIFData(from url: URL) -> ContentMetadata? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            return nil
-        }
-
-        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else {
-            return nil
-        }
-
-        var exifDict: [String: String] = [:]
-
-        // EXIF data
-        if let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any] {
-            if let dateTime = exif[kCGImagePropertyExifDateTimeOriginal as String] as? String {
-                exifDict["dateTime"] = dateTime
+        autoreleasepool {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+                return nil
             }
-            if let fNumber = exif[kCGImagePropertyExifFNumber as String] {
-                exifDict["fNumber"] = "f/\(fNumber)"
-            }
-            if let iso = exif[kCGImagePropertyExifISOSpeedRatings as String] as? [Int], let firstISO = iso.first {
-                exifDict["iso"] = "ISO \(firstISO)"
-            }
-        }
 
-        // TIFF data (camera info)
-        if let tiff = properties[kCGImagePropertyTIFFDictionary as String] as? [String: Any] {
-            var cameraInfo: [String] = []
-            if let make = tiff[kCGImagePropertyTIFFMake as String] as? String {
-                cameraInfo.append(make)
+            guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else {
+                return nil
             }
-            if let model = tiff[kCGImagePropertyTIFFModel as String] as? String {
-                cameraInfo.append(model)
+
+            var exifDict: [String: String] = [:]
+
+            // EXIF data
+            if let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any] {
+                if let dateTime = exif[kCGImagePropertyExifDateTimeOriginal as String] as? String {
+                    exifDict["dateTime"] = dateTime
+                }
+                if let fNumber = exif[kCGImagePropertyExifFNumber as String] {
+                    exifDict["fNumber"] = "f/\(fNumber)"
+                }
+                if let iso = exif[kCGImagePropertyExifISOSpeedRatings as String] as? [Int], let firstISO = iso.first {
+                    exifDict["iso"] = "ISO \(firstISO)"
+                }
             }
-            if !cameraInfo.isEmpty {
-                exifDict["camera"] = cameraInfo.joined(separator: " ")
+
+            // TIFF data (camera info)
+            if let tiff = properties[kCGImagePropertyTIFFDictionary as String] as? [String: Any] {
+                var parts: [String] = []
+                if let make = tiff[kCGImagePropertyTIFFMake as String] as? String {
+                    parts.append(make)
+                }
+                if let model = tiff[kCGImagePropertyTIFFModel as String] as? String {
+                    parts.append(model)
+                }
+                if !parts.isEmpty {
+                    exifDict["camera"] = parts.joined(separator: " ")
+                }
             }
-        }
 
-        // GPS data
-        if let gps = properties[kCGImagePropertyGPSDictionary as String] as? [String: Any] {
-            if let lat = gps[kCGImagePropertyGPSLatitude as String] as? Double,
-               let lon = gps[kCGImagePropertyGPSLongitude as String] as? Double {
-                exifDict["gps"] = String(format: "%.4f, %.4f", lat, lon)
+            // GPS data
+            if let gps = properties[kCGImagePropertyGPSDictionary as String] as? [String: Any] {
+                if let lat = gps[kCGImagePropertyGPSLatitude as String] as? Double,
+                   let lon = gps[kCGImagePropertyGPSLongitude as String] as? Double {
+                    exifDict["gps"] = String(format: "%.4f, %.4f", lat, lon)
+                }
             }
-        }
 
-        // Image dimensions
-        if let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
-           let height = properties[kCGImagePropertyPixelHeight as String] as? Int {
-            exifDict["dimensions"] = "\(width)x\(height)"
-        }
+            // Image dimensions
+            if let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
+               let height = properties[kCGImagePropertyPixelHeight as String] as? Int {
+                exifDict["dimensions"] = "\(width)x\(height)"
+            }
 
-        guard !exifDict.isEmpty else {
-            return nil
-        }
+            guard !exifDict.isEmpty else {
+                return nil
+            }
 
-        return ContentMetadata(exifData: exifDict)
+            return ContentMetadata(exifData: exifDict)
+        }
     }
 
     // MARK: - DOCX Extraction

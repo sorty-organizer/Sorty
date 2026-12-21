@@ -962,6 +962,11 @@ public class OrganizationHistory: ObservableObject {
         return details
     }
     
+    public func evictDetailCache() {
+        detailCache.removeAll(keepingCapacity: false)
+        detailCacheOrder.removeAll(keepingCapacity: false)
+    }
+
     public func clearHistory() {
         loadGeneration &+= 1
         loadTask?.cancel()

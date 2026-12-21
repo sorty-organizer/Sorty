@@ -1098,42 +1098,44 @@ public final class FolderWatcher: @unchecked Sendable {
             return
         }
 
-        for case let fileURL as URL in enumerator {
-            if Self.isIgnoredFile(fileURL.lastPathComponent) {
-                // Ignored names skip the full 7-key resource fetch; a single
-                // directory bit is enough to decide whether to prune the subtree.
-                if (try? fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                    enumerator.skipDescendants()
+        while let fileURL = autoreleasepool(invoking: { enumerator.nextObject() as? URL }) {
+            autoreleasepool {
+                if Self.isIgnoredFile(fileURL.lastPathComponent) {
+                    // Ignored names skip the full 7-key resource fetch; a single
+                    // directory bit is enough to decide whether to prune the subtree.
+                    if (try? fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                        enumerator.skipDescendants()
+                    }
+                    return
                 }
-                continue
-            }
-            guard let values = try? fileURL.resourceValues(forKeys: keySet) else {
-                continue
-            }
-
-            if values.isDirectory == true {
-                if exclusionMatcher.shouldPruneDirectory(
-                    at: fileURL,
-                    finderLabelNumber: values.labelNumber
-                ) {
-                    enumerator.skipDescendants()
+                guard let values = try? fileURL.resourceValues(forKeys: keySet) else {
+                    return
                 }
-                continue
-            }
 
-            guard values.isRegularFile == true,
-                  !Self.shouldIgnoreCloudPlaceholder(at: fileURL, resourceValues: values),
-                  !exclusionMatcher.shouldExcludeFile(
-                      at: fileURL,
-                      size: Int64(values.fileSize ?? 0),
-                      creationDate: values.creationDate,
-                      modificationDate: values.contentModificationDate,
-                      finderLabelNumber: values.labelNumber
-                  ) else {
-                continue
-            }
+                if values.isDirectory == true {
+                    if exclusionMatcher.shouldPruneDirectory(
+                        at: fileURL,
+                        finderLabelNumber: values.labelNumber
+                    ) {
+                        enumerator.skipDescendants()
+                    }
+                    return
+                }
 
-            body(fileURL, values)
+                guard values.isRegularFile == true,
+                      !Self.shouldIgnoreCloudPlaceholder(at: fileURL, resourceValues: values),
+                      !exclusionMatcher.shouldExcludeFile(
+                          at: fileURL,
+                          size: Int64(values.fileSize ?? 0),
+                          creationDate: values.creationDate,
+                          modificationDate: values.contentModificationDate,
+                          finderLabelNumber: values.labelNumber
+                      ) else {
+                    return
+                }
+
+                body(fileURL, values)
+            }
         }
     }
 
