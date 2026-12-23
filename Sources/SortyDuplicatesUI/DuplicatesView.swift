@@ -240,10 +240,10 @@ package struct DuplicatesView: View {
     @ViewBuilder
     func duplicatesBaseEmptyState() -> some View {
         DuplicatesEmptyStateView(
-            title: "Select a directory",
+            title: "Find duplicate files",
             description: "Choose a folder to scan for identical files and recover disk space",
             icon: "doc.on.doc",
-            actionTitle: "Choose Directory",
+            actionTitle: "Choose Folder",
             actionAccessibilityIdentifier: "DuplicatesEmptyChooseDirectory",
             action: selectDirectory
         )
@@ -329,7 +329,8 @@ package struct DuplicatesView: View {
                             }
                         }
                     }
-                    .listStyle(.sidebar)
+                    .listStyle(.inset)
+                    .tint(.secondary)
                     .scrollContentBackground(.hidden)
                 }
                 .frame(width: 340, height: geometry.size.height, alignment: .topLeading)

@@ -55,18 +55,12 @@ struct UnifiedDuplicateGroupDetailView: View {
                 Spacer(minLength: 8)
             }
 
-            HStack {
-                primaryActionButton
-                Spacer(minLength: 0)
-            }
-
-            metricsGrid
-
-            if let recommendation = group.recommendation, recommendation == .manualReview {
-                Text("This group needs manual review before Sorty will choose files to remove.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Text(group.isExact ? "Exact copies" : "Similar files can differ. Review each version before removing it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { primaryActionButton; savings }
+                VStack(alignment: .leading, spacing: 8) { savings; primaryActionButton }
             }
         }
         .padding(.horizontal, 20)
@@ -76,26 +70,17 @@ struct UnifiedDuplicateGroupDetailView: View {
         }
     }
 
-    private var metricsGrid: some View {
-        LazyVGrid(
-            columns: [
-                GridItem(.adaptive(minimum: 104), spacing: 8)
-            ],
-            alignment: .leading,
-            spacing: 8
-        ) {
-            DuplicateMetricTile(
-                value: "\(group.files.count)", label: group.isExact ? "copies" : "versions",
-                color: .primary)
-            DuplicateMetricTile(
-                value: ByteCountFormatter.string(
-                    fromByteCount: group.potentialSavings, countStyle: .file), label: "recoverable",
-                color: SortyDesignSystem.Colors.success)
-            DuplicateMetricTile(
-                value: group.isExact ? "100%" : (group.similarityPercentage ?? "Review"),
-                label: group.isExact ? "match" : "similarity",
-                color: group.isExact ? SortyDesignSystem.Colors.warning : SortyDesignSystem.Colors.info)
-        }
+    private var removalCandidates: [FileItem] {
+        guard let keep = effectiveKeepFileId else { return [] }
+        return group.files.filter { $0.id != keep }
+    }
+
+    private var savings: some View {
+        let bytes = removalCandidates.reduce(Int64.zero) { $0 + $1.size }
+        let amount = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        return Text("\(amount) recoverable")
+            .foregroundStyle(.secondary)
+            .font(.callout)
     }
 
     private var overviewTitle: some View {
@@ -145,27 +130,15 @@ struct UnifiedDuplicateGroupDetailView: View {
 
     @ViewBuilder
     private var primaryActionButton: some View {
-        if let recommendation = group.recommendation {
-            Button {
-                removeFilesExceptSelectedKeepFile()
-            } label: {
-                Text(compactButtonTitle(for: recommendation))
-            }
-            .buttonStyle(.sortyProminent)
-            .tint(SortyDesignSystem.Colors.info)
-            .controlSize(.regular)
-            .help(recommendation.description)
-        } else {
-            Button {
-                removeFilesExceptSelectedKeepFile()
-            } label: {
-                Text("Clean Up Selected")
-            }
-            .buttonStyle(.sortyProminent)
-            .tint(SortyDesignSystem.Colors.error)
-            .controlSize(.regular)
-            .help("Keep the first file and clean up the rest.")
+        let count = removalCandidates.count
+        let noun = group.isExact ? (count == 1 ? "Copy" : "Copies") : (count == 1 ? "Version" : "Versions")
+        Button("Remove \(count) Other \(noun)") {
+            let files = removalCandidates
+            if !files.isEmpty { onDelete(files) }
         }
+        .buttonStyle(.sortyBordered(intent: .destructive, size: .small))
+        .disabled(count == 0)
+        .accessibilityIdentifier("RemoveOtherCopies")
     }
 
     private var sortedFiles: [FileItem] {
@@ -184,7 +157,7 @@ struct UnifiedDuplicateGroupDetailView: View {
         guard file.id == effectiveKeepFileId else { return nil }
 
         if selectedKeepFileId == file.id {
-            return "Selected"
+            return nil
         }
 
         switch group.recommendation {
@@ -203,39 +176,12 @@ struct UnifiedDuplicateGroupDetailView: View {
         }
     }
 
-    private func compactButtonTitle(
-        for recommendation: SemanticDuplicateGroup.DuplicateRecommendation
-    ) -> String {
-        switch recommendation {
-        case .keepHighestResolution:
-            return "Clean Up Selected"
-        case .keepNewest:
-            return "Clean Up Selected"
-        case .keepOldest:
-            return "Clean Up Selected"
-        case .keepLargest:
-            return "Clean Up Selected"
-        case .archiveOlderVersions:
-            return "Archive Older"
-        case .manualReview:
-            return "Clean Up Selected"
-        }
-    }
-
     private var effectiveKeepFileId: UUID? {
         if let selectedKeepFileId,
            group.files.contains(where: { $0.id == selectedKeepFileId }) {
             return selectedKeepFileId
         }
         return preferredKeepFileId()
-    }
-
-    private func removeFilesExceptSelectedKeepFile() {
-        guard let keepId = effectiveKeepFileId,
-              group.files.contains(where: { $0.id == keepId }) else { return }
-        let filesToRemove = group.files.filter { $0.id != keepId }
-        guard !filesToRemove.isEmpty else { return }
-        onDelete(filesToRemove)
     }
 
     private func preferredKeepFileId() -> UUID? {
@@ -267,34 +213,5 @@ struct UnifiedDuplicateGroupDetailView: View {
 
     private func comparableDate(for file: FileItem) -> Date {
         file.modificationDate ?? file.creationDate ?? .distantPast
-    }
-}
-
-struct DuplicateMetricTile: View {
-    @SortyHotReload private var hotReload
-    let value: String
-    let label: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-                .numericTextTransition(animationValue: value)
-
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .sortyInsetSurface(cornerRadius: SortyDesignSystem.Radius.lg)
-        .frame(minHeight: 50)
-        .accessibilityElement(children: .combine)
     }
 }
