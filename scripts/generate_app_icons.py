@@ -33,22 +33,6 @@ def main():
         scratch = Path(directory)
         for variant in ("Debug", "Release"):
             source = ROOT / f"Assets/AppIcon/AppIcon-{variant}.png"
-            if variant == "Release":
-                developer = Path(subprocess.check_output(
-                    ["xcode-select", "-p"], text=True).strip())
-                composer = developer.parent / "Applications/Icon Composer.app/Contents/Executables/ictool"
-                export = scratch / "composer.png"
-                subprocess.run([
-                    composer, source.with_suffix(".icon"), "--export-image",
-                    "--output-file", export, "--platform", "macOS",
-                    "--rendition", "Default", "--width", "1024", "--height", "1024",
-                    "--scale", "1",
-                ], check=True)
-                subprocess.run(["magick", export, "-colorspace", "sRGB", "-strip",
-                                "-depth", "8", source], check=True)
-                shutil.copyfile(source, ROOT / "Sources/SortyLib/Resources/AppIcons" / source.name)
-                shutil.copyfile(source, ROOT / "Resources/Assets.xcassets/AppIcon.imageset/AppIcon.png")
-
             master = scratch / f"{variant}.png"
             subprocess.run([
                 "magick", str(source), "-resize", f"{ARTWORK}x{ARTWORK}",

@@ -185,7 +185,6 @@
 		CC220002000000000000A014 /* LiquidGlassLearningsButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110001000000000000A014 /* LiquidGlassLearningsButton.swift */; };
 		CC220002000000000000A015 /* ExperimentalSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110001000000000000A015 /* ExperimentalSettingsView.swift */; };
 		CC220002000000000000A016 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC110001000000000000A019 /* Assets.xcassets */; };
-		CC220002000000000000B096 /* AppIcon-Release.icon in Resources */ = {isa = PBXBuildFile; fileRef = CC110001000000000000B096 /* AppIcon-Release.icon */; };
 		CC220002000000000000A017 /* InternetAccessPolicy.plist in Resources */ = {isa = PBXBuildFile; fileRef = CC110001000000000000A017 /* InternetAccessPolicy.plist */; };
 		CC220002000000000000A018 /* AppIcons in Resources */ = {isa = PBXBuildFile; fileRef = CC110001000000000000A018 /* AppIcons */; };
 		E50000000000000000000001 /* sorty in Resources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000002 /* sorty */; };
@@ -467,7 +466,6 @@
 		CC110001000000000000A014 /* LiquidGlassLearningsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassLearningsButton.swift; sourceTree = "<group>"; };
 		CC110001000000000000A015 /* ExperimentalSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperimentalSettingsView.swift; sourceTree = "<group>"; };
 		CC110001000000000000A019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Resources/Assets.xcassets; sourceTree = SOURCE_ROOT; };
-		CC110001000000000000B096 /* AppIcon-Release.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon-Release.icon; path = Assets/AppIcon/AppIcon-Release.icon; sourceTree = SOURCE_ROOT; };
 		CC110001000000000000A017 /* InternetAccessPolicy.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = InternetAccessPolicy.plist; sourceTree = "<group>"; };
 		CC110001000000000000A018 /* AppIcons */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sources/SortyLib/Resources/AppIcons; sourceTree = SOURCE_ROOT; };
 		E50000000000000000000002 /* sorty */ = {isa = PBXFileReference; lastKnownFileType = folder; name = sorty; path = .agents/skills/sorty; sourceTree = SOURCE_ROOT; };
@@ -824,7 +822,6 @@
 				99999999AAAA000000000001 /* AppIcon.icns */,
 				99999999AAAA000000000003 /* AppIcon-Debug.icns */,
 				CC110001000000000000A019 /* Assets.xcassets */,
-				CC110001000000000000B096 /* AppIcon-Release.icon */,
 				CC110001000000000000A018 /* AppIcons */,
 				CC110001000000000000A017 /* InternetAccessPolicy.plist */,
 			);
@@ -1175,7 +1172,6 @@
 				99999999AAAA000000000004 /* AppIcon-Debug.icns in Resources */,
 				CC220002000000000000A018 /* AppIcons in Resources */,
 				CC220002000000000000A016 /* Assets.xcassets in Resources */,
-				CC220002000000000000B096 /* AppIcon-Release.icon in Resources */,
 				CC220002000000000000A017 /* InternetAccessPolicy.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1444,7 +1440,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APP_ICON_FILE = "AppIcon-Debug";
-				ASSETCATALOG_COMPILER_APPICON_NAME = "$(SORTY_PRIMARY_ICON)";
 				CODE_SIGN_ENTITLEMENTS = Sorty.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGNING_ALLOWED = NO;
@@ -1477,9 +1472,7 @@
 		33A128852F01230200A86470 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				APP_ICON_FILE = "AppIcon-Release";
-				ASSETCATALOG_COMPILER_APPICON_NAME = "$(SORTY_PRIMARY_ICON)";
-				SORTY_PRIMARY_ICON = "AppIcon-Release";
+				APP_ICON_FILE = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sorty.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGNING_ALLOWED = NO;

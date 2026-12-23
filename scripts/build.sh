@@ -966,34 +966,6 @@ compile_beam_metal_library() {
     log_detail "Compiled Beam default.metallib"
 }
 
-# Icon variant selection — swap AppIcon.icns in the bundle based on context.
-# APP_ICON_VARIANT accepts:
-# - release/prod/production -> AppIcon-Release.icns
-# - debug/dev/local/ci      -> AppIcon-Debug.icns for development and CI builds
-# - anything else           -> AppIcon-Debug.icns as a safe development fallback
-RAW_APP_ICON_VARIANT="${APP_ICON_VARIANT:-ci}"
-APP_ICON_VARIANT_NORMALIZED="$(echo "${RAW_APP_ICON_VARIANT}" | tr '[:upper:]' '[:lower:]')"
-
-case "${APP_ICON_VARIANT_NORMALIZED}" in
-    release|prod|production)
-        APP_ICON_VARIANT_KEY="release"
-        ICON_VARIANT_SUFFIX="Release"
-        ;;
-    debug|dev|local|ci|blacksmith)
-        APP_ICON_VARIANT_KEY="debug"
-        ICON_VARIANT_SUFFIX="Debug"
-        ;;
-    *)
-        APP_ICON_VARIANT_KEY="debug"
-        ICON_VARIANT_SUFFIX="Debug"
-        ;;
-esac
-
-COMPOSER_ICON_NAME=""
-if [ "${APP_ICON_VARIANT_KEY}" = release ]; then
-    COMPOSER_ICON_NAME="AppIcon-Release"
-fi
-
 compile_asset_catalog() {
     local resources_dir="$1"
     local app_path="$2"
@@ -1004,23 +976,12 @@ compile_asset_catalog() {
         return
     fi
 
-    local icon_name=AppIcon
-    local icon_inputs=()
-    if [ "${APP_ICON_VARIANT_KEY}" = release ]; then
-        icon_name="${COMPOSER_ICON_NAME}"
-        icon_inputs=("${PROJECT_DIR}/Assets/AppIcon/${icon_name}.icon")
-    fi
-
     local asset_cache_root="${BUILD_CACHE_STATE_DIR}/assets"
     local asset_cache_key
     asset_cache_key="$({
         xcrun --find actool 2>/dev/null || true
         xcrun actool --version 2>/dev/null || true
         xcrun --sdk macosx --show-sdk-version 2>/dev/null || true
-        echo "${icon_name}"
-        if [ "${APP_ICON_VARIANT_KEY}" = release ]; then
-            (cd "${icon_inputs[0]}" && find -s . -type f -exec shasum -a 256 {} +)
-        fi
         # Relative paths keep the key stable across private staging bundles.
         (cd "${xcassets_path}" && find -s . -type f -exec shasum -a 256 {} +)
     } | build_cache_hash_stream)"
@@ -1035,11 +996,11 @@ compile_asset_catalog() {
     fi
 
     log_detail "Compiling Assets.xcassets with actool..."
-    if xcrun actool "${xcassets_path}" "${icon_inputs[@]}" \
+    if xcrun actool "${xcassets_path}" \
         --compile "${resources_dir}" \
         --platform macosx \
         --minimum-deployment-target 15.0 \
-        --app-icon "${icon_name}" \
+        --app-icon AppIcon \
         --accent-color AccentColor \
         --output-partial-info-plist /dev/null >/dev/null 2>&1; then
         # Remove the raw xcassets directory now that it's compiled
@@ -1050,10 +1011,6 @@ compile_asset_catalog() {
         fi
         log_detail "Asset catalog compiled to Assets.car"
     else
-        if [ -n "${COMPOSER_ICON_NAME}" ]; then
-            echo "Failed to compile ${COMPOSER_ICON_NAME}.icon and Assets.xcassets" >&2
-            return 1
-        fi
         log_warning "actool compilation failed, falling back to raw xcassets"
     fi
 }
@@ -1539,7 +1496,6 @@ if [ "$BUILD_METHOD" = "xcodebuild" ]; then
         CODE_SIGNING_ALLOWED=NO \
         CODE_SIGNING_REQUIRED=NO \
         ARCHS="${BUILD_ARCHS}" \
-        SORTY_PRIMARY_ICON="${COMPOSER_ICON_NAME}" \
         "${XCODE_EXTRA_FLAGS_ARRAY[@]}" \
         build; then
         exit 1
@@ -1891,6 +1847,29 @@ else
     complete_inline_step 3 $TOTAL_STEPS "Assembling App Bundle" "App bundle assembled (${ASSEMBLE_DURATION})"
 fi
 
+# Icon variant selection — swap AppIcon.icns in the bundle based on context.
+# APP_ICON_VARIANT accepts:
+# - release/prod/production -> AppIcon-Release.icns
+# - debug/dev/local/ci      -> AppIcon-Debug.icns for development and CI builds
+# - anything else           -> AppIcon-Debug.icns as a safe development fallback
+RAW_APP_ICON_VARIANT="${APP_ICON_VARIANT:-ci}"
+APP_ICON_VARIANT_NORMALIZED="$(echo "${RAW_APP_ICON_VARIANT}" | tr '[:upper:]' '[:lower:]')"
+
+case "${APP_ICON_VARIANT_NORMALIZED}" in
+    release|prod|production)
+        APP_ICON_VARIANT_KEY="release"
+        ICON_VARIANT_SUFFIX="Release"
+        ;;
+    debug|dev|local|ci|blacksmith)
+        APP_ICON_VARIANT_KEY="debug"
+        ICON_VARIANT_SUFFIX="Debug"
+        ;;
+    *)
+        APP_ICON_VARIANT_KEY="debug"
+        ICON_VARIANT_SUFFIX="Debug"
+        ;;
+esac
+
 ICON_SRC="${PROJECT_DIR}/Assets/AppIcon/AppIcon-${ICON_VARIANT_SUFFIX}.icns"
 if [ ! -f "${ICON_SRC}" ]; then
     # Fallback: case-insensitive match
@@ -1925,11 +1904,6 @@ if [ -f "${ICON_SRC}" ]; then
 
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconFile" "${APP_PATH}/Contents/Info.plist" 2>/dev/null || true
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string ${ICON_RESOURCE_BASENAME}" "${APP_PATH}/Contents/Info.plist"
-    plutil -remove CFBundleIconName "${APP_PATH}/Contents/Info.plist" 2>/dev/null || true
-    if [ -n "${COMPOSER_ICON_NAME}" ]; then
-        plutil -insert CFBundleIconName -string "${COMPOSER_ICON_NAME}" "${APP_PATH}/Contents/Info.plist"
-        rm -f "${APP_PATH}/Contents/Resources/${COMPOSER_ICON_NAME}.icns"
-    fi
     # NOTE: Do NOT remove Contents/Resources/AppIcons here. That directory ships the
     # About-window Release and Debug icon artwork.
     # CI is normalized to the debug variant in AboutView, and its source PNG is
