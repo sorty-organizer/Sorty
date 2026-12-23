@@ -77,7 +77,7 @@ struct UnifiedFileDetailRow: View {
                     .padding(2)
                     .background(Circle().fill(.white))
                     .offset(x: 4, y: 4)
-                    .help("Keeping this file")
+                    .help("Recommended to Keep")
                     .accessibilityHidden(true)
             }
         }
@@ -187,7 +187,7 @@ struct UnifiedFileDetailRow: View {
     }
 
     private var keepBadge: some View {
-        Label("Keeping", systemImage: "checkmark.circle.fill")
+        Label("Keep", systemImage: "checkmark.circle.fill")
             .labelStyle(.titleAndIcon)
             .sortyBadge(tint: SortyDesignSystem.Colors.success)
     }
