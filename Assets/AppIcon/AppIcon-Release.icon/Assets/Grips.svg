@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><linearGradient id="grip" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1ef"/><stop offset="1" stop-color="#ff859d"/></linearGradient></defs>
+<rect x="224" y="529" width="106" height="78" rx="39" fill="url(#grip)"/>
+<rect x="694" y="567" width="106" height="78" rx="39" fill="url(#grip)"/>
+</svg>

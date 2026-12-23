@@ -1,73 +1,89 @@
 {
-  "fill" : {
-    "linear-gradient" : [
-      "display-p3:0.68896,0.14429,0.09528,1.00000",
-      "display-p3:0.50342,0.09363,0.05649,1.00000"
-    ],
-    "orientation" : {
-      "start" : {
-        "x" : 0.5,
-        "y" : 0
-      },
-      "stop" : {
-        "x" : 0.5,
-        "y" : 0.7
-      }
-    }
+  "fill": {
+    "linear-gradient": [
+      "srgb:1.00000,0.72549,0.78824,1.00000",
+      "srgb:0.82353,0.16863,0.30196,1.00000"
+    ]
   },
-  "groups" : [
+  "groups": [
     {
-      "layers" : [
+      "name": "Hands",
+      "layers": [
         {
-          "image-name" : "Image.png",
-          "name" : "Image",
-          "position" : {
-            "scale" : 0.8,
-            "translation-in-points" : [
-              0,
-              0
-            ]
-          }
+          "image-name": "Grips.svg",
+          "name": "Grips"
         }
       ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.34
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     },
     {
-      "hidden" : true,
-      "layers" : [
+      "name": "Folder",
+      "layers": [
         {
-          "image-name" : "Image 6.png",
-          "name" : "Image 6",
-          "position" : {
-            "scale" : 0.88,
-            "translation-in-points" : [
-              0,
-              0
-            ]
-          }
+          "image-name": "Pocket.svg",
+          "name": "Pocket"
+        },
+        {
+          "image-name": "Tab.svg",
+          "name": "Tab"
         }
       ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.34
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Face",
+      "layers": [
+        {
+          "image-name": "Smile.svg",
+          "name": "Smile"
+        },
+        {
+          "image-name": "Visor.svg",
+          "name": "Visor"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.34
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Robot",
+      "layers": [
+        {
+          "image-name": "Head.svg",
+          "name": "Head"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.34
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
-      "watchOS"
-    ],
-    "squares" : "shared"
+  "supported-platforms": {
+    "squares": "shared"
   }
 }
