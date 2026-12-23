@@ -1,9 +1,19 @@
 {
   "fill": {
     "linear-gradient": [
-      "srgb:1.00000,0.72549,0.78824,1.00000",
-      "srgb:0.82353,0.16863,0.30196,1.00000"
-    ]
+      "srgb:1.00000,0.77000,0.84000,1.00000",
+      "srgb:0.83000,0.04500,0.24000,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.22,
+        "y": 0
+      },
+      "stop": {
+        "x": 0.75,
+        "y": 0.95
+      }
+    }
   },
   "groups": [
     {
@@ -16,12 +26,13 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.34
+        "opacity": 0.5
       },
       "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
+        "enabled": true,
+        "value": 0.65
+      },
+      "specular": true
     },
     {
       "name": "Folder",
@@ -37,12 +48,13 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.34
+        "opacity": 0.5
       },
       "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
+        "enabled": true,
+        "value": 0.55
+      },
+      "specular": true
     },
     {
       "name": "Face",
@@ -58,12 +70,13 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.34
+        "opacity": 0.5
       },
       "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
+        "enabled": true,
+        "value": 0.14
+      },
+      "specular": true
     },
     {
       "name": "Robot",
@@ -75,12 +88,13 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.34
+        "opacity": 0.5
       },
       "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
+        "enabled": true,
+        "value": 0.6
+      },
+      "specular": true
     }
   ],
   "supported-platforms": {
