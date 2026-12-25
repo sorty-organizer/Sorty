@@ -89,6 +89,7 @@ public final class ReliabilityManager {
     private var launchSpan: ReliabilitySpan?
     private var windowSystemObservers: [NSObjectProtocol] = []
     private var memoryPressureSource: DispatchSourceMemoryPressure?
+    private var lastPressureLevel: String?
 
     public var diagnosticSummary: [String: Any] {
         [
@@ -629,6 +630,8 @@ public final class ReliabilityManager {
                       !NetworkPrivacyPolicy.isInternetPrivacyModeEnabled,
                       let flags = self.memoryPressureSource?.data else { return }
                 let level = flags.contains(.critical) ? "critical" : flags.contains(.warning) ? "warning" : "normal"
+                guard self.lastPressureLevel != level else { return }
+                self.lastPressureLevel = level
                 let data: [String: Any] = ["level": level, "source": "kernel_notification"]
                 SentrySDK.configureScope { scope in
                     scope.setContext(value: data, key: "last_memory_pressure")
@@ -735,6 +738,7 @@ public final class ReliabilityManager {
         AIPipeDiagnostics.configure(nil)
         memoryPressureSource?.cancel()
         memoryPressureSource = nil
+        lastPressureLevel = nil
         launchSpan = nil
         windowSystemObservers.forEach(NotificationCenter.default.removeObserver)
         windowSystemObservers.removeAll()
@@ -904,6 +908,7 @@ public final class ReliabilityManager {
                 return classification.category == "unknown"
                     ? .init(category: "network", cause: "connection_failed")
                     : classification
+            case .cliTimedOut: return .init(category: "cli", cause: "cli_timeout")
             case .cliExecutionFailed(let exitCode, _):
                 return .init(
                     category: exitCode == 127 ? "configuration" : "cli",
@@ -1133,6 +1138,7 @@ public final class ReliabilityManager {
             "quota_exhausted": "quota exhausted",
             "invalid_http_status": "invalid HTTP status",
             "cli_executable_missing": "Codex could not find a required executable",
+            "cli_timeout": "Codex reached its local time limit",
             "cli_execution_failed": "Codex execution failed",
             "client_not_configured": "no AI provider configured",
             "missing_plan": "no current plan",

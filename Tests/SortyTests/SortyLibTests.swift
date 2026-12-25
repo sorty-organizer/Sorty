@@ -219,7 +219,7 @@ class SortyTests: XCTestCase {
     }
 
     @MainActor
-    func testGatewayTimeoutSplitsOnceAndStopsDuringOutage() async throws {
+    func testBatchTimeoutSplitsOnceAndStopsDuringOutage() async throws {
         for index in 0..<21 {
             try Data().write(to: tempDirectory.appendingPathComponent("gateway-\(index).txt"))
         }
@@ -238,7 +238,7 @@ class SortyTests: XCTestCase {
         folderOrganizer.setAIClientForTesting(mockClient)
         await mockClient.setHandler { files in
             if files.count > 11 {
-                throw AIClientError.apiError(statusCode: 504, message: "Gateway timeout")
+                throw AIClientError.cliTimedOut
             }
             return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Documents", files: files)])
         }

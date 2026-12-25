@@ -334,12 +334,10 @@ extension FolderOrganizer {
             switch clientError {
             case .invalidResponseFormat, .jsonDecodingError:
                 return fileCount > minimumAdaptiveAnalysisBatchSize
+            case .cliTimedOut, .apiError(504, _):
+                // Try smaller requests once without multiplying retries during an outage.
+                return depth == 0 && fileCount > minimumAdaptiveAnalysisBatchSize
             case .apiError(let statusCode, let message):
-                // A gateway deadline can expire before the configured client timeout.
-                // Try smaller requests once, without multiplying retries during an outage.
-                if statusCode == 504 {
-                    return depth == 0 && fileCount > minimumAdaptiveAnalysisBatchSize
-                }
                 if statusCode == 413 {
                     return true
                 }

@@ -289,10 +289,7 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
             }
             try Task.checkCancellation()
             if Date() >= deadline {
-                throw AIClientError.apiError(
-                    statusCode: 504,
-                    message: "Codex model list timed out. The CLI may be busy; try again."
-                )
+                throw AIClientError.cliTimedOut
             }
             throw AIClientError.apiError(
                 statusCode: 500,
@@ -408,10 +405,7 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
                 guard !Task.isCancelled, process.isRunning else { return }
                 // Record the timeout verdict first so the termination handler
                 // cannot report a bare SIGTERM exit status instead.
-                completion.resume(throwing: AIClientError.apiError(
-                    statusCode: 504,
-                    message: "Codex CLI exceeded its \(Int(executionTimeout))s execution limit and was stopped."
-                ))
+                completion.resume(throwing: AIClientError.cliTimedOut)
                 process.terminate()
                 try? await Task.sleep(for: .seconds(Self.processTerminationGracePeriod))
                 if process.isRunning {

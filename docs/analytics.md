@@ -61,6 +61,10 @@ Useful saved searches for `environment:production`:
 
 Handled-error fingerprints start with `sorty.handled_error.v2`. Builds through 1.3.0 sent these errors without an exception or message, so Sentry lists them as `<unlabeled event>`. Use their `error_cause` tag. Those issues stop receiving events once users update.
 
+A local Codex deadline produces `cli_timeout` without an HTTP status. Older builds reported that deadline as HTTP 504, so a historical 504 alone cannot identify a gateway failure. For either timeout, Sorty can split a batch of more than eight files once. Look for `split_retry` followed by the smaller requests before counting a failed run. The configured request timeout is separate from the 120–180 second per-batch resource limit.
+
+Browsing the OpenAI catalog before adding an API key shows cached or recommended models and a setup message. No provider request is made. An attempted organization without credentials still reports a setup failure.
+
 Codex process failures use `cli_execution_failed` (or `cli_executable_missing` for exit 127) and numeric `cli_exit_code`, never `http_status`. CLI diagnostics remain local and are not included in automatic telemetry. Generation, model discovery, and authentication share a launch environment that adds the launcher directory, resolved installation directory, and standard tool directories to `PATH`, so GUI launches can find required runtimes. This mitigates missing-runtime failures; exit 127 alone does not identify which executable was missing.
 
 ### Root-cause context

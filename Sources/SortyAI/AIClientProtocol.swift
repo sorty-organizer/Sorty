@@ -53,6 +53,7 @@ public enum AIClientError: LocalizedError, Sendable {
     case invalidResponse
     case invalidResponseFormat
     case internetAccessBlocked
+    case cliTimedOut
     case cliExecutionFailed(exitCode: Int, message: String)
     case apiError(statusCode: Int, message: String)
     case networkError(any Error & Sendable)
@@ -113,6 +114,8 @@ public enum AIClientError: LocalizedError, Sendable {
             return "Invalid response format (JSON mode might be unsupported)"
         case .internetAccessBlocked:
             return "Internet access is blocked"
+        case .cliTimedOut:
+            return "Codex timed out. Sorty stopped the local process when it reached its time limit."
         case .cliExecutionFailed(let exitCode, _):
             if exitCode == 127 {
                 return "Codex could not find a required executable. Check your Codex installation and try again."
@@ -197,7 +200,7 @@ public enum AIClientError: LocalizedError, Sendable {
         case 501: return "Not supported. This provider or feature is not available in your current environment."
         case 502: return "The AI provider or its upstream model temporarily failed to respond. Sorty retried the request, but the service is still unavailable."
         case 503: return "Service unavailable. The AI provider's servers are overloaded or undergoing maintenance."
-        case 504: return "The AI provider timed out while waiting for the model. Sorty retried the request, but the service is still unavailable."
+        case 504: return "The AI provider timed out while waiting for the model."
         default: return "The request failed with an unexpected status code."
         }
     }

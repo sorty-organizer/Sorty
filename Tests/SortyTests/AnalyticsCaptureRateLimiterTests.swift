@@ -181,7 +181,12 @@ final class ReliabilityErrorDiagnosticsTests: XCTestCase {
         XCTAssertEqual(ReliabilityManager.errorDiagnostics(timeout)["system_error_code"] as? Int, NSURLErrorTimedOut)
         XCTAssertTrue(ReliabilityManager.shouldIgnore(AIClientError.networkError(URLError(.cancelled))))
 
+        let localTimeout = AIClientError.cliTimedOut
+        XCTAssertEqual(ReliabilityManager.classify(localTimeout).cause, "cli_timeout")
+        XCTAssertNil(ReliabilityManager.errorDiagnostics(localTimeout)["http_status"])
+
         let faults: [(Error, ReliabilityFault)] = [
+            (localTimeout, .system),
             (AIClientError.apiError(statusCode: 413, message: ""), .sorty),
             (http503, .aiProvider),
             (quota, .aiProvider),

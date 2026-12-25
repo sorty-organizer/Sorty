@@ -15,14 +15,12 @@ struct ErrorView: View {
 
     private enum ErrorActionFeedback {
         case cancel
-        case retry
         case settings
         case grantPermission
         case copy
         case helpSupport
     }
 
-    @State private var showRetryOptions = false
     @StateObject private var copyFeedback = CopyFeedback()
     private var showCopiedFeedback: Bool { copyFeedback.isCopied }
     @State private var isHoveringCancel = false
@@ -41,11 +39,13 @@ struct ErrorView: View {
         case apiKey
         case quota
         case network
+        case codexTimeout
         case permissions
         case generic
     }
 
     private var category: ErrorCategory {
+        if case .cliTimedOut? = error as? AIClientError { return .codexTimeout }
         if let aiError = error as? AIClientError, aiError.isQuotaExhausted {
             return .quota
         }
@@ -82,6 +82,8 @@ struct ErrorView: View {
             return "key.fill"
         case .quota:
             return "creditcard.trianglebadge.exclamationmark"
+        case .codexTimeout:
+            return "clock.badge.exclamationmark"
         case .network:
             return "wifi.exclamationmark"
         case .permissions:
@@ -99,6 +101,8 @@ struct ErrorView: View {
             return "AI Credentials Required"
         case .quota:
             return "Usage Limit Reached"
+        case .codexTimeout:
+            return "Codex Timed Out"
         case .network:
             return "Connection Problem"
         case .permissions:
@@ -116,6 +120,8 @@ struct ErrorView: View {
             return "Check your provider and API key in Settings, then retry."
         case .quota:
             return "This model has used its free-tier allowance. Add paid credits in your provider dashboard, or choose a different model, then retry."
+        case .codexTimeout:
+            return "Try a faster model or organize fewer files at once."
         case .network:
             if isTimeoutError {
                 return "If your connection is stable, a slower provider may need more time."
@@ -167,6 +173,8 @@ struct ErrorView: View {
             return "AI credentials"
         case .quota:
             return "Usage limit"
+        case .codexTimeout:
+            return "Codex time limit"
         case .network:
             return "Network connection"
         case .permissions:
@@ -184,6 +192,8 @@ struct ErrorView: View {
             return "Sorty couldn't authenticate with the selected AI provider."
         case .quota:
             return "The selected AI provider reported the free-tier allowance is used up."
+        case .codexTimeout:
+            return "The local Codex process reached its time limit."
         case .network:
             if isTimeoutError {
                 return "The selected AI provider didn't respond before the request timeout."
@@ -213,6 +223,8 @@ struct ErrorView: View {
             return "Check the selected provider and its API key in Settings, then retry."
         case .quota:
             return "Add paid credits or choose a different model, then retry."
+        case .codexTimeout:
+            return recoveryText
         case .network:
             if isTimeoutError {
                 return "Check the internet connection, then review timeout settings before retrying."
@@ -511,25 +523,6 @@ struct ErrorView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
-        .confirmationDialog(
-            "Retry Options",
-            isPresented: $showRetryOptions,
-            titleVisibility: .visible
-        ) {
-            Button("Choose Smarter Model") {
-                HapticFeedbackManager.shared.tap()
-                onRetryWithSmarterModel()
-            }
-
-            Button("Retry with Current Model") {
-                HapticFeedbackManager.shared.tap()
-                onRetry()
-            }
-
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("A stronger model is more likely to return the structured plan Sorty needs.")
-        }
     }
 
     @ViewBuilder
@@ -576,7 +569,7 @@ struct ErrorView: View {
 
     @ViewBuilder
     private var retryActions: some View {
-        if canResume && category == .network && isTimeoutError {
+        if canResume && (category == .codexTimeout || (category == .network && isTimeoutError)) {
             Button {
                 HapticFeedbackManager.shared.tap()
                 onResume()
@@ -621,13 +614,15 @@ struct ErrorView: View {
             }
         }
 
-        Button {
-            HapticFeedbackManager.shared.tap()
-            animateActionFeedback(.retry)
-            if !reduceMotion {
-                retryAnimationTrigger += 1
+        Menu {
+            Button("Choose Smarter Model") {
+                HapticFeedbackManager.shared.tap()
+                onRetryWithSmarterModel()
             }
-            showRetryOptions = true
+            Button("Retry with Current Model") {
+                HapticFeedbackManager.shared.tap()
+                onRetry()
+            }
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "arrow.triangle.2.circlepath")
@@ -638,8 +633,8 @@ struct ErrorView: View {
             }
         }
         .buttonStyle(.sortyProminent(size: .small))
-        .scaleEffect(activeActionFeedback == .retry ? 1.04 : 1.0)
-        .help("Choose how to retry this organization")
+        .menuStyle(.button)
+        .help("Retry with the current model or choose a stronger model for a more reliable structured plan.")
         .accessibilityIdentifier("ErrorTryAgainButton")
         .modelSelectorTriggerBounds()
         .onHover { hovering in
