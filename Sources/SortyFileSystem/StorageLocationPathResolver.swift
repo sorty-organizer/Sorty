@@ -17,7 +17,7 @@ package enum StorageLocationPathResolver {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        if let url = URL(string: trimmed), url.isFileURL {
+        if !trimmed.hasPrefix("/"), let url = URL(string: trimmed), url.isFileURL {
             return normalizeAbsolutePath(url.path)
         }
 
@@ -38,9 +38,11 @@ package enum StorageLocationPathResolver {
     }
 
     package static func isPath(_ childPath: String, within parentPath: String) -> Bool {
-        let child = canonicalPath(childPath)
-        let parent = canonicalPath(parentPath)
+        isCanonicalPath(canonicalPath(childPath), within: canonicalPath(parentPath))
+    }
 
+    /// For batch comparisons where both sides have already passed through canonicalPath.
+    package static func isCanonicalPath(_ child: String, within parent: String) -> Bool {
         if child == parent {
             return true
         }
@@ -58,7 +60,7 @@ package enum StorageLocationPathResolver {
 
     private static func normalizeAbsolutePath(_ rawAbsolutePath: String) -> String {
         let expanded = (rawAbsolutePath as NSString).expandingTildeInPath
-        let standardized = URL(fileURLWithPath: expanded).standardizedFileURL.path
+        let standardized = URL(fileURLWithPath: expanded, isDirectory: false).standardizedFileURL.path
         return trimTrailingSlash(from: standardized)
     }
 

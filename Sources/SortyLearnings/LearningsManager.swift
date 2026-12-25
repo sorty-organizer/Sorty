@@ -19,7 +19,14 @@ public class LearningsManager: ObservableObject {
     
     // MARK: - Published Properties
     
-    @Published public var currentProfile: LearningsProfile?
+    @Published public var currentProfile: LearningsProfile? {
+        didSet { profileRevision &+= 1 }
+    }
+
+    private(set) var profileRevision: UInt64 = 0
+    var localInferenceTask: Task<Void, Never>?
+    private var pendingInferenceCheck: Task<Void, Never>?
+
     @Published public var isLoading: Bool = false
     @Published public var error: String?
     
@@ -1287,7 +1294,7 @@ public class LearningsManager: ObservableObject {
         debouncedSave()
         
         // Trigger auto-inference check after recording change
-        Task { await checkAndTriggerAutoInference() }
+        scheduleInferenceCheck()
     }
 
     public func recordRenameFeedback(
@@ -1618,6 +1625,17 @@ public class LearningsManager: ObservableObject {
     private var promptContextCacheKey: String?
     private var promptContextCacheValue: String?
     
+    /// File monitors can deliver hundreds of moves in one run-loop turn.
+    private func scheduleInferenceCheck() {
+        guard pendingInferenceCheck == nil else { return }
+        pendingInferenceCheck = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self else { return }
+            pendingInferenceCheck = nil
+            await checkAndTriggerAutoInference()
+        }
+    }
+
     /// Debounced save to prevent rapid successive writes
     private func debouncedSave() {
         saveTask?.cancel()
@@ -1637,7 +1655,6 @@ public class LearningsManager: ObservableObject {
         promptContextCacheKey = nil
         promptContextCacheValue = nil
         flushPendingLearningWrites()
-        pruneOldData()
         await saveProfile()
     }
 
@@ -1734,21 +1751,25 @@ public class LearningsManager: ObservableObject {
         }
 
         let cap = 100
-        profile.additionalInstructionsHistory = Array(profile.additionalInstructionsHistory.suffix(cap))
-        profile.guidingInstructionsHistory = Array(profile.guidingInstructionsHistory.suffix(cap))
-        profile.steeringPrompts = Array(profile.steeringPrompts.suffix(cap))
-        profile.postOrganizationChanges = Array(profile.postOrganizationChanges.suffix(cap))
-        profile.renameFeedbackHistory = Array(profile.renameFeedbackHistory.suffix(cap))
-        profile.historyReverts = Array(profile.historyReverts.suffix(cap))
-        profile.positiveExamples = Array(profile.positiveExamples.suffix(cap))
-        profile.rejections = Array(profile.rejections.suffix(cap))
-        profile.corrections = Array(profile.corrections.suffix(cap))
-        profile.jobHistory = Array(profile.jobHistory.suffix(cap))
-        profile.cancelledOrganizations = Array(profile.cancelledOrganizations.suffix(cap))
-        profile.regeneratedOrganizations = Array(profile.regeneratedOrganizations.suffix(cap))
-        profile.regenerationPreferenceEvidence = Array(profile.regenerationPreferenceEvidence.suffix(cap))
-        profile.sessions = Array(profile.sessions.prefix(cap))
-        profile.inlineLearningMomentAnswers = Array(profile.inlineLearningMomentAnswers.suffix(cap))
+        func keepNewest<T>(_ records: inout [T]) {
+            guard records.count > cap else { return }
+            records = Array(records.suffix(cap))
+        }
+        keepNewest(&profile.additionalInstructionsHistory)
+        keepNewest(&profile.guidingInstructionsHistory)
+        keepNewest(&profile.steeringPrompts)
+        keepNewest(&profile.postOrganizationChanges)
+        keepNewest(&profile.renameFeedbackHistory)
+        keepNewest(&profile.historyReverts)
+        keepNewest(&profile.positiveExamples)
+        keepNewest(&profile.rejections)
+        keepNewest(&profile.corrections)
+        keepNewest(&profile.jobHistory)
+        keepNewest(&profile.cancelledOrganizations)
+        keepNewest(&profile.regeneratedOrganizations)
+        keepNewest(&profile.regenerationPreferenceEvidence)
+        if profile.sessions.count > cap { profile.sessions = Array(profile.sessions.prefix(cap)) }
+        keepNewest(&profile.inlineLearningMomentAnswers)
 
         // Elapsed rejection cooldowns are normalized to active+enabled so the
         // stored profile matches both runtime eligibility and the UI, and the
@@ -1827,7 +1848,7 @@ public class LearningsManager: ObservableObject {
         debouncedSave()
 
         // Trigger auto-inference check after recording correction
-        Task { await checkAndTriggerAutoInference() }
+        scheduleInferenceCheck()
     }
     
     /// Record a rejection (File reverted or explicitly rejected)
@@ -1860,7 +1881,7 @@ public class LearningsManager: ObservableObject {
         }
         currentProfile = profile
         debouncedSave()
-        Task { await checkAndTriggerAutoInference() }
+        scheduleInferenceCheck()
     }
     
     // MARK: - Legacy Project Method Removals
@@ -1923,7 +1944,7 @@ public class LearningsManager: ObservableObject {
         currentProfile = profile
         debouncedSave()
         // Trigger auto-inference check after adding example
-        Task { await checkAndTriggerAutoInference() }
+        scheduleInferenceCheck()
     }
     
     // MARK: - Export
@@ -2251,7 +2272,7 @@ public class LearningsManager: ObservableObject {
             currentProfile = preparedProfile
         }
 
-        let filteredProfile = filteredLearningProfile(from: preparedProfile)
+        let filteredProfile = Self.filteredLearningProfile(from: preparedProfile)
         if !filteredProfile.consentGranted && !consentManager.hasConsented {
             return ""
         }
@@ -2754,9 +2775,9 @@ public class LearningsManager: ObservableObject {
         let storedPattern = normalizedLearningPatternForStorage(pattern)
         guard !storedPattern.isEmpty else { return }
 
-        let normalizedPattern = normalizedLearningPattern(storedPattern)
+        let normalizedPattern = Self.normalizedLearningPattern(storedPattern)
 
-        if !profile.learningExclusionPatterns.map(normalizedLearningPattern).contains(normalizedPattern) {
+        if !profile.learningExclusionPatterns.map(Self.normalizedLearningPattern).contains(normalizedPattern) {
             profile.learningExclusionPatterns.append(storedPattern)
             currentProfile = profile
             await pruneExcludedLearningData()
@@ -2767,9 +2788,9 @@ public class LearningsManager: ObservableObject {
     /// Remove a learning exclusion pattern
     public func removeLearningExclusion(_ pattern: String) async {
         guard var profile = currentProfile else { return }
-        let normalizedPattern = normalizedLearningPattern(pattern)
+        let normalizedPattern = Self.normalizedLearningPattern(pattern)
         profile.learningExclusionPatterns.removeAll {
-            normalizedLearningPattern($0) == normalizedPattern
+            Self.normalizedLearningPattern($0) == normalizedPattern
         }
         currentProfile = profile
         await saveProfile()
@@ -2777,13 +2798,16 @@ public class LearningsManager: ObservableObject {
     
     /// Check if a path should be excluded from learning
     public func isPathExcludedFromLearning(_ path: String) -> Bool {
-        guard let profile = currentProfile else { return false }
-        let normalizedPath = normalizedLearningPath(path)
-        let pathComponents = normalizedPath.split(separator: "/").map(String.init)
-        let fileName = URL(fileURLWithPath: normalizedPath).lastPathComponent.lowercased()
+        guard let patterns = currentProfile?.learningExclusionPatterns, !patterns.isEmpty else { return false }
+        return Self.excludes(path, patterns: patterns.map(Self.normalizedLearningPattern))
+    }
 
-        return profile.learningExclusionPatterns.contains { pattern in
-            let normalizedPattern = normalizedLearningPattern(pattern)
+    private nonisolated static func excludes(_ path: String, patterns: [String]) -> Bool {
+        let normalizedPath = normalizedLearningPattern(URL(fileURLWithPath: path, isDirectory: false).standardizedFileURL.path)
+        let pathComponents = normalizedPath.split(separator: "/").map(String.init)
+        let fileName = pathComponents.last
+
+        return patterns.contains { normalizedPattern in
             guard !normalizedPattern.isEmpty else { return false }
 
             if normalizedPath == normalizedPattern || normalizedPath.hasSuffix("/" + normalizedPattern) {
@@ -3317,7 +3341,7 @@ public class LearningsManager: ObservableObject {
         paths.contains(where: isPathExcludedFromLearning)
     }
 
-    private func normalizedLearningPattern(_ pattern: String) -> String {
+    private nonisolated static func normalizedLearningPattern(_ pattern: String) -> String {
         var normalized = pattern
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
@@ -3358,12 +3382,15 @@ public class LearningsManager: ObservableObject {
         return normalized
     }
 
-    private func normalizedLearningPath(_ path: String) -> String {
-        normalizedLearningPattern(URL(fileURLWithPath: path).standardizedFileURL.path)
-    }
-
-    func filteredLearningProfile(from profile: LearningsProfile) -> LearningsProfile {
+    nonisolated static func filteredLearningProfile(from profile: LearningsProfile) -> LearningsProfile {
         guard !profile.learningExclusionPatterns.isEmpty else { return profile }
+        let patterns = profile.learningExclusionPatterns.map(normalizedLearningPattern)
+        func isPathExcludedFromLearning(_ path: String) -> Bool {
+            excludes(path, patterns: patterns)
+        }
+        func shouldExcludeLearning(paths: [String]) -> Bool {
+            paths.contains(where: isPathExcludedFromLearning)
+        }
 
         var filtered = profile
 
@@ -3468,7 +3495,7 @@ public class LearningsManager: ObservableObject {
 
     private func pruneExcludedLearningData() async {
         guard let profile = currentProfile else { return }
-        let filtered = filteredLearningProfile(from: profile)
+        let filtered = Self.filteredLearningProfile(from: profile)
         guard learningProfileSnapshot(filtered) != learningProfileSnapshot(profile) else { return }
         currentProfile = filtered
         await saveProfile()

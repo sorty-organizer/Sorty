@@ -61,6 +61,7 @@ public class ContinuousLearningObserver: ObservableObject {
     
     /// Recent sessions for correlation (last 24 hours)
     private var recentSessions: [OrganizationSession] = []
+    private var canonicalSessionFolders: [String: String] = [:]
 
     /// Sessions ended by `endSession()` whose `.organizationDidFinish`
     /// notification has not been consumed yet. Notifications are delivered on
@@ -295,6 +296,8 @@ public class ContinuousLearningObserver: ObservableObject {
     private func cleanupOldSessions() {
         let cutoff = Date().addingTimeInterval(-86400) // 24 hours
         recentSessions = recentSessions.filter { $0.timestamp > cutoff }
+        let folders = Set(recentSessions.map(\.folderPath))
+        canonicalSessionFolders = canonicalSessionFolders.filter { folders.contains($0.key) }
         // Drop claims for sessions that fell out of the correlation window so
         // the queue cannot grow or claim an unrelated later run.
         let liveSessionIDs = Set(recentSessions.map(\.id))
@@ -425,14 +428,19 @@ public class ContinuousLearningObserver: ObservableObject {
     private func findRelevantSession(for path: String) -> OrganizationSession? {
         let cutoff = Date().addingTimeInterval(-correlationWindowMinutes * 60)
         
-        // Find sessions that:
-        // 1. Are within the correlation window
-        // 2. Have a matching folder path (the file is within the session's folder)
-        return recentSessions
-            .filter { $0.timestamp > cutoff }
-            .filter { StorageLocationPathResolver.isPath(path, within: $0.folderPath) }
-            .sorted { $0.timestamp > $1.timestamp }
-            .first
+        guard !recentSessions.isEmpty else { return nil }
+        let child = StorageLocationPathResolver.canonicalPath(path)
+        var newest: OrganizationSession?
+        for session in recentSessions where session.timestamp > cutoff {
+            if let newest, newest.timestamp >= session.timestamp { continue }
+            let folder = session.folderPath
+            let parent = canonicalSessionFolders[folder] ?? StorageLocationPathResolver.canonicalPath(folder)
+            canonicalSessionFolders[folder] = parent
+            if StorageLocationPathResolver.isCanonicalPath(child, within: parent) {
+                newest = session
+            }
+        }
+        return newest
     }
     
     // MARK: - File Move Tracking

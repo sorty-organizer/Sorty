@@ -418,8 +418,10 @@ public class LearningsFSMonitor: ObservableObject {
             for scope in effectiveScopes where !Task.isCancelled {
                 refreshedFiles.formUnion(FSSnapshot(at: scope).files)
             }
+            let roots = effectiveScopes.map { StorageLocationPathResolver.canonicalPath($0.path) }
             let retainedFiles = oldSnapshot.files.filter { path in
-                !effectiveScopes.contains { StorageLocationPathResolver.isPath(path, within: $0.path) }
+                let child = StorageLocationPathResolver.canonicalPath(path)
+                return !roots.contains { StorageLocationPathResolver.isCanonicalPath(child, within: $0) }
             }
             return FSSnapshot(files: Set(retainedFiles).union(refreshedFiles))
         }
@@ -440,27 +442,28 @@ public class LearningsFSMonitor: ObservableObject {
         // Sorty's own work back in as user corrections.
         guard !correctionScopes.isEmpty else { return true }
         
-        // Detect moves by comparing snapshots
+        // Keep scope matching on the snapshot worker, including large removal bursts.
         let detection = await Task.detached(priority: .utility) {
-            Self.detectFileMoves(from: oldSnapshot, to: newSnapshot)
+            let changes = Self.detectFileMoves(from: oldSnapshot, to: newSnapshot)
+            let roots = correctionScopes.map { StorageLocationPathResolver.canonicalPath($0.path) }
+            func reportsCorrection(_ path: String) -> Bool {
+                let child = StorageLocationPathResolver.canonicalPath(path)
+                return roots.contains { StorageLocationPathResolver.isCanonicalPath(child, within: $0) }
+            }
+            return (
+                moves: changes.moves.filter { reportsCorrection($0.fromPath) || reportsCorrection($0.toPath) },
+                removed: changes.removed.filter(reportsCorrection)
+            )
         }.value
+        guard !Task.isCancelled, monitoringGenerations[directory] == generation else { return false }
 
-        // Only changes inside a scope with genuine correction intent are
-        // reported; moves that happened solely because Sorty itself wrote to
-        // the folder stay out of learning.
-        func reportsCorrection(_ path: String) -> Bool {
-            correctionScopes.contains { StorageLocationPathResolver.isPath(path, within: $0.path) }
-        }
-
-        // Notify about detected moves
-        for move in detection.moves
-        where reportsCorrection(move.fromPath) || reportsCorrection(move.toPath) {
+        for move in detection.moves {
             ModelLog.log("Detected a monitored file move", level: .debug, category: "LearningsFSMonitor")
             onFileMoveDetected?(move)
         }
         
         // Notify about removed files (moved outside monitored scope or deleted)
-        for removedPath in detection.removed where reportsCorrection(removedPath) {
+        for removedPath in detection.removed {
             ModelLog.log("Detected a monitored file removal", level: .debug, category: "LearningsFSMonitor")
             onFileRemoved?(removedPath)
         }

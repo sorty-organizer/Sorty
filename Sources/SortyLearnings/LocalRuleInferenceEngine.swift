@@ -655,7 +655,7 @@ private func localRuleMergeKey(_ rule: InferredRule) -> String {
     case .global:
         scope = "global"
     case .folder(let path):
-        scope = "folder:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
+        scope = "folder:\(URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL.path)"
     case .activePersona(let id):
         scope = "persona:\(id.uuidString)"
     }
@@ -668,16 +668,34 @@ extension LearningsManager {
     
     /// Run local rule inference without requiring AI
     public func runLocalRuleInference() async {
-        guard let profile = currentProfile else { return }
-        let sourceProfile = filteredLearningProfile(from: profile)
+        if let localInferenceTask {
+            await localInferenceTask.value
+            return
+        }
+        let task = Task { @MainActor in
+            defer { localInferenceTask = nil }
+            let engine = LocalRuleInferenceEngine()
+            while let profile = currentProfile, !Task.isCancelled {
+                let revision = profileRevision
+                let merged = await engine.inferredProfile(from: profile)
+                // A move, reset or exclusion edit during inference invalidates
+                // the entire snapshot. Never overwrite newer feedback.
+                guard revision == profileRevision else { continue }
+                currentProfile = merged
+                await forceSave()
+                ModelLog.log("Local rule inference complete: \(merged.inferredRules.count) merged rules", category: "Learnings")
+                return
+            }
+        }
+        localInferenceTask = task
+        await task.value
+    }
+}
 
-        let engine = LocalRuleInferenceEngine()
-        let inferredRules = await engine.inferRules(from: sourceProfile)
-
-        // Re-read the profile after the await: feedback recorded while
-        // inference ran must not be dropped by assigning the pre-await snapshot.
-        guard var workingProfile = currentProfile else { return }
-        workingProfile = filteredLearningProfile(from: workingProfile)
+extension LocalRuleInferenceEngine {
+    fileprivate func inferredProfile(from profile: LearningsProfile) async -> LearningsProfile {
+        var workingProfile = LearningsManager.filteredLearningProfile(from: profile)
+        let inferredRules = await inferRules(from: workingProfile)
         workingProfile.inferredRules.removeAll { $0.id.hasPrefix("local-avoid-") }
         
         // Merge with existing rules: strengthen duplicates with new evidence instead of
@@ -723,12 +741,11 @@ extension LearningsManager {
             }
         }
         
-        currentProfile = workingProfile
-        await forceSave()
-        
-        ModelLog.log("Local rule inference complete: \(inferredRules.count) new rules inferred", category: "Learnings")
+        return workingProfile
     }
-    
+}
+
+extension LearningsManager {
     /// Trigger automatic rule inference when enough new data is available
     public func checkAndTriggerAutoInference() async {
         guard let profile = currentProfile else { return }
@@ -740,11 +757,12 @@ extension LearningsManager {
         // Run inference if:
         // 1. More than 24 hours since last inference, OR
         // 2. We have 2+ new corrections since last inference (Eager learning)
-        let recentCorrections = profile.postOrganizationChanges.filter { $0.timestamp > lastInferenceDate }
+        let recentCorrections = profile.postOrganizationChanges.lazy.filter { $0.timestamp > lastInferenceDate }.prefix(2)
         
         if hoursSinceLastInference > 24 || recentCorrections.count >= 2 {
+            let started = Date()
             await runLocalRuleInference()
-            UserDefaults.standard.set(Date(), forKey: "lastLocalRuleInference")
+            UserDefaults.standard.set(started, forKey: "lastLocalRuleInference")
         }
     }
 }
