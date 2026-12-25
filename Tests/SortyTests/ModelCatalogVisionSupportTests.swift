@@ -4,6 +4,23 @@ import XCTest
 
 @MainActor
 final class ModelCatalogVisionSupportTests: XCTestCase {
+    func testOpenAIBeforeSetupKeepsModelsAndExplainsFallback() async {
+        let defaults = UserDefaults.standard
+        let key = "uitestDisableStoredProviderCredentials"
+        let previous = defaults.object(forKey: key)
+        defaults.set(true, forKey: key)
+        defer { defaults.set(previous, forKey: key) }
+
+        let catalog = ModelCatalog()
+        let config = AIConfig(provider: .openAI, apiKey: nil, model: "test-model")
+        await catalog.refresh(provider: .openAI, force: true, authMethod: .apiKey, config: config)
+        XCTAssertFalse(catalog.cachedModels(for: .openAI).isEmpty)
+        XCTAssertEqual(catalog.usingFallback[.openAI], true)
+        guard case .missingAPIKey? = catalog.lastError[.openAI] as? AIClientError else {
+            return XCTFail("The picker should explain how to enable live models")
+        }
+    }
+
     func testCodexRefreshRecoveryAndOutOfOrderGuard() async {
         let loaderState = CodexModelLoaderFailureState()
         let models = [ModelInfo(id: "sub-model", displayName: "Sub", provider: .openAI)]

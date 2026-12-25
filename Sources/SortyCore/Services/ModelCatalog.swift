@@ -277,7 +277,7 @@ public final class ModelCatalog: ObservableObject {
         // same resolver the clients use so catalog fetches match real requests.
         let resolvedAuth: ProviderAuthMethod?
         if provider == .openAI {
-            var authConfig = storedAIConfig() ?? .default
+            var authConfig = config ?? storedAIConfig() ?? .default
             authConfig.setAuthMethod(authMethod ?? authConfig.authMethod(for: .openAI), for: .openAI)
             resolvedAuth = ProviderAuthResolver.effectiveAuthMethod(for: .openAI, config: authConfig)
         } else {
@@ -390,7 +390,7 @@ public final class ModelCatalog: ObservableObject {
         case .unavailableProvider:
             return ([], true)
         case .openAI:
-            return try await fetchOpenAIModels(force: force, authMethod: authMethod, refreshID: refreshID)
+            return try await fetchOpenAIModels(force: force, authMethod: authMethod, refreshID: refreshID, activeConfig: config)
         case .anthropic:
             return try await fetchAnthropicModels()
         case .gemini:
@@ -410,8 +410,12 @@ public final class ModelCatalog: ObservableObject {
         }
     }
     
-    private func fetchOpenAIModels(force: Bool, authMethod: ProviderAuthMethod?, refreshID: UUID) async throws -> (models: [ModelInfo], isFallback: Bool) {
-        var config = await configForProviderAsync(.openAI)
+    private func fetchOpenAIModels(force: Bool, authMethod: ProviderAuthMethod?, refreshID: UUID, activeConfig: AIConfig?) async throws -> (models: [ModelInfo], isFallback: Bool) {
+        var config = activeConfig ?? storedAIConfig() ?? .default
+        if config.provider != .openAI {
+            config.provider = .openAI
+            config.apiKey = nil
+        }
         if let authMethod {
             config.setAuthMethod(authMethod, for: .openAI)
         }
@@ -461,15 +465,20 @@ public final class ModelCatalog: ObservableObject {
             return ([], true)
         }
 
+        // Browsing models before setup is expected. Keep the reason visible
+        // without treating an absent credential as a failed provider request.
+        let key = await ProviderAuthResolver.credentialAsync(for: .openAI, method: authMethod, config: config)
+        guard refreshIDs[.openAI] == refreshID, !Task.isCancelled else { throw CancellationError() }
+        guard let key, !key.isEmpty else {
+            lastError[.openAI] = AIClientError.missingAPIKey
+            cacheTimestamps[.openAI] = nil
+            return (cachedModels(for: .openAI), true)
+        }
         guard let url = URL(string: "https://api.openai.com/v1/models") else {
             throw ModelCatalogError.invalidURL
         }
         try ensureNetworkAllowed(url)
-
-        guard let authHeader = ProviderAuthResolver.authHeader(for: .openAI, config: config) else {
-            throw AIClientError.missingAPIKey
-        }
-        let data = try await fetchModelData(url: url, headers: [(authHeader.field, authHeader.value)])
+        let data = try await fetchModelData(url: url, headers: [("Authorization", "Bearer \(key)")])
         let models = try await Self.decodedOpenAICompatibleModels(from: data, provider: .openAI)
         return (models, false)
     }
