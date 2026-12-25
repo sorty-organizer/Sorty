@@ -8,6 +8,7 @@
 
 import Foundation
 import AppKit
+import ImageIO
 import os.log
 
 public enum SortyResources {
@@ -49,6 +50,31 @@ public enum SortyResources {
             return SendableImage(image)
         }.value
         return loaded.value
+    }
+
+    /// Both the status item and its menu display the mascot at 20 points.
+    /// Decode a small Retina representation before handing the image to AppKit.
+    @MainActor
+    package static func menuBarImage(named name: String) async -> NSImage? {
+        let cacheKey = "menu-40:\(name)" as NSString
+        if let cached = imageCache.object(forKey: cacheKey) { return cached }
+        let thumbnail = await Task.detached(priority: .utility) { () -> CGImage? in
+            guard let url = bundle.url(forResource: name, withExtension: "png", subdirectory: "Images")
+                    ?? urlForCopiedResource(named: name + ".png"),
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 40,
+                kCGImageSourceShouldCacheImmediately: true
+            ] as CFDictionary)
+        }.value
+        guard let thumbnail else { return await imageAsync(named: name) }
+        let representation = NSBitmapImageRep(cgImage: thumbnail)
+        representation.size = NSSize(width: 20, height: 20)
+        let image = NSImage(size: representation.size)
+        image.addRepresentation(representation)
+        imageCache.setObject(image, forKey: cacheKey, cost: thumbnail.bytesPerRow * thumbnail.height)
+        return image
     }
 
     /// Whether the bundle was resolved via the asset catalog (compiled .car file)

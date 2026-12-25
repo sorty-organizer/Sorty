@@ -133,6 +133,7 @@ class SortyAppDelegate: NSObject, NSApplicationDelegate {
     private var buildAutoCloseContainerURL: URL?
     private var cacheEvictionTask: Task<Void, Never>?
     private var memoryPressureSource: DispatchSourceMemoryPressure?
+    private var lastWarningEviction: ContinuousClock.Instant?
     private let launchStartedAt = Date()
     private var applicationObservers: [NSObjectProtocol] = []
 
@@ -225,7 +226,14 @@ class SortyAppDelegate: NSObject, NSApplicationDelegate {
         )
         source.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
-                self?.clearImageCaches()
+                guard let self, let flags = self.memoryPressureSource?.data else { return }
+                // Avoid a purge and re-decode cycle on every repeated warning.
+                // Critical pressure always releases transient caches immediately.
+                let now = ContinuousClock.now
+                if !flags.contains(.critical), let lastWarningEviction = self.lastWarningEviction,
+                   now - lastWarningEviction < .seconds(15) { return }
+                self.lastWarningEviction = now
+                self.clearImageCaches()
             }
         }
         memoryPressureSource = source

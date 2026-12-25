@@ -17,25 +17,22 @@ private struct MenuBarMascotIcon: View {
     var activity: MenuBarActivity = .idle
     var size: CGSize = CGSize(width: 18, height: 18)
 
-    private var mascotImage: Image {
-        let source = SortyResources.image(
-            named: activity.iconResourceName(usesAppleNativeStyle: usesAppleNativeStyle),
-            withExtension: "png"
-        )
-            ?? SortyResources.menuBarLabelNSImage()
-        let resized = (source.copy() as? NSImage) ?? source
-        let iconSize = min(size.width, size.height)
-        resized.size = NSSize(width: iconSize, height: iconSize)
-        return Image(nsImage: resized)
-    }
+    private static let placeholder = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "Sorty") ?? NSImage()
+    @State private var image = placeholder
 
     var body: some View {
-        mascotImage
+        let resource = activity.iconResourceName(usesAppleNativeStyle: usesAppleNativeStyle)
+        Image(nsImage: image)
             .resizable()
             .interpolation(.high)
             .scaledToFit()
             .frame(width: size.width, height: size.height)
             .accessibilityLabel(activity.accessibilityLabel)
+            .task(id: resource) {
+                guard let loaded = await SortyResources.menuBarImage(named: resource),
+                      !Task.isCancelled else { return }
+                image = loaded
+            }
     }
 }
 
@@ -123,36 +120,10 @@ private struct LaunchAtLoginIcon: View {
 public struct MenuBarLabel: View {
     @SortyHotReload private var hotReload
     @EnvironmentObject private var controller: MenuBarController
-    @AppStorage(MenuBarIconPreferences.preferenceKey, store: MenuBarIconPreferences.defaults)
-    private var usesAppleNativeStyle = false
-    // State's initial value is evaluated on every struct initialization, even
-    // when SwiftUI retains the existing state. Resolve the fallback only once.
-    private static let placeholderImage = NSImage(
-        systemSymbolName: "sparkles",
-        accessibilityDescription: "Sorty"
-    ) ?? NSImage()
-    @State private var image = placeholderImage
-
     public init() {}
 
     public var body: some View {
-        Image(nsImage: image)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 20, height: 20)
-            .accessibilityLabel(controller.activity.accessibilityLabel)
-            .task(id: "\(controller.activity.rawValue)-\(usesAppleNativeStyle)") {
-                let activity = controller.activity
-                guard let loaded = await SortyResources.imageAsync(
-                    named: activity.iconResourceName(usesAppleNativeStyle: usesAppleNativeStyle),
-                    withExtension: "png"
-                ) else { return }
-                guard !Task.isCancelled, controller.activity == activity else { return }
-                let resized = (loaded.copy() as? NSImage) ?? loaded
-                resized.size = NSSize(width: 20, height: 20)
-                resized.isTemplate = false
-                image = resized
-            }
+        MenuBarMascotIcon(activity: controller.activity, size: CGSize(width: 20, height: 20))
     }
 }
 

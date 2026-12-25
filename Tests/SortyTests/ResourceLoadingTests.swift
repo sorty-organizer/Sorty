@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 final class ResourceLoadingTests: XCTestCase {
-    func testBundledAssetsBundleResolverAndProviderMetadataLoadSafely() {
+    func testBundledAssetsBundleResolverAndProviderMetadataLoadSafely() async throws {
         XCTAssertNil(SortyResources.image(named: "NonExistentImage12345"))
 
         for iconName in ["AppIcon-Release", "AppIcon-Debug"] {
@@ -19,10 +19,13 @@ final class ResourceLoadingTests: XCTestCase {
         XCTAssertFalse(labelImage.isTemplate)
 
         for activity in MenuBarActivity.allCases {
-            XCTAssertNotNil(
-                SortyResources.image(named: activity.resourceName, withExtension: "png"),
-                "\(activity.rawValue) should have a bundled menu bar image"
-            )
+            for nativeStyle in [false, true] {
+                let name = activity.iconResourceName(usesAppleNativeStyle: nativeStyle)
+                let loaded = await SortyResources.menuBarImage(named: name)
+                let icon = try XCTUnwrap(loaded, name)
+                XCTAssertEqual(icon.size.width, 20, name)
+                XCTAssertEqual(icon.representations.first?.pixelsWide, 40, name)
+            }
         }
 
         let bundle = SortyResources.bundle
