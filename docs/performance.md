@@ -273,3 +273,30 @@ and `NSBitmapImageRep` destruction, and ImageIO image-source finalization after
 `scheduleCacheEviction`. Moving explicit removal off the main actor addresses
 that sampled blocking path; it does not establish production resolution or rule
 out contention with concurrent cache access.
+
+## Semantic document comparisons · 2026-12-25
+
+The detector checks each shared token's posting list. On similar documents,
+the same pair can recur for nearly every word. A bitmap now tracks which
+pairs have already entered the ordered candidate list. Two 16-bit positions
+fit the 1,500-document limit. Only documents under four tokens retain their
+full token sequence. Both similarity metrics probe the smaller dictionary.
+
+Compared with `692392ed` using Swift 6 `-O` on arm64. A temporary same-file
+harness called `findSimilarByContent` directly at threshold 0.90 with no
+processed IDs. Each synthetic file had OCR text containing numbered words
+starting at word0, followed by category(i modulo 7). Odd files had three
+numbered words. Even files had the count below. Deterministic Swift hashing
+held the tied token ordering fixed. Values are medians of three alternating
+process runs. RSS comes from `/usr/bin/time -l` and covers the harness process.
+
+| Files | Even word count | Detector elapsed before → after | User CPU before → after | Peak RSS before → after |
+|---|---|---|---|---|
+| 500 | 80 | 353 → 140 ms | 350 → 140 ms | 20.5 → 14.2 MiB |
+| 1,500 | 15 | 130 → 80 ms | 130 → 80 ms | 25.5 → 15.4 MiB |
+
+Sorted file memberships and group similarities matched for these workloads
+and for 12, 64 and 65 files. All 169 pairwise scores across a 13-string
+corpus including empty, short, accented and reordered text matched bitwise.
+These measurements isolate document matching and exclude OCR, the rest of
+the scan and UI rendering.

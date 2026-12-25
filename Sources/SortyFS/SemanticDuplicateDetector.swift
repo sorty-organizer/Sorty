@@ -683,8 +683,11 @@ public actor SemanticDuplicateDetector {
                 postings[token, default: []].append(position)
             }
         }
-        var seenPairs = Set<Int64>()
-        var candidatePairs: [(Int, Int)] = []
+        // Positions are bounded by maximumContentCandidateCount (1,500).
+        // A bit per ordered pair avoids hashing every shared word, and the
+        // compact list preserves discovery order when we hit the pair cap.
+        var seenPairs = [UInt64](repeating: 0, count: (order.count * order.count + 63) / 64)
+        var candidatePairs: [(UInt16, UInt16)] = []
         candidatePairs.reserveCapacity(
             min(Self.maximumContentCandidatePairs, order.count * order.count / 2)
         )
@@ -694,11 +697,14 @@ public actor SemanticDuplicateDetector {
         pairGeneration: for token in tokensByRarity {
             guard let list = postings[token] else { continue }
             for a in list.indices {
-                for b in list.indices where b > a {
-                    // Positions ascend within a posting list, so the key is ordered.
-                    let key = (Int64(list[a]) << 32) | Int64(list[b])
-                    if seenPairs.insert(key).inserted {
-                        candidatePairs.append((list[a], list[b]))
+                let row = list[a] * order.count
+                for b in (a + 1)..<list.count {
+                    // Positions ascend within every posting list.
+                    let key = row + list[b]
+                    let mask = UInt64(1) << (key % 64)
+                    if seenPairs[key / 64] & mask == 0 {
+                        seenPairs[key / 64] |= mask
+                        candidatePairs.append((UInt16(list[a]), UInt16(list[b])))
                         if candidatePairs.count >= Self.maximumContentCandidatePairs {
                             break pairGeneration
                         }
@@ -708,7 +714,8 @@ public actor SemanticDuplicateDetector {
         }
 
         var comparedCount = 0
-        for (first, second) in candidatePairs {
+        for pair in candidatePairs {
+            let (first, second) = (Int(pair.0), Int(pair.1))
             guard let firstFeatures = features[first],
                   let secondFeatures = features[second] else { continue }
 
@@ -931,7 +938,8 @@ public actor SemanticDuplicateDetector {
     }
 
     private struct TextFeatures {
-        let tokens: [String]
+        // Only very short documents need exact token sequence comparisons.
+        let shortTokens: [String]?
         let frequencies: [String: Int]
         let frequencyMagnitude: Double
         let bigrams: [String: Int]
@@ -943,7 +951,7 @@ public actor SemanticDuplicateDetector {
         let frequencies = tokens.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
         let bigrams = bigrams(from: tokens)
         return TextFeatures(
-            tokens: tokens,
+            shortTokens: tokens.count < 4 ? tokens : nil,
             frequencies: frequencies,
             frequencyMagnitude: sqrt(frequencies.values.reduce(0.0) { $0 + Double($1 * $1) }),
             bigrams: bigrams,
@@ -952,14 +960,13 @@ public actor SemanticDuplicateDetector {
     }
 
     private static func textSimilarity(_ first: TextFeatures, _ second: TextFeatures) -> Double {
-        guard !first.tokens.isEmpty, !second.tokens.isEmpty else { return 0 }
+        guard !first.frequencies.isEmpty, !second.frequencies.isEmpty else { return 0 }
 
         let frequencySimilarity = cosineSimilarity(first, second)
-        let orderSimilarity = diceSimilarity(first, second)
-
-        if min(first.tokens.count, second.tokens.count) < 4 {
-            return first.tokens == second.tokens ? 1 : frequencySimilarity * 0.7
+        if first.shortTokens != nil || second.shortTokens != nil {
+            return first.shortTokens == second.shortTokens ? 1 : frequencySimilarity * 0.7
         }
+        let orderSimilarity = diceSimilarity(first, second)
 
         // Word frequency tolerates small edits, while adjacent word pairs stop
         // documents with the same vocabulary in a different order from looking
@@ -974,6 +981,9 @@ public actor SemanticDuplicateDetector {
     }
 
     private static func cosineSimilarity(_ first: TextFeatures, _ second: TextFeatures) -> Double {
+        if first.frequencies.count > second.frequencies.count {
+            return cosineSimilarity(second, first)
+        }
         let dotProduct = first.frequencies.reduce(0.0) { result, entry in
             result + Double(entry.value * (second.frequencies[entry.key] ?? 0))
         }
@@ -990,6 +1000,9 @@ public actor SemanticDuplicateDetector {
 
     private static func diceSimilarity(_ first: TextFeatures, _ second: TextFeatures) -> Double {
         guard first.bigramCount + second.bigramCount > 0 else { return 0 }
+        if first.bigrams.count > second.bigrams.count {
+            return diceSimilarity(second, first)
+        }
         let overlap = first.bigrams.reduce(0) { result, entry in
             result + min(entry.value, second.bigrams[entry.key] ?? 0)
         }
