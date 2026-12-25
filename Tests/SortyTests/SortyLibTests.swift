@@ -219,6 +219,36 @@ class SortyTests: XCTestCase {
     }
 
     @MainActor
+    func testGatewayTimeoutSplitsOnceAndStopsDuringOutage() async throws {
+        for index in 0..<21 {
+            try Data().write(to: tempDirectory.appendingPathComponent("gateway-\(index).txt"))
+        }
+        folderOrganizer.setAIClientForTesting(mockClient)
+        await mockClient.setHandler { _ in
+            throw AIClientError.apiError(statusCode: 504, message: "Gateway timeout")
+        }
+        do {
+            try await folderOrganizer.organize(directory: tempDirectory)
+            XCTFail("A persistent outage must surface")
+        } catch AIClientError.apiError(504, _) {}
+        let attempts = await mockClient.currentAnalyzedBatchSizes()
+        XCTAssertEqual(attempts, [21, 10])
+
+        folderOrganizer.reset()
+        folderOrganizer.setAIClientForTesting(mockClient)
+        await mockClient.setHandler { files in
+            if files.count > 11 {
+                throw AIClientError.apiError(statusCode: 504, message: "Gateway timeout")
+            }
+            return OrganizationPlan(suggestions: [FolderSuggestion(folderName: "Documents", files: files)])
+        }
+        try await folderOrganizer.organize(directory: tempDirectory)
+        XCTAssertEqual(folderOrganizer.currentPlan?.totalFiles, 21)
+        let recovered = await mockClient.currentAnalyzedBatchSizes()
+        XCTAssertEqual(Array(recovered.suffix(3)), [21, 10, 11])
+    }
+
+    @MainActor
     func testTimeoutCanContinueFromLastCompletedBatch() async throws {
         for index in 0..<121 {
             try Data().write(to: tempDirectory.appendingPathComponent("resume-\(index).txt"))

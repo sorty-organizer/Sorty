@@ -265,7 +265,7 @@ extension FolderOrganizer {
             }
             if Self.isCancellationError(error) { throw error }
             let willSplit = adaptiveDepth < maxAdaptiveDepth &&
-                Self.shouldSplitAnalysisBatch(after: error, fileCount: job.files.count)
+                Self.shouldSplitAnalysisBatch(after: error, fileCount: job.files.count, depth: adaptiveDepth)
             await OrganizerServices.recordRequest(
                 id: requestID, context: context, outcome: willSplit ? .splitRetry : .failed,
                 batch: job.batchIndex, adaptiveDepth: adaptiveDepth,
@@ -325,7 +325,8 @@ extension FolderOrganizer {
 
     nonisolated private static func shouldSplitAnalysisBatch(
         after error: Error,
-        fileCount: Int
+        fileCount: Int,
+        depth: Int
     ) -> Bool {
         guard fileCount > 1 else { return false }
 
@@ -334,6 +335,11 @@ extension FolderOrganizer {
             case .invalidResponseFormat, .jsonDecodingError:
                 return fileCount > minimumAdaptiveAnalysisBatchSize
             case .apiError(let statusCode, let message):
+                // A gateway deadline can expire before the configured client timeout.
+                // Try smaller requests once, without multiplying retries during an outage.
+                if statusCode == 504 {
+                    return depth == 0 && fileCount > minimumAdaptiveAnalysisBatchSize
+                }
                 if statusCode == 413 {
                     return true
                 }
