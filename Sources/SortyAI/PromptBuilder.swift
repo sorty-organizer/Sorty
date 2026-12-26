@@ -1303,14 +1303,15 @@ package struct PromptBuilder {
         // Finder tags/comments require extra xattr/MDS reads per directory;
         // skip them on battery/constrained runs (lazy metadata).
         let includeFinderMetadata = !isBatteryConstrainedContext
-        let keys: Set<URLResourceKey> = [
+        var keys: Set<URLResourceKey> = [
             .isDirectoryKey,
             .creationDateKey,
             .contentModificationDateKey,
             .contentAccessDateKey,
-            .tagNamesKey,
-            .labelNumberKey,
         ]
+        if includeFinderMetadata {
+            keys.formUnion([.tagNamesKey, .labelNumberKey])
+        }
         var lines: [String] = []
         var directoryCount = 0
 
