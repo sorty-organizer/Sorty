@@ -187,12 +187,13 @@ public final class LogManager: @unchecked Sendable {
                 atomically: true,
                 encoding: .utf8
             )
-            try logSummary(in: logsDirectory, fileManager: fileManager).write(
+            let logs = try diagnosticLogs(in: logsDirectory, fileManager: fileManager)
+            try logs.summary.write(
                 to: reportDirectory.appendingPathComponent("log-summary.json"),
                 atomically: true,
                 encoding: .utf8
             )
-            try safeLogTimeline(in: logsDirectory, fileManager: fileManager).write(
+            try logs.timeline.write(
                 to: reportDirectory.appendingPathComponent("log-timeline.json"),
                 atomically: true,
                 encoding: .utf8
@@ -371,59 +372,6 @@ public final class LogManager: @unchecked Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private static func safeLogTimeline(in directory: URL, fileManager: FileManager = .default) throws -> String {
-        let files = try fileManager.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.creationDateKey],
-            options: [.skipsHiddenFiles]
-        ).filter { $0.pathExtension == "log" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        let pattern = try NSRegularExpression(
-            pattern: #"^\[([^\]]+)\] \[([A-Z]+)\] \[([A-Za-z0-9_. -]{1,64})\] (.*)$"#
-        )
-        var entries: [[String: String]] = []
-        var signalTotals: [String: Int] = [:]
-        var totalParsed = 0
-
-        for file in files {
-            guard let contents = try? String(contentsOf: file, encoding: .utf8) else { continue }
-            contents.enumerateLines { line, _ in
-                let range = NSRange(line.startIndex..<line.endIndex, in: line)
-                guard let match = pattern.firstMatch(in: line, range: range),
-                      let timestampRange = Range(match.range(at: 1), in: line),
-                      let levelRange = Range(match.range(at: 2), in: line),
-                      let categoryRange = Range(match.range(at: 3), in: line),
-                      let messageRange = Range(match.range(at: 4), in: line)
-                else { return }
-                totalParsed += 1
-                let signals = Self.diagnosticSignals(in: String(line[messageRange]))
-                for signal in signals { signalTotals[signal, default: 0] += 1 }
-                entries.append([
-                    "timestamp": String(line[timestampRange]),
-                    "level": String(line[levelRange]),
-                    "category": String(line[categoryRange]),
-                    "signals": signals.isEmpty ? "none" : signals.joined(separator: ","),
-                ])
-                if entries.count > 250 {
-                    entries.removeFirst(entries.count - 250)
-                }
-            }
-        }
-
-        let data = try JSONSerialization.data(
-            withJSONObject: [
-                "entries": entries,
-                "total_parsed": totalParsed,
-                "kept": entries.count,
-                "dropped": max(0, totalParsed - entries.count),
-                "signal_totals": signalTotals,
-                "raw_messages_included": false,
-                "description": "Chronology and machine-derived failure signals; message text is discarded.",
-            ],
-            options: [.prettyPrinted, .sortedKeys]
-        )
-        return String(decoding: data, as: UTF8.self)
-    }
-
     /// Returns the scrubbed warning, error, and fault lines from the last 30
     /// minutes exactly as a bug report attaches them, so the report form can
     /// show users what will be sent before they send it.
@@ -579,10 +527,16 @@ public final class LogManager: @unchecked Sendable {
         return String(value[range])
     }
 
-    private static func logSummary(in directory: URL, fileManager: FileManager = .default) throws -> String {
+    private static func diagnosticLogs(
+        in directory: URL,
+        fileManager: FileManager
+    ) throws -> (summary: String, timeline: String) {
         var levels: [String: Int] = [:]
         var categories: [String: Int] = [:]
-        var signals: [String: Int] = [:]
+        var signalTotals: [String: Int] = [:]
+        let timelineLimit = 250
+        var entries: [[String: String]] = []
+        var timelineCount = 0
         var totalLines = 0
         var oldestTimestamp: String?
         var newestTimestamp: String?
@@ -611,15 +565,29 @@ public final class LogManager: @unchecked Sendable {
                 let timestamp = String(line[timestampRange])
                 if oldestTimestamp == nil || timestamp < oldestTimestamp! { oldestTimestamp = timestamp }
                 if newestTimestamp == nil || timestamp > newestTimestamp! { newestTimestamp = timestamp }
-                levels[String(line[levelRange]), default: 0] += 1
-                categories[String(line[categoryRange]), default: 0] += 1
-                if let messageRange = Range(match.range(at: 4), in: line) {
-                    for signal in Self.diagnosticSignals(in: String(line[messageRange])) {
-                        signals[signal, default: 0] += 1
-                    }
-                }
+                let level = String(line[levelRange])
+                let category = String(line[categoryRange])
+                levels[level, default: 0] += 1
+                categories[category, default: 0] += 1
                 totalLines += 1
                 fileLines += 1
+
+                // A missing message counts only in the summary. An empty message still has a timeline entry.
+                guard let messageRange = Range(match.range(at: 4), in: line) else { return }
+                let signals = Self.diagnosticSignals(in: String(line[messageRange]))
+                for signal in signals { signalTotals[signal, default: 0] += 1 }
+                let entry = [
+                    "timestamp": timestamp,
+                    "level": level,
+                    "category": category,
+                    "signals": signals.isEmpty ? "none" : signals.joined(separator: ","),
+                ]
+                if entries.count < timelineLimit {
+                    entries.append(entry)
+                } else {
+                    entries[timelineCount % timelineLimit] = entry
+                }
+                timelineCount += 1
             }
             // lastPathComponent only: these are Sorty-owned log names
             // (sorty.log, sorty-<timestamp>.log), never user file names.
@@ -635,17 +603,35 @@ public final class LogManager: @unchecked Sendable {
             "total_lines": totalLines,
             "levels": levels,
             "categories": categories,
-            "signals": signals,
+            "signals": signalTotals,
             "files": filesInfo,
             "raw_messages_included": false,
         ]
         if let oldestTimestamp { report["oldest_timestamp"] = oldestTimestamp }
         if let newestTimestamp { report["newest_timestamp"] = newestTimestamp }
-        let data = try JSONSerialization.data(
+        let summaryData = try JSONSerialization.data(
             withJSONObject: report,
             options: [.prettyPrinted, .sortedKeys]
         )
-        return String(decoding: data, as: UTF8.self)
+
+        // Restore chronological order once after overwriting the oldest entries in place.
+        if timelineCount > timelineLimit {
+            let oldest = timelineCount % timelineLimit
+            entries = Array(entries[oldest...] + entries[..<oldest])
+        }
+        let timelineData = try JSONSerialization.data(
+            withJSONObject: [
+                "entries": entries,
+                "total_parsed": timelineCount,
+                "kept": entries.count,
+                "dropped": max(0, timelineCount - entries.count),
+                "signal_totals": signalTotals,
+                "raw_messages_included": false,
+                "description": "Chronology and machine-derived failure signals; message text is discarded.",
+            ],
+            options: [.prettyPrinted, .sortedKeys]
+        )
+        return (String(decoding: summaryData, as: UTF8.self), String(decoding: timelineData, as: UTF8.self))
     }
 
     private var privacyReadme: String {
