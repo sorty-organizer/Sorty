@@ -84,7 +84,6 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
     let frame: number | null = null
 
     const measureScrollDepth = () => {
-      frame = null
       const scrollableHeight =
         document.documentElement.scrollHeight - window.innerHeight
       const depthPercent =
@@ -103,24 +102,34 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         reached.add(threshold)
         trackScrollDepth(pathname, threshold)
       }
+
+      if (reached.size === thresholds.length) {
+        stopTracking()
+      }
     }
 
     const handleScroll = () => {
       if (frame === null) {
-        frame = window.requestAnimationFrame(measureScrollDepth)
+        frame = window.requestAnimationFrame(() => {
+          frame = null
+          measureScrollDepth()
+        })
+      }
+    }
+
+    function stopTracking() {
+      document.removeEventListener('scroll', handleScroll)
+      window.clearInterval(fallbackInterval)
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame)
+        frame = null
       }
     }
 
     document.addEventListener('scroll', handleScroll, { passive: true })
     const fallbackInterval = window.setInterval(measureScrollDepth, 1_000)
     measureScrollDepth()
-    return () => {
-      document.removeEventListener('scroll', handleScroll)
-      window.clearInterval(fallbackInterval)
-      if (frame !== null) {
-        window.cancelAnimationFrame(frame)
-      }
-    }
+    return stopTracking
   }, [pathname])
 
   useEffect(() => {
