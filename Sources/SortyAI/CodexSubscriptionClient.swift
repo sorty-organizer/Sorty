@@ -156,10 +156,7 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
             try AIRequestSupport.ensureNetworkAllowed(url: serviceURL)
 
             guard await resolveCodexExecutablePathAsync() != nil else {
-                throw AIClientError.apiError(
-                    statusCode: 501,
-                    message: "Codex CLI is required. Install with: npm i -g @openai/codex"
-                )
+                throw AIClientError.cliUnavailable
             }
 
             switch CodexCLIAuthManager.readLoginStatus() {
@@ -204,16 +201,13 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
     private nonisolated static func fetchModelsViaAppServer() async throws -> [CodexAvailableModel] {
         try Task.checkCancellation()
         guard let codexPath = await resolveCodexExecutablePathAsync() else {
-            throw AIClientError.apiError(
-                statusCode: 501,
-                message: "Codex CLI is required. Install with: npm i -g @openai/codex"
-            )
+            throw AIClientError.cliUnavailable
         }
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: codexPath)
         process.environment = Self.codexEnvironment(executablePath: codexPath)
-        process.arguments = ["app-server", "--stdio"]
+        process.arguments = ["app-server"]
 
         let inputPipe = Pipe()
         let outputPipe = Pipe()
@@ -239,33 +233,32 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
             }
         }
 
-        let requests = [
-            #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"sorty","title":"Sorty","version":"1"}}}"#,
-            #"{"id":2,"method":"model/list","params":{"includeHidden":false,"limit":100}}"#
-        ].joined(separator: "\n") + "\n"
-        try Self.writeInput(Data(requests.utf8), to: inputPipe, operation: .modelList)
+        let initialize = #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"sorty","title":"Sorty","version":"1"}}}"#
+        try Self.writeInput(Data((initialize + "\n").utf8), to: inputPipe, operation: .modelList)
 
         return try await withTaskCancellationHandler {
+            var initialized = false
             for try await line in outputPipe.fileHandleForReading.bytes.lines {
                 try Task.checkCancellation()
-                let lineData = Data(line.utf8)
-                guard
-                    let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                    (json["id"] as? Int) == 2
-                else {
+                guard let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                      (json["id"] as? Int) == (initialized ? 2 : 1) else { continue }
+                if json["error"] is [String: Any] { throw AIClientError.cliModelListFailed }
+                if !initialized {
+                    guard json["result"] is [String: Any] else { throw AIClientError.cliModelListFailed }
+                    let requests = [
+                        #"{"method":"initialized"}"#,
+                        #"{"id":2,"method":"model/list","params":{"includeHidden":false,"limit":100}}"#
+                    ].joined(separator: "\n") + "\n"
+                    try Self.writeInput(Data(requests.utf8), to: inputPipe, operation: .modelList)
+                    initialized = true
                     continue
-                }
-
-                if let error = json["error"] as? [String: Any] {
-                    let message = error["message"] as? String ?? "Codex could not provide its model list."
-                    throw AIClientError.apiError(statusCode: 500, message: message)
                 }
 
                 guard
                     let result = json["result"] as? [String: Any],
                     let models = result["data"] as? [[String: Any]]
                 else {
-                    throw AIClientError.jsonDecodingError(context: "Invalid Codex model-list response")
+                    throw AIClientError.cliModelListFailed
                 }
 
                 let availableModels: [CodexAvailableModel] = models.compactMap { model -> CodexAvailableModel? in
@@ -285,16 +278,14 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
                             .map(ReasoningEffort.init(rawValue:))
                     )
                 }
+                guard !availableModels.isEmpty else { throw AIClientError.cliModelListFailed }
                 return availableModels
             }
             try Task.checkCancellation()
             if Date() >= deadline {
                 throw AIClientError.cliTimedOut
             }
-            throw AIClientError.apiError(
-                statusCode: 500,
-                message: "Codex ended before returning its model list."
-            )
+            throw AIClientError.cliModelListFailed
         } onCancel: {
             if process.isRunning {
                 process.terminate()
@@ -310,10 +301,7 @@ public final class CodexSubscriptionClient: AIClientProtocol, Sendable {
     ) async throws -> String {
         try await checkHealth()
         guard let codexPath = await Self.resolveCodexExecutablePathAsync() else {
-            throw AIClientError.apiError(
-                statusCode: 501,
-                message: "Codex CLI is required. Install with: npm i -g @openai/codex"
-            )
+            throw AIClientError.cliUnavailable
         }
 
         let outputURL = FileManager.default.temporaryDirectory

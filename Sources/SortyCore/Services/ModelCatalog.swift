@@ -72,6 +72,7 @@ public final class ModelCatalog: ObservableObject {
     private var cachedOpenAIAuthMethod: ProviderAuthMethod?
     private var refreshIDs: [AIProvider: UUID] = [:]
     /// Per-model Ollama capability cache so /api/tags stays a single call.
+    private var offlineOllama: (endpoint: String, retryAt: ContinuousClock.Instant)?
     private var ollamaCapabilityCache: [String: [String]] = [:]
     
     private static let cloudTTL: TimeInterval = 24 * 60 * 60
@@ -297,6 +298,10 @@ public final class ModelCatalog: ObservableObject {
                 }
             }
         }
+        if provider == .ollama, !force, let offlineOllama,
+           offlineOllama.endpoint == ollamaBaseURL(), ContinuousClock.now < offlineOllama.retryAt {
+            return
+        }
         let authMatchesCache = provider != .openAI || cachedOpenAIAuthMethod == resolvedAuth
         if !force, authMatchesCache, let timestamp = cacheTimestamps[provider] {
             let ttl = provider == .ollama ? Self.ollamaTTL : Self.cloudTTL
@@ -327,6 +332,7 @@ public final class ModelCatalog: ObservableObject {
                 for: provider
             )
             guard refreshIDs[provider] == refreshID, !Task.isCancelled else { return }
+            if provider == .ollama { offlineOllama = nil }
             modelsByProvider[provider] = sortedModels
             if provider == .openAI {
                 cachedOpenAIAuthMethod = resolvedAuth
@@ -356,6 +362,11 @@ public final class ModelCatalog: ObservableObject {
                 lastCodexError = error
             } else {
                 lastError[provider] = error
+            }
+            if provider == .ollama, let network = error as? URLError,
+               [.cannotConnectToHost, .cannotFindHost, .timedOut, .notConnectedToInternet].contains(network.code) {
+                offlineOllama = (ollamaBaseURL(), .now + .seconds(30))
+                usingFallback[provider] = true
             }
             ReliabilityManager.shared.capture(
                 error: error,
@@ -396,7 +407,19 @@ public final class ModelCatalog: ObservableObject {
         case .gemini:
             return try await fetchGeminiModels()
         case .groq:
-            return (try await fetchGroqModels(), false)
+            var credentials = config ?? .default
+            if credentials.provider != .groq {
+                credentials.provider = .groq
+                credentials.apiKey = nil
+            }
+            let key = await ProviderAuthResolver.credentialAsync(for: .groq, method: .apiKey, config: credentials)
+            guard refreshIDs[provider] == refreshID, !Task.isCancelled else { throw CancellationError() }
+            guard let key, !key.isEmpty else {
+                lastError[provider] = AIClientError.missingAPIKey
+                cacheTimestamps[provider] = nil
+                return (cachedModels(for: provider), true)
+            }
+            return (try await fetchGroqModels(key: key), false)
         case .openRouter:
             return (try await fetchOpenRouterModels(), false)
         case .ollama:
@@ -559,15 +582,12 @@ public final class ModelCatalog: ObservableObject {
         }
     }
     
-    private func fetchGroqModels() async throws -> [ModelInfo] {
+    private func fetchGroqModels(key: String) async throws -> [ModelInfo] {
         guard let url = URL(string: "https://api.groq.com/openai/v1/models") else {
             throw ModelCatalogError.invalidURL
         }
         try ensureNetworkAllowed(url)
-        guard let groqAPIKey = await KeychainManager.getAsync(key: AIProvider.groq.keychainKey), !groqAPIKey.isEmpty else {
-            throw AIClientError.missingAPIKey
-        }
-        let data = try await fetchModelData(url: url, headers: [("Authorization", "Bearer \(groqAPIKey)")])
+        let data = try await fetchModelData(url: url, headers: [("Authorization", "Bearer \(key)")])
         return try await Self.decodedOpenAICompatibleModels(from: data, provider: .groq)
     }
     

@@ -908,6 +908,8 @@ public final class ReliabilityManager {
                 return classification.category == "unknown"
                     ? .init(category: "network", cause: "connection_failed")
                     : classification
+            case .cliUnavailable: return .init(category: "configuration", cause: "cli_executable_missing")
+            case .cliModelListFailed: return .init(category: "cli", cause: "cli_model_list_failed")
             case .cliTimedOut: return .init(category: "cli", cause: "cli_timeout")
             case .cliExecutionFailed(let exitCode, _):
                 return .init(
@@ -945,6 +947,10 @@ public final class ReliabilityManager {
         }
         if error is DecodingError {
             return .init(category: "validation", cause: "decoding_failed")
+        }
+        if let partial = error as? PartialTrashFailure { return classify(partial.underlyingError) }
+        if error is StaleDuplicateError {
+            return .init(category: "filesystem", cause: "duplicate_changed_since_scan")
         }
         if let fileError = error as? FileSystemError {
             let cause: String = switch fileError {
@@ -984,7 +990,10 @@ public final class ReliabilityManager {
             return .init(category: "network", cause: "connection_failed")
         }
         if nsError.domain == NSPOSIXErrorDomain || nsError.domain == NSCocoaErrorDomain {
-            let isPermission = description.contains("permission")
+            let isPermission = (nsError.domain == NSCocoaErrorDomain &&
+                [NSFileReadNoPermissionError, NSFileWriteNoPermissionError].contains(nsError.code))
+                || (nsError.domain == NSPOSIXErrorDomain && [Int(EACCES), Int(EPERM)].contains(nsError.code))
+                || description.contains("permission")
                 || description.contains("not permitted") || description.contains("access")
             return isPermission
                 ? .init(category: "permission", cause: "access_denied")
@@ -1138,6 +1147,7 @@ public final class ReliabilityManager {
             "quota_exhausted": "quota exhausted",
             "invalid_http_status": "invalid HTTP status",
             "cli_executable_missing": "Codex could not find a required executable",
+            "cli_model_list_failed": "Codex could not list models",
             "cli_timeout": "Codex reached its local time limit",
             "cli_execution_failed": "Codex execution failed",
             "client_not_configured": "no AI provider configured",
@@ -1151,6 +1161,7 @@ public final class ReliabilityManager {
             "quota_exceeded": "disk quota exceeded",
             "unique_name_exhausted": "no unique file name available",
             "partial_failure": "some file operations failed",
+            "duplicate_changed_since_scan": "duplicate changed or disappeared after scanning",
             "partial_apply_failure": "some moves failed during apply",
             "prevalidation_failed": "pre-apply validation failed",
             "copy_verification_failed": "cross-volume copy verification failed",
@@ -1258,7 +1269,7 @@ enum ReliabilityFault: String, Sendable {
         case "filesystem":
             let environmental: Set = [
                 "file_not_found", "access_denied", "disk_full",
-                "read_only_filesystem", "quota_exceeded",
+                "read_only_filesystem", "quota_exceeded", "duplicate_changed_since_scan",
             ]
             self = environmental.contains(cause) ? .system : .sorty
         case "provider":

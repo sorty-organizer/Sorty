@@ -53,6 +53,8 @@ public enum AIClientError: LocalizedError, Sendable {
     case invalidResponse
     case invalidResponseFormat
     case internetAccessBlocked
+    case cliUnavailable
+    case cliModelListFailed
     case cliTimedOut
     case cliExecutionFailed(exitCode: Int, message: String)
     case apiError(statusCode: Int, message: String)
@@ -114,6 +116,10 @@ public enum AIClientError: LocalizedError, Sendable {
             return "Invalid response format (JSON mode might be unsupported)"
         case .internetAccessBlocked:
             return "Internet access is blocked"
+        case .cliUnavailable:
+            return "Sorty couldn’t find the Codex CLI. Install Codex or check its location in Settings."
+        case .cliModelListFailed:
+            return "Codex couldn’t list models. Check your Codex installation and sign-in, then refresh."
         case .cliTimedOut:
             return "Codex timed out. Sorty stopped the local process when it reached its time limit."
         case .cliExecutionFailed(let exitCode, _):

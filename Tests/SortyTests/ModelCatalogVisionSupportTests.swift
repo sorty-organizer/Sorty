@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 final class ModelCatalogVisionSupportTests: XCTestCase {
-    func testOpenAIBeforeSetupKeepsModelsAndExplainsFallback() async {
+    func testKeyBasedCatalogBeforeSetupKeepsModelsAndExplainsFallback() async {
         let defaults = UserDefaults.standard
         let key = "uitestDisableStoredProviderCredentials"
         let previous = defaults.object(forKey: key)
@@ -12,12 +12,14 @@ final class ModelCatalogVisionSupportTests: XCTestCase {
         defer { defaults.set(previous, forKey: key) }
 
         let catalog = ModelCatalog()
-        let config = AIConfig(provider: .openAI, apiKey: nil, model: "test-model")
-        await catalog.refresh(provider: .openAI, force: true, authMethod: .apiKey, config: config)
-        XCTAssertFalse(catalog.cachedModels(for: .openAI).isEmpty)
-        XCTAssertEqual(catalog.usingFallback[.openAI], true)
-        guard case .missingAPIKey? = catalog.lastError[.openAI] as? AIClientError else {
-            return XCTFail("The picker should explain how to enable live models")
+        for provider in [AIProvider.openAI, .groq] {
+            let config = AIConfig(provider: provider, apiKey: nil, model: "test-model")
+            await catalog.refresh(provider: provider, force: true, authMethod: .apiKey, config: config)
+            XCTAssertFalse(catalog.cachedModels(for: provider).isEmpty)
+            XCTAssertEqual(catalog.usingFallback[provider], true)
+            guard case .missingAPIKey? = catalog.lastError[provider] as? AIClientError else {
+                return XCTFail("The picker should explain how to enable live models")
+            }
         }
     }
 
