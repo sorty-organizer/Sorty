@@ -425,11 +425,9 @@ public actor ContentAnalyzer {
 
     /// Analyze a file and extract relevant metadata
     public func analyze(fileURL: URL, enableOCR: Bool = true) async -> ContentMetadata? {
-        guard Self.isRegularFile(fileURL) else {
-            return nil
-        }
-
-        guard let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
+        guard fileURL.isFileURL,
+              let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
+              attrs[.type] as? FileAttributeType == .typeRegular,
               let modificationDate = attrs[.modificationDate] as? Date,
               let fileSize = attrs[.size] as? Int64 else { return nil }
         let key = SharedContentMetadataCache.Key(
