@@ -1005,6 +1005,9 @@ public class ContinuousLearningObserver: ObservableObject {
             return URL(fileURLWithPath: op.sourcePath).lastPathComponent
         })
 
+        let relevantGroups = Self.relatedFileGroups.filter { !movedFileNames.isDisjoint(with: $0) }
+        guard !relevantGroups.isEmpty else { return }
+
         // Only names that actually exist in the organized folder (plus the files
         // this run moved) can be "left behind" or "separated". Group members
         // that were never on disk must not trigger a suggestion. The scan looks
@@ -1013,7 +1016,7 @@ public class ContinuousLearningObserver: ObservableObject {
         let presentFileNames = movedFileNames.union(
             presentRelatedFiles(
                 in: folderPath,
-                candidates: Set(Self.relatedFileGroups.flatMap { $0 })
+                candidates: Set(relevantGroups.flatMap { $0 }).subtracting(movedFileNames)
             )
         )
 
@@ -1026,9 +1029,8 @@ public class ContinuousLearningObserver: ObservableObject {
             fileDestinations[fileName] = destFolder
         }
 
-        for group in Self.relatedFileGroups {
+        for group in relevantGroups {
             let movedFromGroup = group.filter { movedFileNames.contains($0) }
-            guard !movedFromGroup.isEmpty else { continue }
 
             // Check if files in the group were moved to different destinations
             let destinations = Set(movedFromGroup.compactMap { fileDestinations[$0] })
