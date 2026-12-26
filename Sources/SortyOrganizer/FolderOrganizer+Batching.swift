@@ -213,7 +213,8 @@ extension FolderOrganizer {
     /// is never touched here (the merge loop owns progress and taxonomy).
     nonisolated static func requestBatchPlans(
         job: BatchAnalysisJob,
-        adaptiveDepth: Int = 0
+        adaptiveDepth: Int = 0,
+        retriedFormat: Bool = false
     ) async throws -> [OrganizationPlan] {
         // Cap halve-and-retry recursion so a persistently failing batch cannot
         // recurse without bound; depth 9 lets a 350-file batch reach one file.
@@ -264,6 +265,27 @@ extension FolderOrganizer {
                 throw CancellationError()
             }
             if Self.isCancellationError(error) { throw error }
+            if !retriedFormat, job.files.count <= minimumAdaptiveAnalysisBatchSize,
+               let clientError = error as? AIClientError {
+                switch clientError {
+                case .invalidResponseFormat, .jsonDecodingError:
+                    await OrganizerServices.recordRequest(
+                        id: requestID, context: context, outcome: .formatRetry,
+                        batch: job.batchIndex, adaptiveDepth: adaptiveDepth,
+                        elapsed: ProcessInfo.processInfo.systemUptime - startedAt, error: error
+                    )
+                    var retry = job
+                    retry.requestInstructions += """
+
+
+                    The previous answer could not be parsed. Return exactly one JSON object using the requested schema.
+                    Include all required fields and every supplied file once. No Markdown, commentary or trailing text.
+                    """
+                    return try await requestBatchPlans(job: retry, adaptiveDepth: adaptiveDepth, retriedFormat: true)
+                default:
+                    break
+                }
+            }
             let willSplit = adaptiveDepth < maxAdaptiveDepth &&
                 Self.shouldSplitAnalysisBatch(after: error, fileCount: job.files.count, depth: adaptiveDepth)
             await OrganizerServices.recordRequest(
@@ -283,12 +305,16 @@ extension FolderOrganizer {
             // The parent request's vision context claims the parent batch's
             // attachments; strip it and rebuild per half so each prompt lists
             // exactly the images that request sends.
-            let recoveryInstructions = Self.strippingVisionContext(from: job.requestInstructions) + """
+            var recoveryInstructions = Self.strippingVisionContext(from: job.requestInstructions)
+            if adaptiveDepth == 0 {
+                recoveryInstructions += """
 
-            ADAPTIVE RETRY
-            - The previous larger request could not produce a complete valid plan.
-            - Return a complete plan for only the files in this smaller request.
-            """
+
+                ADAPTIVE RETRY
+                - The previous larger request could not produce a complete valid plan.
+                - Return a complete plan for only the files in this smaller request.
+                """
+            }
             var firstJob = job
             firstJob.files = Array(job.files[..<splitIndex])
             // Each half must only re-upload the parent batch's images that
@@ -342,7 +368,11 @@ extension FolderOrganizer {
                     return true
                 }
                 let description = message.lowercased()
-                return description.contains("output limit") ||
+                if description.contains("unsupported_parameter") || description.contains("unsupported parameter") {
+                    return false
+                }
+                return description.contains("context_length_exceeded") ||
+                    description.contains("output limit") ||
                     description.contains("context length") ||
                     description.contains("maximum context") ||
                     description.contains("max_tokens") ||

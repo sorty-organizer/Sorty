@@ -84,10 +84,26 @@ public final class AnthropicClient: AIClientProtocol, Sendable {
             "temperature": temperature ?? config.temperature
         ]
 
-        if config.enableStreaming {
-            return try await analyzeWithStreaming(url: url, requestBody: requestBody, headers: headers, files: files, totalFileSize: AIRequestSupport.totalFileSize(of: files))
-        } else {
-            return try await analyzeStandard(url: url, requestBody: requestBody, headers: headers, files: files, totalFileSize: AIRequestSupport.totalFileSize(of: files))
+        return try await requestPlan(url: url, body: requestBody, headers: headers, files: files)
+    }
+
+    private func requestPlan(url: URL, body: [String: Any], headers: [String: String], files: [FileItem]) async throws -> OrganizationPlan {
+        let size = AIRequestSupport.totalFileSize(of: files)
+        do {
+            if config.enableStreaming {
+                return try await analyzeWithStreaming(url: url, requestBody: body, headers: headers, files: files, totalFileSize: size)
+            }
+            return try await analyzeStandard(url: url, requestBody: body, headers: headers, files: files, totalFileSize: size)
+        } catch let AIClientError.apiError(400, message) {
+            let lower = message.lowercased()
+            guard lower.contains("temperature"),
+                  lower.contains("unsupported") || lower.contains("not supported") || lower.contains("does not support") else {
+                throw AIClientError.apiError(statusCode: 400, message: message)
+            }
+            try Task.checkCancellation()
+            var compatible = body
+            compatible.removeValue(forKey: "temperature")
+            return try await analyzeStandard(url: url, requestBody: compatible, headers: headers, files: files, totalFileSize: size)
         }
     }
 
@@ -138,11 +154,7 @@ public final class AnthropicClient: AIClientProtocol, Sendable {
         ]
 
         do {
-            if config.enableStreaming {
-                return try await analyzeWithStreaming(url: url, requestBody: requestBody, headers: headers, files: files, totalFileSize: AIRequestSupport.totalFileSize(of: files))
-            } else {
-                return try await analyzeStandard(url: url, requestBody: requestBody, headers: headers, files: files, totalFileSize: AIRequestSupport.totalFileSize(of: files))
-            }
+            return try await requestPlan(url: url, body: requestBody, headers: headers, files: files)
         } catch where AIRequestSupport.isPayloadTooLarge(error) {
             // Strip images first on 400/413/422 instead of re-sending megabytes.
             ModelLog.log(

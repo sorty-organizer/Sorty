@@ -219,6 +219,22 @@ class SortyTests: XCTestCase {
     }
 
     @MainActor
+    func testMalformedSmallPlanStopsAfterOneCorrection() async throws {
+        try Data().write(to: tempDirectory.appendingPathComponent("report.txt"))
+        folderOrganizer.setAIClientForTesting(mockClient)
+        await mockClient.setHandler { _ in
+            throw AIClientError.jsonDecodingError(context: "Missing folders")
+        }
+        do {
+            try await folderOrganizer.organize(directory: tempDirectory)
+            XCTFail("Invalid plans must not reach preview")
+        } catch AIClientError.jsonDecodingError {}
+        let attempts = await mockClient.currentAnalyzedBatchSizes()
+        XCTAssertEqual(attempts, [1, 1])
+        XCTAssertNil(folderOrganizer.currentPlan)
+    }
+
+    @MainActor
     func testBatchTimeoutSplitsOnceAndStopsDuringOutage() async throws {
         for index in 0..<21 {
             try Data().write(to: tempDirectory.appendingPathComponent("gateway-\(index).txt"))

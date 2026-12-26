@@ -43,6 +43,42 @@ final class MultimodalRequestFormatTests: XCTestCase {
         #"{"choices":[{"message":{"content":"{\"folders\":[{\"name\":\"\#(folder)\",\"files\":[\"\#(file)\"]}],\"unorganized\":[]}"}}]}"#
     }
 
+    func testReasoningModelUsesCompletionBudgetAndOmitsTemperature() throws {
+        let client = OpenAIClient(config: AIConfig(provider: .openAI, apiKey: "k", model: "gpt-5-mini"))
+        let url = try XCTUnwrap(URL(string: "https://api.openai.com/v1/chat/completions"))
+        let body = try client.makeCompletionRequest(
+            url: url, headers: [:], body: ["max_tokens": 321, "temperature": 0.2]
+        ).jsonBody()
+        XCTAssertEqual(body["max_completion_tokens"] as? Int, 321)
+        XCTAssertNil(body["max_tokens"])
+        XCTAssertNil(body["temperature"])
+    }
+
+    func testRejectedParameterAndSingleFileBudgetRecovery() async throws {
+        let file = FileItem(path: "/tmp/report.pdf", name: "report", extension: "pdf", ocrText: "private-ocr-marker")
+        let config = AIConfig(provider: .groq, apiURL: "https://groq.invalid/openai", apiKey: "k",
+                              model: "test", enableStreaming: false, enableDeepScan: false)
+        for status in [400, 413] {
+            MockHTTPURLProtocol.reset()
+            MockHTTPURLProtocol.requestHandler = { request in
+                let body = try request.jsonBody()
+                let rejected = status == 400 ? body["temperature"] != nil : (body["max_tokens"] as? Int ?? 0) > 2000
+                if rejected {
+                    return self.okJSON(request, status == 400 ? "unsupported parameter: temperature" : "Request too large", status: status)
+                }
+                return self.okJSON(request, self.chatPlanBody(folder: "Reports", file: "report.pdf"))
+            }
+            let plan = try await OpenAIClient(config: config).analyze(files: [file], customInstructions: "Use Reports")
+            XCTAssertEqual(plan.suggestions.first?.files.first?.path, file.path)
+            XCTAssertEqual(MockHTTPURLProtocol.capturedRequests().count, 2)
+            let retry = try XCTUnwrap(MockHTTPURLProtocol.lastRequest).jsonBody()
+            let messages = try XCTUnwrap(retry["messages"] as? [[String: Any]])
+            let prompt = try XCTUnwrap(messages.last?["content"] as? String)
+            XCTAssertTrue(prompt.contains("Use Reports"))
+            XCTAssertFalse(prompt.contains("private-ocr-marker"))
+        }
+    }
+
     func testOpenCodeRoutingAndEndpoints() async throws {
         // Plan-specific format routing table.
         let routingCases: [(AIProvider, String, OpenCodeAPIFormat)] = [
@@ -160,8 +196,15 @@ final class MultimodalRequestFormatTests: XCTestCase {
 
         // Anthropic base64 image source.
         let anthropic = AnthropicClient(config: AIConfig(provider: .anthropic, apiKey: "k", model: "claude-sonnet-4", enableStreaming: false))
-        MockHTTPURLProtocol.requestHandler = { self.okJSON($0, #"{"content":[{"type":"text","text":"{\"folders\":[{\"name\":\"Images\",\"files\":[\"photo1.jpg\"]}],\"unorganized\":[]}"}]}"#) }
+        MockHTTPURLProtocol.reset()
+        MockHTTPURLProtocol.requestHandler = { request in
+            if try request.jsonBody()["temperature"] != nil {
+                return self.okJSON(request, "temperature is not supported", status: 400)
+            }
+            return self.okJSON(request, #"{"content":[{"type":"text","text":"{\"folders\":[{\"name\":\"Images\",\"files\":[\"photo1.jpg\"]}],\"unorganized\":[]}"}]}"#)
+        }
         _ = try await anthropic.analyzeWithImages(files: files, imageData: images)
+        XCTAssertEqual(MockHTTPURLProtocol.capturedRequests().count, 2)
         let anthJSON = try XCTUnwrap(MockHTTPURLProtocol.lastRequest).jsonBody()
         let anthContent = try XCTUnwrap(((anthJSON["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]]))
         let source = try XCTUnwrap(anthContent.last?["source"] as? [String: Any])
@@ -249,8 +292,9 @@ private final class MockHTTPURLProtocol: URLProtocol {
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
-        guard let host = request.url?.host else { return false }
-        return ["api.openai.com", "api.anthropic.com", "opencode.ai", "openrouter.ai"].contains(host)
+        // This protocol belongs only to the test session. Never let an
+        // unfamiliar provider fall through to the real network.
+        true
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

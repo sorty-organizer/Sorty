@@ -59,6 +59,15 @@ public final class OpenAIClient: AIClientProtocol, Sendable {
         guard usesNativeOpenCodeCompletion else {
             let url = format == nil ? url : try openCodeURL()
             var payload = body
+            if url.host == "api.openai.com" {
+                let model = config.model.lowercased()
+                if ["gpt-5", "gpt-6", "o1", "o3", "o4"].contains(where: model.hasPrefix) {
+                    if let limit = payload.removeValue(forKey: "max_tokens") {
+                        payload["max_completion_tokens"] = limit
+                    }
+                    payload.removeValue(forKey: "temperature")
+                }
+            }
             if (config.provider == .openAI && url.host == "api.openai.com") || config.provider == .openRouter,
                let messages = body["messages"] as? [[String: Any]],
                let system = messages.first,
@@ -295,6 +304,37 @@ public final class OpenAIClient: AIClientProtocol, Sendable {
                 promptTokens: estimatedPromptTokens,
                 isMultimodal: imageData != nil
             )
+        } catch let AIClientError.apiError(status, message) where imageData == nil &&
+            files.count <= 8 && (status == 413 || (status == 400 && Self.isContextLimit(message))) {
+            try Task.checkCancellation()
+            // Splitting cannot shrink fixed prompt overhead. Keep the user's
+            // instructions, file IDs and naming policy, and omit verbose metadata.
+            let safeFiles = files.map { file in
+                var copy = file
+                if !config.enableDeepScan {
+                    copy.contentMetadata = nil
+                    copy.ocrText = nil
+                }
+                return copy
+            }
+            let pair = PromptBuilder.promptPair(for: .standard, config: config, files: safeFiles)
+            let context = PromptBuilder.preservedContext(customInstructions: customInstructions, personaPrompt: personaPrompt)
+            let compactUser = [context, pair.user, "Keep explanations brief. Return only the complete JSON plan."]
+                .filter { !$0.isEmpty }.joined(separator: "\n\n")
+            var compact = requestBody
+            compact["messages"] = [
+                ["role": "system", "content": pair.system],
+                ["role": "user", "content": compactUser]
+            ]
+            // Input pressure benefits from a smaller reservation. Truncated
+            // completions need the entire original output allowance.
+            if !message.lowercased().contains("output limit") {
+                compact["max_tokens"] = min(resolvedMaxTokens(), 1024 + 256 * files.count)
+            }
+            return try await analyzeNonStreaming(
+                url: url, requestBody: compact, files: files,
+                promptTokens: PromptBuilder.estimateTokens(pair.system + compactUser)
+            )
         } catch where imageData != nil && AIRequestSupport.isPayloadTooLarge(error) {
             // Strip images first on 400/413/422 (payload too large or
             // unsupported media) instead of re-sending the same megabytes.
@@ -504,6 +544,31 @@ public final class OpenAIClient: AIClientProtocol, Sendable {
         _ = try AIRequestSupport.validateHTTPResponse(data: data, response: response)
     }
 
+    private static func isContextLimit(_ message: String) -> Bool {
+        let lower = message.lowercased()
+        return ["context_length_exceeded", "context length", "maximum context", "too many tokens"]
+            .contains(where: lower.contains)
+    }
+
+    /// Only change parameters explicitly rejected by the endpoint. A malformed
+    /// request or invalid credential must never trigger a blind retry.
+    private static func compatibleRequest(_ body: [String: Any], error: Error) -> [String: Any]? {
+        guard case let AIClientError.apiError(status, message) = error,
+              [400, 422].contains(status) else { return nil }
+        let lower = message.lowercased()
+        guard lower.contains("unsupported") || lower.contains("not supported") ||
+              lower.contains("does not support") || lower.contains("unknown parameter") else { return nil }
+        var retry = body
+        for key in ["temperature", "reasoning_effort", "service_tier", "response_format"] where lower.contains(key) {
+            retry.removeValue(forKey: key)
+        }
+        if lower.contains("max_tokens"), lower.contains("max_completion_tokens"),
+           let limit = retry.removeValue(forKey: "max_tokens") {
+            retry["max_completion_tokens"] = limit
+        }
+        return retry.count != body.count || retry["max_completion_tokens"] != nil ? retry : nil
+    }
+
     private func performOrganizationRequest(
         url: URL,
         requestBody: [String: Any],
@@ -527,6 +592,13 @@ public final class OpenAIClient: AIClientProtocol, Sendable {
                 promptTokens: promptTokens
             )
         } catch {
+            if !usesNativeOpenCodeCompletion, config.provider != .openRouter,
+               let compatible = Self.compatibleRequest(requestBody, error: error) {
+                try Task.checkCancellation()
+                return try await analyzeNonStreaming(
+                    url: url, requestBody: compatible, files: files, promptTokens: promptTokens
+                )
+            }
             guard config.provider == .openRouter,
                   !isMultimodal || !Self.isOpenRouterVisionRoutingError(error),
                   Self.shouldRetryOpenRouterPortably(error) else {

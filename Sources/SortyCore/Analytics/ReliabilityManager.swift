@@ -450,7 +450,7 @@ public final class ReliabilityManager {
     ) {
         var data = Self.requestDiagnostics(context)
         data["request_id"] = requestID.uuidString
-        data["outcome"] = ["started", "succeeded", "failed", "split_retry"].contains(outcome) ? outcome : "unknown"
+        data["outcome"] = ["started", "succeeded", "failed", "split_retry", "format_retry"].contains(outcome) ? outcome : "unknown"
         data["batch_index"] = min(max(batch, 0), 1_000_000)
         data["adaptive_depth"] = min(max(adaptiveDepth, 0), 9)
         data["duration_ms"] = elapsed.isFinite ? Int(min(max(elapsed, 0), 3_600) * 1_000) : 0

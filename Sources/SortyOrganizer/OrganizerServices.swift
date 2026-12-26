@@ -35,6 +35,7 @@ public enum OrganizerServices {
     public enum RequestOutcome: String, Sendable {
         case started, succeeded, failed
         case splitRetry = "split_retry"
+        case formatRetry = "format_retry"
     }
     public static var requestReporter: (UUID, AIRequestDiagnosticContext, RequestOutcome, Int, Int, TimeInterval, (any Error)?) -> Void =
         { _, _, _, _, _, _, _ in }

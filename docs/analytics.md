@@ -63,7 +63,9 @@ Handled-error fingerprints start with `sorty.handled_error.v2`. Builds through 1
 
 A local Codex deadline produces `cli_timeout` without an HTTP status. Older builds reported that deadline as HTTP 504, so a historical 504 alone cannot identify a gateway failure. For either timeout, Sorty can split a batch of more than eight files once. Look for `split_retry` followed by the smaller requests before counting a failed run. The configured request timeout is separate from the 120–180 second per-batch resource limit.
 
-Browsing the OpenAI catalog before adding an API key shows cached or recommended models and a setup message. No provider request is made. An attempted organization without credentials still reports a setup failure.
+Browsing the OpenAI or Groq catalog before adding an API key shows cached or recommended models and a setup message. No provider request is made. An attempted organization without credentials still reports a setup failure.
+
+Codex discovery reports a missing installation as `cli_executable_missing` and an unsuccessful model-list exchange as `cli_model_list_failed`. A small batch with an invalid plan can emit `format_retry` once before the final result.
 
 Codex process failures use `cli_execution_failed` (or `cli_executable_missing` for exit 127) and numeric `cli_exit_code`, never `http_status`. CLI diagnostics remain local and are not included in automatic telemetry. Generation, model discovery, and authentication share a launch environment that adds the launcher directory, resolved installation directory, and standard tool directories to `PATH`, so GUI launches can find required runtimes. This mitigates missing-runtime failures; exit 127 alone does not identify which executable was missing.
 
@@ -105,7 +107,7 @@ change fault classification or grouping.
 
 Sentry breadcrumbs add recent context to later errors, native crashes, and hangs:
 
-- `sorty.ai_request` records `started`, `succeeded`, `split_retry`, or `failed`,
+- `sorty.ai_request` records `started`, `succeeded`, `split_retry`, `format_retry`, or `failed`,
   with a random ID for that one batch attempt, batch index, adaptive depth,
   monotonic elapsed milliseconds, request facts, and sanitized error causes.
   Pair the ID's start and terminal entries when examining concurrent batches.
