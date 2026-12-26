@@ -7,7 +7,7 @@ import SortyModels
 // MARK: - Duplicate Restoration Manager
 
 package struct PartialTrashFailure: LocalizedError {
-    let underlyingError: Error
+    package let underlyingError: Error
     package let movedItems: [RestorableDuplicate]
 
     package var errorDescription: String? {
@@ -17,7 +17,7 @@ package struct PartialTrashFailure: LocalizedError {
 
 /// Raised when a file no longer matches the scan that selected it. Trashing it
 /// would delete content the user never reviewed, so cleanup stops instead.
-struct StaleDuplicateError: LocalizedError {
+package struct StaleDuplicateError: LocalizedError {
     enum Reason {
         case missing
         case notRegularFile
@@ -69,7 +69,8 @@ public class DuplicateRestorationManager: ObservableObject {
     public func moveToTrash(files: [FileItem]) throws -> [RestorableDuplicate] {
         var deletedItems: [RestorableDuplicate] = []
 
-        for file in files {
+        var seenPaths = Set<String>()
+        for file in files where seenPaths.insert(file.path).inserted {
             do {
                 try Self.validateUnchanged(file)
                 let metadata = Self.captureMetadata(for: file)
@@ -133,7 +134,10 @@ public class DuplicateRestorationManager: ObservableObject {
     /// date that no longer matches the scan means the file was replaced or
     /// edited, so it must not be trashed as the duplicate the user reviewed.
     nonisolated static func validateUnchanged(_ file: FileItem) throws {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path) else {
+        let attributes: [FileAttributeKey: Any]
+        do {
+            attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             throw StaleDuplicateError(path: file.path, reason: .missing)
         }
         guard (attributes[.type] as? FileAttributeType) == .typeRegular else {
@@ -168,7 +172,8 @@ public class DuplicateRestorationManager: ObservableObject {
 
     private nonisolated static func performTrashBatch(files: [FileItem]) -> TrashBatchOutcome {
         var movedItems: [RestorableDuplicate] = []
-        for file in files {
+        var seenPaths = Set<String>()
+        for file in files where seenPaths.insert(file.path).inserted {
             do {
                 movedItems.append(try trashForBackground(file))
             } catch {

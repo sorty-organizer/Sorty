@@ -614,10 +614,11 @@ final class DuplicateRestorationManagerTests: XCTestCase {
         manager.clearAllData()
         let asyncMoved = try write("async-moved.txt", contents: "Content")
         do {
-            _ = try await manager.moveToTrashAsync(files: [asyncMoved, missing])
+            _ = try await manager.moveToTrashAsync(files: [asyncMoved, asyncMoved, missing])
             XCTFail("Expected async partial trash failure")
         } catch let partial as PartialTrashFailure {
             XCTAssertEqual(partial.movedItems.map(\.originalPath), [asyncMoved.path])
+            XCTAssertTrue(partial.underlyingError.localizedDescription.contains("missing.txt"))
         }
         XCTAssertEqual(manager.restoredItems.map(\.originalPath), [asyncMoved.path])
     }

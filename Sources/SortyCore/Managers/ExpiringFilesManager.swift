@@ -174,7 +174,17 @@ package final class ExpiringFilesManager: ObservableObject {
 
         var parts = ["Moved \(trashed.count) \(trashed.count == 1 ? "file" : "files") to the Trash."]
         if changed > 0 { parts.append("Skipped \(changed) that changed since the scan.") }
-        if failed > 0 { parts.append("\(failed) couldn't be moved.") }
+        if failed > 0 {
+            parts.append("\(failed) couldn't be moved.")
+            if let trashError {
+                let cause = ReliabilityManager.classify(trashError).cause
+                if cause == "access_denied" {
+                    parts.append("Check folder permissions in Finder and allow Sorty access in System Settings → Privacy & Security → Files & Folders, then retry.")
+                } else {
+                    parts.append(trashError.localizedDescription)
+                }
+            }
+        }
         lastResult = parts.joined(separator: " ")
         if failed > 0 || changed > 0 {
             HapticFeedbackManager.shared.error()

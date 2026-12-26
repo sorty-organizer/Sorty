@@ -969,11 +969,6 @@ public actor FileSystemManager {
         return true
     }
 
-    private struct OperationResult {
-        let operations: [FileOperation]
-        let processedCount: Int
-    }
-
     private struct OrganizationProgress {
         private static let minimumOperationInterval = 250
         private static let minimumTimeInterval: TimeInterval = 0.15
@@ -1056,6 +1051,8 @@ public actor FileSystemManager {
             releaseSecurityScope(securityScope)
         }
 
+        // Recursive passes append directly so a cancellation or throw inside a
+        // subfolder cannot discard the operations History needs for undo.
         var allOperations: [FileOperation] = []
         var allFailures: [OperationFailure] = []
         // Exclusion skips are not failures: a file the user excluded is the
@@ -1098,7 +1095,8 @@ public actor FileSystemManager {
             progress?(0.05, "Creating folder structure...")
 
             for suggestion in plan.suggestions {
-                let result = try await createFoldersWithProgress(
+                try await createFoldersWithProgress(
+                    operations: &allOperations,
                     suggestion,
                     currentURL: baseURL,
                     dryRun: dryRun,
@@ -1106,7 +1104,6 @@ public actor FileSystemManager {
                     operationProgress: &operationProgress,
                     failures: &allFailures
                 )
-                allOperations.append(contentsOf: result.operations)
             }
 
             if !allFailures.isEmpty {
@@ -1140,7 +1137,8 @@ public actor FileSystemManager {
             // still confirms via fileExists.
             let existingPathsSnapshot: Set<String> = dryRun ? [] : snapshotExistingPaths(at: baseURL)
             for suggestion in plan.suggestions {
-                let result = try await moveFilesInSuggestionWithProgress(
+                try await moveFilesInSuggestionWithProgress(
+                    operations: &allOperations,
                     suggestion,
                     parentURL: baseURL,
                     dryRun: dryRun,
@@ -1152,13 +1150,13 @@ public actor FileSystemManager {
                     reserved: &reservedDestinations,
                     existingPaths: existingPathsSnapshot
                 )
-                allOperations.append(contentsOf: result.operations)
             }
 
             // Unorganized files the user renamed: same move path, but the
             // destination is the folder the file already lives in.
             for suggestion in inPlaceRenameSuggestions {
-                let result = try await moveFilesInSuggestionWithProgress(
+                try await moveFilesInSuggestionWithProgress(
+                    operations: &allOperations,
                     suggestion,
                     parentURL: baseURL,
                     dryRun: dryRun,
@@ -1170,7 +1168,6 @@ public actor FileSystemManager {
                     reserved: &reservedDestinations,
                     existingPaths: existingPathsSnapshot
                 )
-                allOperations.append(contentsOf: result.operations)
             }
 
             if !allFailures.isEmpty {
@@ -1203,7 +1200,8 @@ public actor FileSystemManager {
                 }
 
                 for suggestion in plan.suggestions {
-                    let result = try await tagFilesWithProgress(
+                    try await tagFilesWithProgress(
+                        operations: &allOperations,
                         suggestion,
                         currentURL: baseURL,
                         movedDestinations: movedDestinations,
@@ -1212,7 +1210,6 @@ public actor FileSystemManager {
                         operationProgress: &operationProgress,
                         failures: &allFailures
                     )
-                    allOperations.append(contentsOf: result.operations)
                 }
 
                 if !allFailures.isEmpty {
@@ -1287,15 +1284,14 @@ public actor FileSystemManager {
     }
     
     private func createFoldersWithProgress(
+        operations: inout [FileOperation],
         _ suggestion: FolderSuggestion,
         currentURL: URL,
         dryRun: Bool,
         exclusionManager: ExclusionRulesManager? = nil,
         operationProgress: inout OrganizationProgress,
         failures: inout [OperationFailure]
-    ) async throws -> OperationResult {
-        var operations: [FileOperation] = []
-        var processedCount = 0
+    ) async throws {
         
         try Task.checkCancellation()
         
@@ -1305,7 +1301,7 @@ public actor FileSystemManager {
             let item = FileItem(path: folderURL.path, name: folderURL.lastPathComponent, extension: folderURL.pathExtension)
             if await manager.shouldExclude(item) {
                 ModelLog.debug("Skipping excluded folder creation: \(folderURL.path)")
-                return OperationResult(operations: operations, processedCount: processedCount)
+                return
             }
         }
         
@@ -1352,15 +1348,14 @@ public actor FileSystemManager {
                     isRetryable: false
                 ))
                 operationProgress.report("Skipped folder \(suggestion.folderName) (permission denied)...")
-                processedCount += 1
-                return OperationResult(operations: operations, processedCount: processedCount)
+                return
             }
         }
         operationProgress.report("Creating folder \(suggestion.folderName)...")
-        processedCount += 1
         
         for subfolder in suggestion.subfolders {
-            let subResult = try await createFoldersWithProgress(
+            try await createFoldersWithProgress(
+                operations: &operations,
                 subfolder,
                 currentURL: folderURL,
                 dryRun: dryRun,
@@ -1368,14 +1363,12 @@ public actor FileSystemManager {
                 operationProgress: &operationProgress,
                 failures: &failures
             )
-            operations.append(contentsOf: subResult.operations)
-            processedCount += subResult.processedCount
         }
-        
-        return OperationResult(operations: operations, processedCount: processedCount)
+
     }
     
     private func moveFilesInSuggestionWithProgress(
+        operations: inout [FileOperation],
         _ suggestion: FolderSuggestion,
         parentURL: URL,
         dryRun: Bool,
@@ -1386,9 +1379,7 @@ public actor FileSystemManager {
         exclusionSkips: inout [OperationFailure],
         reserved: inout Set<String>,
         existingPaths: Set<String> = []
-    ) async throws -> OperationResult {
-        var operations: [FileOperation] = []
-        var processedCount = 0
+    ) async throws {
         let renameMappings = renameMappingsByFileID(in: suggestion)
         
         let folderURL = try resolveDestinationFolderURL(folderName: suggestion.folderName, parentURL: parentURL)
@@ -1411,7 +1402,6 @@ public actor FileSystemManager {
                         isRetryable: false
                     ))
                     operationProgress.report("Skipped \(sourceURL.lastPathComponent) (excluded)...")
-                    processedCount += 1
                     continue
                 }
             }
@@ -1459,7 +1449,6 @@ public actor FileSystemManager {
                                     isRetryable: false
                                 ))
                                 operationProgress.report("Skipped \(finalFilename) (not found)...")
-                                processedCount += 1
                                 continue
                             }
                         }
@@ -1486,7 +1475,6 @@ public actor FileSystemManager {
                                     isRetryable: false
                                 ))
                                 operationProgress.report("Skipped \(finalFilename) (excluded)...")
-                                processedCount += 1
                                 continue
                             }
                         }
@@ -1549,11 +1537,11 @@ public actor FileSystemManager {
             }
             
             operationProgress.report(progressMessage)
-            processedCount += 1
         }
 
         for subfolder in suggestion.subfolders {
-            let subResult = try await moveFilesInSuggestionWithProgress(
+            try await moveFilesInSuggestionWithProgress(
+                operations: &operations,
                 subfolder,
                 parentURL: folderURL,
                 dryRun: dryRun,
@@ -1565,11 +1553,8 @@ public actor FileSystemManager {
                 reserved: &reserved,
                 existingPaths: existingPaths
             )
-            operations.append(contentsOf: subResult.operations)
-            processedCount += subResult.processedCount
         }
-        
-        return OperationResult(operations: operations, processedCount: processedCount)
+
     }
 
     /// Single-enumeration snapshot of every path under baseURL for the apply
@@ -1621,6 +1606,7 @@ public actor FileSystemManager {
     }
 
     private func tagFilesWithProgress(
+        operations: inout [FileOperation],
         _ suggestion: FolderSuggestion,
         currentURL: URL,
         movedDestinations: [String: URL],
@@ -1628,9 +1614,7 @@ public actor FileSystemManager {
         exclusionManager: ExclusionRulesManager? = nil,
         operationProgress: inout OrganizationProgress,
         failures: inout [OperationFailure]
-    ) async throws -> OperationResult {
-        var operations: [FileOperation] = []
-        var processedCount = 0
+    ) async throws {
         let finalFilenames = finalFilenamesByFileID(in: suggestion)
         
         try Task.checkCancellation()
@@ -1641,7 +1625,6 @@ public actor FileSystemManager {
         if let folderOp = folderOutcome.operation {
             operations.append(folderOp)
             operationProgress.report("Tagging \(suggestion.folderName)...")
-            processedCount += 1
         }
         if let failure = folderOutcome.failure {
             failures.append(OperationFailure(
@@ -1685,11 +1668,11 @@ public actor FileSystemManager {
                 ))
             }
             operationProgress.report("Tagging \(finalFilename)...")
-            processedCount += 1
         }
         
         for subfolder in suggestion.subfolders {
-            let subResult = try await tagFilesWithProgress(
+            try await tagFilesWithProgress(
+                operations: &operations,
                 subfolder,
                 currentURL: folderURL,
                 movedDestinations: movedDestinations,
@@ -1698,11 +1681,8 @@ public actor FileSystemManager {
                 operationProgress: &operationProgress,
                 failures: &failures
             )
-            operations.append(contentsOf: subResult.operations)
-            processedCount += subResult.processedCount
         }
-        
-        return OperationResult(operations: operations, processedCount: processedCount)
+
     }
     
     private func collectFolderPaths(_ suggestion: FolderSuggestion, parentURL: URL) -> Set<String> {

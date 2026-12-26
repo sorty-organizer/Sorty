@@ -678,7 +678,7 @@ private enum ApplicationMover {
             alert.addButton(withTitle: "Open App Management")
         }
         alert.addButton(withTitle: "Not Now")
-        ModalAlertPresenter.present(alert) { response in
+        let handleResponse: @MainActor (NSApplication.ModalResponse) -> Void = { response in
             switch response {
             case .alertFirstButtonReturn:
                 NSWorkspace.shared.open(URL(fileURLWithPath: AppRelocationService.applicationsPath, isDirectory: true))
@@ -688,6 +688,11 @@ private enum ApplicationMover {
             default:
                 break
             }
+        }
+        if let window = NSApp.mainWindow, window.isVisible, window.attachedSheet == nil {
+            alert.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            ModalAlertPresenter.present(alert, completion: handleResponse)
         }
     }
 
