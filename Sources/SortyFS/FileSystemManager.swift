@@ -2246,6 +2246,8 @@ public actor FileSystemManager {
             return
         }
 
+        // A qualifying zero-byte file still establishes the volume's first destination.
+        var requiredBytes: Int64?
         for file in suggestion.files {
             guard let sourceURL = file.url,
                   fileManager.fileExists(atPath: sourceURL.path),
@@ -2254,15 +2256,19 @@ public actor FileSystemManager {
             }
             let attributes = try? fileManager.attributesOfItem(atPath: sourceURL.path)
             let size = (attributes?[.size] as? NSNumber)?.int64Value ?? max(file.size, 0)
+            requiredBytes = (requiredBytes ?? 0) + size
+        }
+
+        if let requiredBytes {
             let volume = destinationVolume(for: folderURL)
             if var existing = requirements[volume.key] {
-                existing.requiredBytes += size
+                existing.requiredBytes += requiredBytes
                 requirements[volume.key] = existing
             } else {
                 requirements[volume.key] = DestinationCapacityRequirement(
                     destinationURL: folderURL,
                     volumeName: volume.name,
-                    requiredBytes: size
+                    requiredBytes: requiredBytes
                 )
             }
         }
