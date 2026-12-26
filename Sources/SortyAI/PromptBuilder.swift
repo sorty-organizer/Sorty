@@ -1174,7 +1174,7 @@ package struct PromptBuilder {
             let ext = file.extension.isEmpty ? "(none)" : file.extension.lowercased()
             extensionCounts[ext, default: 0] += 1
 
-            let parent = URL(fileURLWithPath: relative).deletingLastPathComponent().path
+            let parent = URL(fileURLWithPath: relative, isDirectory: file.isDirectory).deletingLastPathComponent().path
             let parentKey = parent == "/" || parent == "." ? "(root)" : parent
             parentCounts[parentKey, default: 0] += 1
 
@@ -1387,7 +1387,7 @@ package struct PromptBuilder {
         for file in files {
             var directory = file.isDirectory
                 ? URL(fileURLWithPath: file.path).standardizedFileURL
-                : URL(fileURLWithPath: file.path).deletingLastPathComponent().standardizedFileURL
+                : URL(fileURLWithPath: file.path, isDirectory: false).deletingLastPathComponent().standardizedFileURL
 
             while directory.path == basePath || directory.path.hasPrefix(basePath + "/") {
                 candidateDirectories.insert(directory)
