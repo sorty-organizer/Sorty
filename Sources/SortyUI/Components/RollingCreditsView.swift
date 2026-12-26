@@ -317,6 +317,10 @@ package final class GitHubContributorsFetcher: ObservableObject {
         decodeLogins: @escaping @Sendable (Data) async -> [String]?
     ) async -> EndpointFetchResult {
         let endpointCache = loadEndpointCache(forKey: endpointCacheKey)
+        guard !isFetchDeferred() else {
+            return fallbackResult(from: endpointCache)
+        }
+
         guard let url = URL(string: urlString) else {
             return fallbackResult(from: endpointCache)
         }
