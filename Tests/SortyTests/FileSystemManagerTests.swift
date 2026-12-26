@@ -165,6 +165,34 @@ final class FileSystemManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testCancellationInsideNestedFolderCreationPreservesBackupForUndo() async throws {
+        let original = try write("Reports", contents: "existing file")
+        let source = try write("new.txt", contents: "new file")
+        let child = FolderSuggestion(folderName: "Annual", files: [makeItem(at: source)])
+        let plan = OrganizationPlan(suggestions: [
+            FolderSuggestion(folderName: "Reports", files: [], subfolders: [child])
+        ])
+        let manager = try XCTUnwrap(fileSystemManager)
+        let root = try XCTUnwrap(tempDirectory)
+        let apply = Task {
+            try await manager.applyOrganization(plan, at: root, enableTagging: false) { _, _ in
+                var directory: ObjCBool = false
+                if FileManager.default.fileExists(atPath: original.path, isDirectory: &directory), directory.boolValue {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                }
+            }
+        }
+        do {
+            _ = try await apply.value
+            XCTFail("Expected cancellation inside the parent suggestion")
+        } catch FileSystemError.partialApplyFailure(let operations, _) {
+            _ = try await manager.reverseOperations(operations)
+        }
+        XCTAssertEqual(try Data(contentsOf: original), Data("existing file".utf8))
+        XCTAssertEqual(try Data(contentsOf: source), Data("new file".utf8))
+    }
+
+    @MainActor
     func testFolderNameFileConflictBackupIsTrackedAndUndoable() async throws {
         let conflictingFile = try write("Receipts", contents: "existing file")
         let source = try write("receipt.txt", contents: "new receipt")

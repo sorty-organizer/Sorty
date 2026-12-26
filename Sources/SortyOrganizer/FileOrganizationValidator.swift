@@ -171,8 +171,13 @@ struct FileOrganizationValidator {
         let fileManager = FileManager.default
         // Validated incrementally in strides so a large plan stays abortable
         // instead of blocking the off-main validation task in one pass.
+        var assignedSources = Set<String>()
         var checkedCount = 0
         func checkExists(url: URL, displayPath: String) throws {
+            // A second destination would fail only after the first move.
+            guard assignedSources.insert(url.standardizedFileURL.path).inserted else {
+                throw ValidationError.pathConflict("This file appears more than once in the plan: \(displayPath)")
+            }
             checkedCount += 1
             if checkedCount.isMultiple(of: 64) {
                 try Task.checkCancellation()

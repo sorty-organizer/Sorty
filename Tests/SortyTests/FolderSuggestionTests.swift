@@ -114,6 +114,14 @@ final class FolderSuggestionTests: XCTestCase {
         )
         XCTAssertNoThrow(try FileOrganizationValidator.validate(renamePlan, at: rootURL, mode: .renameOnly))
 
+        let conflicting = OrganizationPlan(suggestions: [
+            FolderSuggestion(folderName: "Receipts", files: [deepFile]),
+            FolderSuggestion(folderName: "Reports", files: [deepFile])
+        ])
+        XCTAssertThrowsError(try FileOrganizationValidator.validate(conflicting, at: rootURL)) { error in
+            guard case ValidationError.pathConflict = error else { return XCTFail("Unexpected error: \(error)") }
+        }
+
         let manySuggestions = try (1...24).map { index in
             let url = rootURL.appendingPathComponent("source-\(index).txt")
             try Data("test".utf8).write(to: url)
