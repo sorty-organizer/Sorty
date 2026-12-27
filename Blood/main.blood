@@ -41,7 +41,7 @@ priv fn fingerprint(info: std.sys.Stat) -> str {
 }
 
 priv fn safe(name: str) -> bool {
-    !name.is_empty() && !name.starts_with(".") && !name.contains("/") && !name.contains("\n") && !name.contains("\r") && !name.contains("\t")
+    !name.is_empty() && !name.contains("\u{0}") && !name.starts_with(".") && !name.contains("/") && !name.contains("\n") && !name.contains("\r") && !name.contains("\t")
 }
 
 @derive(Eq)
@@ -50,12 +50,14 @@ priv struct Move {
     group: str
     id: str
     selected: bool = true
+    target: str = ""
 }
 
 priv fn transfer(root: str, item: Move, mode: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let name = item.name
     let group = item.group
-    if !safe(name) || !safe(group) { return false }
+    let target = if item.target.is_empty() { name } else { item.target }
+    if !safe(target) || !safe(name) || !safe(group) { return false }
     let dir = "$root/$group"
     let undo = mode == "undo"
     if std.sys.Fs.exists(dir)? {
@@ -64,8 +66,8 @@ priv fn transfer(root: str, item: Move, mode: str) -> bool needs { std.sys.Fs, s
             return false
         }
     } else if undo { return false }
-    let src = if undo { "$dir/$name" } else { "$root/$name" }
-    let dst = if undo { "$root/$name" } else { "$dir/$name" }
+    let src = if undo { "$dir/$target" } else { "$root/$name" }
+    let dst = if undo { "$root/$name" } else { "$dir/$target" }
     let info = std.sys.Fs.stat(src)?
     let id = fingerprint(info)
     if info.kind != .File || (item.id != id) || std.sys.Fs.exists(dst)? {

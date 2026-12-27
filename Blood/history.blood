@@ -12,8 +12,10 @@ priv fn read_history(root: str) -> Vec<Move> needs { std.sys.Fs } fails { std.sy
     let i: u64 = 1
     while i < lines.len() {
         let fields = lines[i].split("\t")
-        if fields.len() != 3 || !safe(fields[0]) || !safe(fields[1]) || !safe(fields[2]) { fail std.Malformed { at: 0 } }
-        entries.push(Move { name: fields[0].clone(), group: fields[1].clone(), id: fields[2].clone() })
+        if (fields.len() != 3 && fields.len() != 4) || !safe(fields[0]) || !safe(fields[1]) || !safe(fields[2]) { fail std.Malformed { at: 0 } }
+        let target = if fields.len() == 4 { fields[3].clone() } else { "" }
+        if fields.len() == 4 && !safe(target) { fail std.Malformed { at: i } }
+        entries.push(Move { target, name: fields[0].clone(), group: fields[1].clone(), id: fields[2].clone() })
         i += 1
     }
     entries
@@ -25,7 +27,12 @@ priv fn save_history(root: str, entries: Vec<Move>) needs { std.sys.Fs } fails {
         let name = item.name
         let group = item.group
         let id = item.id
-        content.push("$name\t$group\t$id\n")
+        let target = item.target
+        if target.is_empty() {
+            content.push("$name\t$group\t$id\n")
+        } else {
+            content.push("$name\t$group\t$id\t$target\n")
+        }
     }
     if content.len() > 16777216 { fail std.Malformed { at: 0 } }
     std.sys.Fs.write_atomic("$root/.sorty-blood-history-v1", content)?
@@ -39,8 +46,9 @@ test "a new workspace restores a custom destination from history" {
         std.sys.Fs.write("$root/sample.txt", b"hello")?
         let first = Workspace { root: root.clone(), destination: "Notes" }
         respond(mut first, .Scan)?
+        respond(mut first, .Rename(0, "new.txt"))?
         respond(mut first, .Apply)?
-        assert std.sys.Fs.exists("$root/Notes/sample.txt")?
+        assert std.sys.Fs.exists("$root/Notes/new.txt")?
         let second = Workspace { root: root.clone() }
         respond(mut second, .History)?
         assert second.history.len() == 1

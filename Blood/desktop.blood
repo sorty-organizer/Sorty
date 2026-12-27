@@ -1,6 +1,6 @@
 namespace sorty
 
-priv enum Action { Path(str), Watch, Poll(u64), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Toggle(u64), Apply, Undo }
+priv enum Action { Path(str), Watch, Poll(u64), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Rename(u64, str), Toggle(u64), Apply, Undo }
 
 priv struct Workspace {
     watching: bool = false
@@ -49,7 +49,11 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
                 let name = item.name
                 let group = item.group
                 let label = if item.selected { "Include" } else { "Skip" }
-                v.button("row$i", "$label    $name    →    $group", .Toggle(i))
+                let index = i
+                v.row("row$i", ui.Box { gap: 8.0 }) { mut v =>
+                    v.button("include", "$label    $name    →    $group", .Toggle(index))
+                    v.field("rename", "Keep original name", item.target, ui.FieldSpec {}, |move text| Action.Rename(index, move text))
+                }
                 i += 1
             }
         }
@@ -123,7 +127,8 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             for item in s.history {
                 let name = item.name
                 let group = item.group
-                s.reports.push("$name    →    $group")
+                let target = if item.target.is_empty() { name } else { item.target }
+                s.reports.push("$name    →    $group/$target")
             }
             let count = s.history.len()
             s.status = "$count recorded moves. Undo restores all unchanged originals."
@@ -160,10 +165,19 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             let count = s.rows.len()
             s.status = "$count suggestions. Click a file to include or skip it."
         }
+        .Rename(i, text) => {
+            if i < s.rows.len() { s.rows[i].target = move text }
+        }
         .Toggle(i) => {
             if i < s.rows.len() { s.rows[i].selected = !s.rows[i].selected }
         }
         .Apply => {
+            for item in s.rows {
+                if item.selected && !item.target.is_empty() && (!safe(item.target) || item.target.len() > 255) {
+                    s.status = "Use visible filenames without slashes, up to 255 bytes."
+                    return
+                }
+            }
             s.history = read_history(s.root)?
             let count: u64 = 0
             for item in s.rows {
