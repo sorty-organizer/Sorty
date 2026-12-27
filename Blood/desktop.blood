@@ -1,0 +1,114 @@
+namespace sorty
+
+priv enum Action { Path(str), Scan, Toggle(u64), Apply, Undo }
+
+priv struct Workspace {
+    root: str = ""
+    rows: Vec<Move> = []
+    history: Vec<Move> = []
+    previous: str = ""
+    status: str = "Enter an absolute folder path to start."
+}
+
+priv fn draw(s: Workspace, mut v: ui.View<Action>) {
+    v.col("workspace", ui.Box { h: .Fill, gap: 14.0 }.with_pad_all(24.0)) { mut v =>
+        v.label("Sorty   /   Organize")
+        v.field("folder", "Folder", s.root, ui.FieldSpec {}, |move path| Action.Path(move path))
+        v.row("tools", ui.Box { gap: 10.0 }) { mut v =>
+            v.button("scan", "Preview", .Scan)
+            if !s.rows.is_empty() { v.button("apply", "Apply selected", .Apply) }
+            if !s.history.is_empty() { v.button("undo", "Undo moves", .Undo) }
+        }
+        v.label(s.status)
+        v.scroll("plan", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+            let i: u64 = 0
+            for item in s.rows {
+                let name = item.name
+                let group = item.group
+                let label = if item.selected { "Include" } else { "Skip" }
+                v.button("row$i", "$label    $name    →    $group", .Toggle(i))
+                i += 1
+            }
+        }
+    }
+}
+
+priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
+    ui.app.run("Sorty", 900.0, 640.0, Workspace {}, draw, |mut s, move msg, mut _cmds| {
+            respond(mut s, move msg) catch { std.sys.IoError { .. } => s.status = "File operation failed. Check permissions and rescan." }
+    })
+}
+
+priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    match move msg {
+        .Path(path) => {
+            s.root = move path
+            s.rows = []
+            s.status = "Preview to review suggested moves."
+        }
+        .Scan => {
+            s.rows = []
+            let root = s.root
+            if !root.starts_with("/") || root == "/" {
+                s.status = "Choose a folder using its absolute path."
+                return
+            }
+            for entry in std.sys.Fs.list(root)? {
+                let name = entry.name
+                let group = category(name)
+                if entry.kind != .File || entry.hidden || !safe(name) || group.is_empty() { continue }
+                let dir = "$root/$group"
+                if std.sys.Fs.exists(dir)? && (std.sys.Fs.stat(dir)?.kind != .Dir || std.sys.Fs.exists("$dir/$name")?) { continue }
+                s.rows.push(Move { name: name.clone(), group, id: fingerprint(std.sys.Fs.stat("$root/$name")?) })
+            }
+            let count = s.rows.len()
+            s.status = "$count suggestions. Click a file to include or skip it."
+        }
+        .Toggle(i) => {
+            if i < s.rows.len() { s.rows[i].selected = !s.rows[i].selected }
+        }
+        .Apply => {
+            if !s.history.is_empty() && s.previous != s.root {
+                s.status = "Undo the previous folder before changing folders."
+                return
+            }
+            s.previous = s.root.clone()
+            let count: u64 = 0
+            for item in s.rows {
+                if item.selected && transfer(s.root, item, "apply")? {
+                    s.history.push(item.clone())
+                    count += 1
+                }
+            }
+            s.rows = []
+            s.status = "Moved $count files. Changed or conflicting files were skipped."
+        }
+        .Undo => {
+            let pending: Vec<Move> = []
+            for item in s.history {
+                if !transfer(s.previous, item, "undo")? { pending.push(item.clone()) }
+            }
+            s.history = move pending
+            let count = s.history.len()
+            s.status = "Undo finished. $count moves could not be restored."
+            s.rows = []
+        }
+    }
+}
+
+test "apply uses only unchanged selected preview entries" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        std.sys.Fs.make_dir_all("/inbox")?
+        std.sys.Fs.write("/inbox/a.pdf", b"one")?
+        std.sys.Fs.write("/inbox/b.pdf", b"two")?
+        let s = Workspace { root: "/inbox" }
+        respond(mut s, .Scan)?
+        assert s.rows.len() == 2
+        respond(mut s, .Toggle(0))?
+        std.sys.Fs.write("/inbox/b.pdf", b"updated")?
+        std.sys.Fs.write("/inbox/c.pdf", b"new")?
+        respond(mut s, .Apply)?
+        assert std.sys.Fs.list("/inbox")?.len() == 3
+        assert !std.sys.Fs.exists("/inbox/Documents")?
+    }
+}

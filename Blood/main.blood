@@ -32,48 +32,73 @@ priv fn category(name: str) -> str {
     ""
 }
 
-priv fn transfer(root: str, name: str, mode: str, receipt: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
-    if name.starts_with(".") || name.contains("/") || name.contains("\n") || name.contains("\r") || name.contains("\t") { return }
-    let group = category(name)
-    if group.is_empty() { return }
+priv fn fingerprint(info: std.sys.Stat) -> str {
+    let dev = info.dev
+    let inode = info.inode
+    let modified = info.modified.ns
+    let size = info.len
+    "$dev-$inode-$modified-$size"
+}
+
+priv fn safe(name: str) -> bool {
+    !name.is_empty() && !name.starts_with(".") && !name.contains("/") && !name.contains("\n") && !name.contains("\r") && !name.contains("\t")
+}
+
+priv struct Move {
+    name: str
+    group: str
+    id: str
+    selected: bool = true
+}
+
+priv fn transfer(root: str, item: Move, mode: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let name = item.name
+    let group = item.group
+    if !safe(name) || !safe(group) { return false }
     let dir = "$root/$group"
     let undo = mode == "undo"
     if std.sys.Fs.exists(dir)? {
         if std.sys.Fs.stat(dir)?.kind != .Dir {
             std.sys.Stdio.write_out("Blocked directory: $dir\n")?
-            return
+            return false
         }
-    } else if undo { return }
+    } else if undo { return false }
     let src = if undo { "$dir/$name" } else { "$root/$name" }
     let dst = if undo { "$root/$name" } else { "$dir/$name" }
     let info = std.sys.Fs.stat(src)?
-    let dev = info.dev
-    let inode = info.inode
-    let modified = info.modified.ns
-    let size = info.len
-    let id = "$dev-$inode-$modified-$size"
-    if info.kind != .File || (undo && receipt != id) || std.sys.Fs.exists(dst)? {
+    let id = fingerprint(info)
+    if info.kind != .File || (item.id != id) || std.sys.Fs.exists(dst)? {
         std.sys.Stdio.write_out("Skipped: $src\n")?
-        return
+        return false
     }
     if mode == "preview" {
         std.sys.Stdio.write_out("$src -> $dst\n")?
-        return
+        return false
     }
     if !undo { std.sys.Fs.make_dir_all(dir)? }
     std.sys.Fs.link_os(std.path.OsPath.from_str(src), std.path.OsPath.from_str(dst))?
     std.sys.Fs.remove(src)?
     std.sys.Stdio.write_out("$mode\t$name\t$id\n")?
+    true
 }
 
-pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, ui.WindowHost } {
+        if std.os.args().is_empty() { return desktop() }
+        cli()?
+        0
+    }
+}
+
+priv fn cli() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let args = std.os.args()
     if args.len() == 4 && args[0] == "undo" {
-        transfer(args[1], args[2], "undo", args[3])?
+        let _ = transfer(args[1], Move { name: args[2].clone(), group: category(args[2]), id: args[3].clone() }, "undo")?
     } else if args.len() == 2 && (args[0] == "preview" || args[0] == "apply") {
         for entry in std.sys.Fs.list(args[1])? {
             if entry.kind == .File && !entry.hidden {
-                transfer(args[1], entry.name, args[0], "")?
+                let path = std.text.join([args[1].clone(), entry.name.clone()], "/")
+                let _ = transfer(args[1], Move { name: entry.name.clone(), group: category(entry.name), id: fingerprint(std.sys.Fs.stat(path)?) }, args[0])?
             }
         }
     } else {
