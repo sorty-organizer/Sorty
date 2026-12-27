@@ -18,3 +18,9 @@ blood run -- undo /path/to/folder 'photo.JPG' RECEIPT
 CLI apply rescans the folder. Save its tab-separated output outside the folder. Each apply line gives the original filename and receipt for one undo. The receipt checks device, inode, modification time and length. It cannot detect edits that preserve those fields.
 
 Use only trusted, idle folders on a filesystem supporting hard links. A move links the destination without replacing it, then removes the source. Interruption can leave both names or a partially applied batch. Concurrent path changes are unsafe. Undo leaves category directories in place. Hidden entries, symlinks, unknown extensions and names containing tabs or line breaks are skipped.
+
+## Optional AI preview
+
+Set `SORTY_CHAT_URL` to a trusted full OpenAI-compatible chat completions URL and `SORTY_MODEL` to its model identifier before launching. For example, a local Ollama server can use `http://127.0.0.1:11434/v1/chat/completions`. For authenticated services set `SORTY_API_KEY` in the process environment. Requires /usr/bin/curl with --json and, for authentication, --variable support. The key is sent to the configured endpoint.
+
+After Preview, select files, enter instructions and click Send & suggest. This sends selected filenames and instructions, without file contents. Responses can change proposed folders only. Review each result before Apply. Requests currently run synchronously with a 30-second timeout, so the window may pause.

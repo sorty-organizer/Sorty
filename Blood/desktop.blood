@@ -1,8 +1,9 @@
 namespace sorty
 
-priv enum Action { Path(str), Exclude(str), Destination(str), Duplicates, History, Scan, Toggle(u64), Apply, Undo }
+priv enum Action { Path(str), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Toggle(u64), Apply, Undo }
 
 priv struct Workspace {
+    prompt: str = ""
     root: str = ""
     reports: Vec<str> = []
     exclude: str = ""
@@ -20,6 +21,13 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
         v.row("rules", ui.Box { gap: 10.0 }) { mut v =>
             v.field("exclude", "Exclude", s.exclude, ui.FieldSpec {}, |move text| Action.Exclude(move text))
             v.field("destination", "Destination", s.destination, ui.FieldSpec {}, |move text| Action.Destination(move text))
+        }
+        if !s.rows.is_empty() {
+            v.label("AI instructions • Send selected filenames to the configured provider")
+            v.row("ai", ui.Box { gap: 8.0 }) { mut v =>
+                v.field("prompt", "Instructions", s.prompt, ui.FieldSpec {}, |move text| Action.Prompt(move text))
+                v.button("suggest", "Send & suggest", .Suggest)
+            }
         }
         v.row("tools", ui.Box { gap: 10.0 }) { mut v =>
             v.button("scan", "Preview", .Scan)
@@ -43,14 +51,27 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
     }
 }
 
-priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
+priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env } {
     ui.app.run("Sorty", 900.0, 640.0, Workspace {}, draw, |mut s, move msg, mut _cmds| {
-            respond(mut s, move msg) catch { std.Malformed { .. } => s.status = "Invalid or oversized Sorty history.", std.sys.IoError { .. } => s.status = "File operation failed. Check permissions and rescan." }
+        match move msg {
+            .Suggest => suggest(mut s) catch {
+                std.Malformed { .. } => s.status = "Configure SORTY_CHAT_URL and SORTY_MODEL first.",
+                std.sys.Nonzero { .. } => s.status = "Provider request failed. Check the endpoint and key.",
+                std.json.Bad { .. } => s.status = "Provider returned an invalid plan.",
+                std.sys.IoError { .. } => s.status = "Could not run the provider request."
+            },
+            other => respond(mut s, move other) catch {
+                std.Malformed { .. } => s.status = "Invalid or oversized Sorty history.",
+                std.sys.IoError { .. } => s.status = "File operation failed. Check permissions and rescan."
+            }
+        }
     })
 }
 
 priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     match move msg {
+        .Suggest => (),
+        .Prompt(text) => s.prompt = move text,
         .Exclude(text) => {
             s.exclude = move text
             s.rows = []
