@@ -1,6 +1,6 @@
 namespace sorty
 
-priv enum Action { Path(str), Exclude(str), Destination(str), Duplicates, Scan, Toggle(u64), Apply, Undo }
+priv enum Action { Path(str), Exclude(str), Destination(str), Duplicates, History, Scan, Toggle(u64), Apply, Undo }
 
 priv struct Workspace {
     root: str = ""
@@ -9,7 +9,6 @@ priv struct Workspace {
     destination: str = ""
     rows: Vec<Move> = []
     history: Vec<Move> = []
-    previous: str = ""
     status: str = "Enter an absolute folder path to start."
 }
 
@@ -26,6 +25,7 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
             v.button("scan", "Preview", .Scan)
             v.button("duplicates", "Find duplicates", .Duplicates)
             if !s.rows.is_empty() { v.button("apply", "Apply selected", .Apply) }
+            v.button("history", "History", .History)
             if !s.history.is_empty() { v.button("undo", "Undo moves", .Undo) }
         }
         v.label(s.status)
@@ -45,11 +45,11 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
 
 priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
     ui.app.run("Sorty", 900.0, 640.0, Workspace {}, draw, |mut s, move msg, mut _cmds| {
-            respond(mut s, move msg) catch { std.sys.IoError { .. } => s.status = "File operation failed. Check permissions and rescan." }
+            respond(mut s, move msg) catch { std.Malformed { .. } => s.status = "Invalid or oversized Sorty history.", std.sys.IoError { .. } => s.status = "File operation failed. Check permissions and rescan." }
     })
 }
 
-priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     match move msg {
         .Exclude(text) => {
             s.exclude = move text
@@ -73,7 +73,25 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             let count = s.reports.len()
             s.status = "$count exact matches. No files were moved."
         }
+        .History => {
+            s.rows = []
+            s.reports = []
+            s.history = []
+            if !s.root.starts_with("/") || s.root == "/" {
+                s.status = "Enter an absolute folder path."
+                return
+            }
+            s.history = read_history(s.root)?
+            for item in s.history {
+                let name = item.name
+                let group = item.group
+                s.reports.push("$name    →    $group")
+            }
+            let count = s.history.len()
+            s.status = "$count recorded moves. Undo restores all unchanged originals."
+        }
         .Path(path) => {
+            s.history = []
             s.reports = []
             s.root = move path
             s.rows = []
@@ -107,15 +125,12 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             if i < s.rows.len() { s.rows[i].selected = !s.rows[i].selected }
         }
         .Apply => {
-            if !s.history.is_empty() && s.previous != s.root {
-                s.status = "Undo the previous folder before changing folders."
-                return
-            }
-            s.previous = s.root.clone()
+            s.history = read_history(s.root)?
             let count: u64 = 0
             for item in s.rows {
                 if item.selected && transfer(s.root, item, "apply")? {
                     s.history.push(item.clone())
+                    save_history(s.root, s.history)?
                     count += 1
                 }
             }
@@ -123,11 +138,17 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             s.status = "Moved $count files. Changed or conflicting files were skipped."
         }
         .Undo => {
+            if read_history(s.root)? != s.history {
+                s.status = "History changed. Review History before undo."
+                return
+            }
             let pending: Vec<Move> = []
             for item in s.history {
-                if !transfer(s.previous, item, "undo")? { pending.push(item.clone()) }
+                if !transfer(s.root, item, "undo")? { pending.push(item.clone()) }
             }
             s.history = move pending
+            save_history(s.root, s.history)?
+            s.reports = []
             let count = s.history.len()
             s.status = "Undo finished. $count moves could not be restored."
             s.rows = []

@@ -1,8 +1,8 @@
 # Sorty in Blood
 
-Experimental native desktop and CLI port tested on Linux with Blood 0.0.24 and Clang 21. The Swift app remains independent. This package covers top-level extension sorting only. It does not read app settings, exclusions or history.
+Experimental native desktop and CLI port tested on Linux with Blood 0.0.24 and Clang 21. The Swift app remains independent. This package covers top-level sorting, custom destinations, substring exclusions, exact duplicate review and desktop move history. It does not import Swift app state.
 
-Run `blood pkg fetch` then `blood run` for the desktop window. On Linux install the [Blood UI prerequisites](https://github.com/anomalyco/blood/tree/v0.0.24/pkg/ui) including wgpu-native v29 in system search paths before building. The desktop applies only selected, unchanged preview entries and keeps undo records until exit.
+Run `blood pkg fetch` then `blood run` for the desktop window. On Linux install the [Blood UI prerequisites](https://github.com/anomalyco/blood/tree/v0.0.24/pkg/ui) including wgpu-native v29 in system search paths before building. The desktop applies only selected, unchanged preview entries and stores undo records in `.sorty-blood-history-v1` beside the files. Open History to review and undo all outstanding moves after relaunch. The file contains plaintext filenames and destinations. Use one instance per folder. A crash or write failure between a move and the history update can leave an unrecorded move.
 
 From this directory, with Blood on PATH, try a disposable folder first.
 
@@ -10,6 +10,7 @@ From this directory, with Blood on PATH, try a disposable folder first.
 blood test
 bash test.sh
 blood run -- preview /path/to/folder
+blood run -- duplicates /path/to/folder
 blood run -- apply /path/to/folder
 blood run -- undo /path/to/folder 'photo.JPG' RECEIPT
 ```

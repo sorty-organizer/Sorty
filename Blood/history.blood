@@ -1,0 +1,51 @@
+namespace sorty
+
+priv fn read_history(root: str) -> Vec<Move> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let path = "$root/.sorty-blood-history-v1"
+    let entries: Vec<Move> = []
+    if !std.sys.Fs.exists(path)? { return entries }
+    let info = std.sys.Fs.stat(path)?
+    if info.kind != .File || info.len > 16777216 { fail std.Malformed { at: 0 } }
+    let content = std.sys.Fs.read_text(path)?
+    let lines = content.lines()
+    if lines.is_empty() || lines[0] != "Sorty v1" { fail std.Malformed { at: 0 } }
+    let i: u64 = 1
+    while i < lines.len() {
+        let fields = lines[i].split("\t")
+        if fields.len() != 3 || !safe(fields[0]) || !safe(fields[1]) || !safe(fields[2]) { fail std.Malformed { at: 0 } }
+        entries.push(Move { name: fields[0].clone(), group: fields[1].clone(), id: fields[2].clone() })
+        i += 1
+    }
+    entries
+}
+
+priv fn save_history(root: str, entries: Vec<Move>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let content = "Sorty v1\n"
+    for item in entries {
+        let name = item.name
+        let group = item.group
+        let id = item.id
+        content.push("$name\t$group\t$id\n")
+    }
+    if content.len() > 16777216 { fail std.Malformed { at: 0 } }
+    std.sys.Fs.write_atomic("$root/.sorty-blood-history-v1", content)?
+}
+
+test "a new workspace restores a custom destination from history" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("sorty-history")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let root = tmp.path()
+        std.sys.Fs.write("$root/sample.txt", b"hello")?
+        let first = Workspace { root: root.clone(), destination: "Notes" }
+        respond(mut first, .Scan)?
+        respond(mut first, .Apply)?
+        assert std.sys.Fs.exists("$root/Notes/sample.txt")?
+        let second = Workspace { root: root.clone() }
+        respond(mut second, .History)?
+        assert second.history.len() == 1
+        respond(mut second, .Undo)?
+        assert std.sys.Fs.read_text("$root/sample.txt")? == "hello"
+        assert read_history(root)?.is_empty()
+    }
+}
