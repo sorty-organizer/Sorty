@@ -1,8 +1,11 @@
 namespace sorty
 
-priv enum Action { Path(str), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Toggle(u64), Apply, Undo }
+priv enum Action { Path(str), Watch, Poll(u64), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Toggle(u64), Apply, Undo }
 
 priv struct Workspace {
+    watching: bool = false
+    generation: u64 = 0
+    snapshot: Vec<str> = []
     prompt: str = ""
     root: str = ""
     reports: Vec<str> = []
@@ -33,6 +36,8 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
             v.button("scan", "Preview", .Scan)
             v.button("duplicates", "Find duplicates", .Duplicates)
             if !s.rows.is_empty() { v.button("apply", "Apply selected", .Apply) }
+            let watch = if s.watching { "Stop watching" } else { "Watch folder" }
+            v.button("watch", watch, .Watch)
             v.button("history", "History", .History)
             if !s.history.is_empty() { v.button("undo", "Undo moves", .Undo) }
         }
@@ -52,8 +57,18 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
 }
 
 priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env } {
-    ui.app.run("Sorty", 900.0, 640.0, Workspace {}, draw, |mut s, move msg, mut _cmds| {
+    ui.app.run("Sorty", 900.0, 640.0, Workspace {}, draw, |mut s, move msg, mut cmds| {
         match move msg {
+            .Watch => {
+                s.generation += 1
+                s.watching = !s.watching
+                if s.watching {
+                    poll(mut s, mut cmds, true)
+                } else { s.status = "Watching stopped." }
+            },
+            .Poll(generation) => {
+                if s.watching && generation == s.generation { poll(mut s, mut cmds, false) }
+            },
             .Suggest => suggest(mut s) catch {
                 std.Malformed { .. } => s.status = "Configure SORTY_CHAT_URL and SORTY_MODEL first.",
                 std.sys.Nonzero { .. } => s.status = "Provider request failed. Check the endpoint and key.",
@@ -70,6 +85,8 @@ priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio, std.sy
 
 priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     match move msg {
+        .Watch => (),
+        .Poll(_) => (),
         .Suggest => (),
         .Prompt(text) => s.prompt = move text,
         .Exclude(text) => {
@@ -112,6 +129,7 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             s.status = "$count recorded moves. Undo restores all unchanged originals."
         }
         .Path(path) => {
+            s.watching = false
             s.history = []
             s.reports = []
             s.root = move path
