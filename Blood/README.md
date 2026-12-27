@@ -30,3 +30,5 @@ After Preview, select files, enter instructions and click Send & suggest. This s
 Each preview row accepts an optional replacement filename including its extension. Leave it blank to keep the original. Watch folder checks for changes every 15 seconds until you stop it, edit the path or close the window. It never applies changes automatically. Duplicate review compares regular files by size and bytes and leaves them in place.
 
 On macOS run `./build-macos.sh` to produce an ad hoc signed development bundle under `build/`. It has a separate bundle ID from Sorty. This build path needs macOS validation. The Swift app remains the production target.
+
+Profiles save the prompt, exclusion, optional destination and learning toggle as plaintext JSON in `~/.sorty-blood/`. Use the same profile name to reload or replace it. Keep secrets out of prompts. When enabled, learning uses a folder's move history to suggest a destination after at least two moves of the same category agree. Conflicting choices suppress that suggestion. A typed destination takes priority. Edit a preview row to override its destination for one file.
