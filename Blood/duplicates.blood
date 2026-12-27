@@ -42,9 +42,8 @@ priv fn duplicates(root: str, exclude: str) -> Vec<str> needs { std.sys.Fs } fai
             if identical("$root/$other", path, size)? {
                 results.push("$other  =  $name    ($size bytes)")
                 break true
-                break
             }
-        }
+        } else { false }
         if !found {
             candidates.push(name.clone())
             groups.insert(size, move candidates)
