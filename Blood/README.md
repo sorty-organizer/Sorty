@@ -24,3 +24,9 @@ Use only trusted, idle folders on a filesystem supporting hard links. A move lin
 Set `SORTY_CHAT_URL` to a trusted full OpenAI-compatible chat completions URL and `SORTY_MODEL` to its model identifier before launching. For example, a local Ollama server can use `http://127.0.0.1:11434/v1/chat/completions`. For authenticated services set `SORTY_API_KEY` in the process environment. Requires /usr/bin/curl with --json and, for authentication, --variable support. The key is sent to the configured endpoint.
 
 After Preview, select files, enter instructions and click Send & suggest. This sends selected filenames and instructions, without file contents. Responses can change proposed folders only. Review each result before Apply. Requests currently run synchronously with a 30-second timeout, so the window may pause.
+
+## Desktop workflows
+
+Each preview row accepts an optional replacement filename including its extension. Leave it blank to keep the original. Watch folder checks for changes every 15 seconds until you stop it, edit the path or close the window. It never applies changes automatically. Duplicate review compares regular files by size and bytes and leaves them in place.
+
+On macOS run `./build-macos.sh` to produce an ad hoc signed development bundle under `build/`. It has a separate bundle ID from Sorty. This build path needs macOS validation. The Swift app remains the production target.
