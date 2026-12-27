@@ -1,9 +1,12 @@
 namespace sorty
 
-priv enum Action { Path(str), Scan, Toggle(u64), Apply, Undo }
+priv enum Action { Path(str), Exclude(str), Destination(str), Duplicates, Scan, Toggle(u64), Apply, Undo }
 
 priv struct Workspace {
     root: str = ""
+    reports: Vec<str> = []
+    exclude: str = ""
+    destination: str = ""
     rows: Vec<Move> = []
     history: Vec<Move> = []
     previous: str = ""
@@ -14,13 +17,20 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
     v.col("workspace", ui.Box { h: .Fill, gap: 14.0 }.with_pad_all(24.0)) { mut v =>
         v.label("Sorty   /   Organize")
         v.field("folder", "Folder", s.root, ui.FieldSpec {}, |move path| Action.Path(move path))
+        v.label("Exclude by filename substring     /     Optional destination folder for selected files")
+        v.row("rules", ui.Box { gap: 10.0 }) { mut v =>
+            v.field("exclude", "Exclude", s.exclude, ui.FieldSpec {}, |move text| Action.Exclude(move text))
+            v.field("destination", "Destination", s.destination, ui.FieldSpec {}, |move text| Action.Destination(move text))
+        }
         v.row("tools", ui.Box { gap: 10.0 }) { mut v =>
             v.button("scan", "Preview", .Scan)
+            v.button("duplicates", "Find duplicates", .Duplicates)
             if !s.rows.is_empty() { v.button("apply", "Apply selected", .Apply) }
             if !s.history.is_empty() { v.button("undo", "Undo moves", .Undo) }
         }
         v.label(s.status)
         v.scroll("plan", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+            for line in s.reports { v.label(line) }
             let i: u64 = 0
             for item in s.rows {
                 let name = item.name
@@ -41,12 +51,40 @@ priv fn desktop() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
 
 priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     match move msg {
+        .Exclude(text) => {
+            s.exclude = move text
+            s.rows = []
+            s.reports = []
+            s.status = "Run a new scan to use this exclusion."
+        }
+        .Destination(text) => {
+            s.destination = move text
+            s.rows = []
+            s.status = "Preview again to review the destination."
+        }
+        .Duplicates => {
+            s.rows = []
+            s.reports = []
+            if !s.root.starts_with("/") || s.root == "/" {
+                s.status = "Choose a folder using its absolute path."
+                return
+            }
+            s.reports = duplicates(s.root, s.exclude)?
+            let count = s.reports.len()
+            s.status = "$count exact matches. No files were moved."
+        }
         .Path(path) => {
+            s.reports = []
             s.root = move path
             s.rows = []
             s.status = "Preview to review suggested moves."
         }
         .Scan => {
+            s.reports = []
+            if !s.destination.is_empty() && !safe(s.destination) {
+                s.status = "Enter one visible folder name, without slashes."
+                return
+            }
             s.rows = []
             let root = s.root
             if !root.starts_with("/") || root == "/" {
@@ -55,7 +93,8 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             }
             for entry in std.sys.Fs.list(root)? {
                 let name = entry.name
-                let group = category(name)
+                if !s.exclude.is_empty() && name.contains(s.exclude) { continue }
+                let group = if s.destination.is_empty() { category(name) } else { s.destination.clone() }
                 if entry.kind != .File || entry.hidden || !safe(name) || group.is_empty() { continue }
                 let dir = "$root/$group"
                 if std.sys.Fs.exists(dir)? && (std.sys.Fs.stat(dir)?.kind != .Dir || std.sys.Fs.exists("$dir/$name")?) { continue }

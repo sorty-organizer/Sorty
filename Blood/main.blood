@@ -92,7 +92,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
 
 priv fn cli() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let args = std.os.args()
-    if args.len() == 4 && args[0] == "undo" {
+    if args.len() == 2 && args[0] == "duplicates" {
+        for line in duplicates(args[1], "")? { std.sys.Stdio.write_out("$line\n")? }
+    } else if args.len() == 4 && args[0] == "undo" {
         let _ = transfer(args[1], Move { name: args[2].clone(), group: category(args[2]), id: args[3].clone() }, "undo")?
     } else if args.len() == 2 && (args[0] == "preview" || args[0] == "apply") {
         for entry in std.sys.Fs.list(args[1])? {
@@ -102,7 +104,7 @@ priv fn cli() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.I
             }
         }
     } else {
-        std.sys.Stdio.write_out("sorty preview|apply FOLDER  or  sorty undo FOLDER NAME RECEIPT\n")?
+        std.sys.Stdio.write_out("sorty preview|apply|duplicates FOLDER  or  sorty undo FOLDER NAME RECEIPT\n")?
     }
 }
 

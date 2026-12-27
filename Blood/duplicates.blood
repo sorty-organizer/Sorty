@@ -1,0 +1,54 @@
+namespace sorty
+
+priv fn identical(a: str, b: str, size: u64) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let left = std.sys.Fs.open(a, .ReadNonBlockNoFollow)?
+    defer std.sys.Fs.close_quiet(move left)
+    let right = std.sys.Fs.open(b, .ReadNonBlockNoFollow)?
+    defer std.sys.Fs.close_quiet(move right)
+    let x = std.sys.Fs.stat_fd(left)?
+    let y = std.sys.Fs.stat_fd(right)?
+    if x.kind != .File || y.kind != .File || x.len != size || y.len != size { return false }
+    if x.dev == y.dev && x.inode == y.inode && x.inode_hi == y.inode_hi { return false }
+    let first = std.bytes.Bytes.new()
+    let second = std.bytes.Bytes.new()
+    let offset: u64 = 0
+    while offset < size {
+        first.clear()
+        second.clear()
+        let count = std.sys.Fs.read_at(left, offset, 65536, mut first)?
+        if count == 0 || std.sys.Fs.read_at(right, offset, count, mut second)? != count { return false }
+        let i: u64 = 0
+        while i < count {
+            if first.byte(i) != second.byte(i) { return false }
+            i += 1
+        }
+        offset += count
+    }
+    std.sys.Fs.stat_fd(left)? == x && std.sys.Fs.stat_fd(right)? == y
+}
+
+priv fn duplicates(root: str, exclude: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let results: Vec<str> = []
+    let groups: Map<u64, Vec<str>> = Map.new()
+    for entry in std.sys.Fs.list(root)? {
+        if entry.kind != .File || entry.hidden || !safe(entry.name) { continue }
+        let name = entry.name
+        if !exclude.is_empty() && name.contains(exclude) { continue }
+        let path = "$root/$name"
+        let size = std.sys.Fs.stat(path)?.len
+        let candidates = groups.get_cloned(size) ?? []
+
+        let found = for other in candidates {
+            if identical("$root/$other", path, size)? {
+                results.push("$other  =  $name    ($size bytes)")
+                break true
+                break
+            }
+        }
+        if !found {
+            candidates.push(name.clone())
+            groups.insert(size, move candidates)
+        }
+    }
+    results
+}
