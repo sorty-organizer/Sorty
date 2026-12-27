@@ -1,8 +1,9 @@
 namespace sorty
 
-priv enum Action { Path(str), Watch, Poll(u64), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Rename(u64, str), Toggle(u64), Apply, Undo }
+priv enum Action { Path(str), Learn, Group(u64, str), Watch, Poll(u64), Prompt(str), Suggest, Exclude(str), Destination(str), Duplicates, History, Scan, Rename(u64, str), Toggle(u64), Apply, Undo }
 
 priv struct Workspace {
+    learn: bool = false
     watching: bool = false
     generation: u64 = 0
     snapshot: Vec<str> = []
@@ -18,7 +19,11 @@ priv struct Workspace {
 
 priv fn draw(s: Workspace, mut v: ui.View<Action>) {
     v.col("workspace", ui.Box { h: .Fill, gap: 14.0 }.with_pad_all(24.0)) { mut v =>
-        v.label("Sorty   /   Organize")
+        v.row("header", ui.Box { gap: 16.0 }) { mut v =>
+            v.label("Sorty   /   Organize")
+            let learning = if s.learn { "Learn from history: on" } else { "Learn from history: off" }
+            v.button("learn", learning, .Learn)
+        }
         v.field("folder", "Folder", s.root, ui.FieldSpec {}, |move path| Action.Path(move path))
         v.label("Exclude by filename substring     /     Optional destination folder for selected files")
         v.row("rules", ui.Box { gap: 10.0 }) { mut v =>
@@ -51,7 +56,8 @@ priv fn draw(s: Workspace, mut v: ui.View<Action>) {
                 let label = if item.selected { "Include" } else { "Skip" }
                 let index = i
                 v.row("row$i", ui.Box { gap: 8.0 }) { mut v =>
-                    v.button("include", "$label    $name    →    $group", .Toggle(index))
+                    v.button("include", "$label    $name    →", .Toggle(index))
+                    v.field("group", "Folder", group, ui.FieldSpec {}, |move text| Action.Group(index, move text))
                     v.field("rename", "Keep original name", item.target, ui.FieldSpec {}, |move text| Action.Rename(index, move text))
                 }
                 i += 1
@@ -153,10 +159,13 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
                 s.status = "Choose a folder using its absolute path."
                 return
             }
+            let learned: Map<str, str> = if s.learn { preferences(read_history(root)?) } else { Map.new() }
             for entry in std.sys.Fs.list(root)? {
                 let name = entry.name
                 if !s.exclude.is_empty() && name.contains(s.exclude) { continue }
-                let group = if s.destination.is_empty() { category(name) } else { s.destination.clone() }
+                let kind = category(name)
+                let prior = learned.get_cloned(kind) ?? ""
+                let group = if !s.destination.is_empty() { s.destination.clone() } else if !prior.is_empty() { prior } else { kind }
                 if entry.kind != .File || entry.hidden || !safe(name) || group.is_empty() { continue }
                 let dir = "$root/$group"
                 if std.sys.Fs.exists(dir)? && (std.sys.Fs.stat(dir)?.kind != .Dir || std.sys.Fs.exists("$dir/$name")?) { continue }
@@ -164,6 +173,14 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
             }
             let count = s.rows.len()
             s.status = "$count suggestions. Click a file to include or skip it."
+        }
+        .Learn => {
+            s.learn = !s.learn
+            s.rows = []
+            s.status = "Preview again to use the updated learning preference."
+        }
+        .Group(i, text) => {
+            if i < s.rows.len() { s.rows[i].group = move text }
         }
         .Rename(i, text) => {
             if i < s.rows.len() { s.rows[i].target = move text }
@@ -173,6 +190,10 @@ priv fn respond(mut s: Workspace, move msg: Action) needs { std.sys.Fs, std.sys.
         }
         .Apply => {
             for item in s.rows {
+                if item.selected && (!safe(item.group) || item.group.len() > 255) {
+                    s.status = "Use one visible folder name per file."
+                    return
+                }
                 if item.selected && !item.target.is_empty() && (!safe(item.target) || item.target.len() > 255) {
                     s.status = "Use visible filenames without slashes, up to 255 bytes."
                     return
