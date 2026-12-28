@@ -30,7 +30,7 @@ env:
 jobs:
   build-and-deploy:
     runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    timeout-minutes: 5
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -38,7 +38,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          # Keep full commit history for sentry-cli set-commits while skipping blobs outside
+          # these paths (actions/checkout automatically sets --filter=blob:none).
+          # Assets/Screenshots is required by symlinks in website/public/.
           fetch-depth: 0
+          sparse-checkout: |
+            website
+            Assets/Screenshots
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
