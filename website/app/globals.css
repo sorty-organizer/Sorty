@@ -763,10 +763,10 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .masthead > a:hover img { transform: rotate(-9deg) scale(1.1) }
 .masthead nav a:not(.btn-download) svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
-.masthead nav a:first-child:hover svg { transform: rotate(6deg) }
-.masthead nav a:first-child:hover svg path:last-child { transform: translateX(1px) rotate(-9deg) }
-.masthead nav a:nth-child(2):hover svg { transform: rotate(-5deg) }
-.masthead nav a:nth-child(2):hover svg path { transform: translateY(-1px) }
+.masthead nav a[data-page=faq]:hover svg { transform: rotate(6deg) }
+.masthead nav a[data-page=faq]:hover svg path:last-child { transform: translateX(1px) rotate(-9deg) }
+.masthead nav a[data-page=changelog]:hover svg { transform: rotate(-5deg) }
+.masthead nav a[data-page=changelog]:hover svg path { transform: translateY(-1px) }
 .mac-download {
   --shift: calc(1.14em + 10px);
   position: relative;

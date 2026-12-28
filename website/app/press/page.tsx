@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
-import Link from 'next/link'
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -373,12 +372,12 @@ export default function PressPage() {
               </div>
               <p className="mt-6 text-xs text-muted-foreground">
                 When publishing, please credit “Sorty” and link to{' '}
-                <Link
+                <a
                   href={sitePath('/')}
                   className="underline underline-offset-4 hover:text-foreground"
                 >
                   the official website
-                </Link>
+                </a>
                 .
               </p>
             </section>

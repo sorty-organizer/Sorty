@@ -1,5 +1,4 @@
 import Image from 'next/image'
-import Link from 'next/link'
 import {
   ArrowRight,
   Check,
@@ -376,13 +375,13 @@ export function ComparisonPage() {
               <Download className="size-4" />
               Download for Mac
             </a>
-            <Link
-              href="/#how-it-works"
+            <a
+              href={sitePath('/#how-it-works')}
               className="group inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card/25 px-6 py-3 text-sm font-medium transition-[transform,background-color,border-color] duration-300 hover:-translate-y-0.5 hover:border-primary/45 hover:bg-secondary/70"
             >
               See the workflow
               <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
-            </Link>
+            </a>
           </div>
         </Reveal>
       </section>

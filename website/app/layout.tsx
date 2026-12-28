@@ -13,6 +13,7 @@ import { RevealObserver } from '@/components/reveal-observer'
 import { AnalyticsProvider } from '@/components/analytics-provider'
 import { WebMCPTools } from '@/components/webmcp-tools'
 import './globals.css'
+import './navigation.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

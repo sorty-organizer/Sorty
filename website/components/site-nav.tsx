@@ -1,7 +1,7 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { SortyLogo } from '@/components/sorty-logo'
 import { MacDownload } from '@/components/mac-download'
 import { sitePath } from '@/lib/site-paths'
@@ -26,6 +26,7 @@ function ChangelogIcon() {
 }
 
 export function SiteNav() {
+  const pathname = usePathname().replace(/\/$/, '')
   const [pinned, setPinned] = useState(false)
   useEffect(() => {
     const update = () => setPinned(window.scrollY > 12)
@@ -36,16 +37,16 @@ export function SiteNav() {
 
   return (
     <header className="masthead" data-pinned={pinned}>
-      <Link href="/" className="flex items-start gap-2" data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
+      <a href={sitePath('/')} className="flex items-start gap-2" data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
         <SortyLogo />
         <span className="version">v{CURRENT_VERSION}</span>
-      </Link>
+      </a>
       <nav aria-label="Main">
         {[
-          { label: 'FAQs', href: '/#faq', Icon: QuestionsIcon },
-          { label: 'Changelog', href: '/changelog/', Icon: ChangelogIcon },
-        ].map(({ label, href, Icon }) => (
-          <a key={href} href={sitePath(href)} data-analytics-action="navigation_opened" data-analytics-component="text_link" data-analytics-location="navigation" data-analytics-target={label}>
+          { label: 'FAQs', href: '/faqs/', name: 'faq', Icon: QuestionsIcon },
+          { label: 'Changelog', href: '/changelog/', name: 'changelog', Icon: ChangelogIcon },
+        ].filter(({ href }) => href !== pathname + '/').map(({ label, href, name, Icon }) => (
+          <a key={href} data-page={name} href={sitePath(href)} data-analytics-action="navigation_opened" data-analytics-component="text_link" data-analytics-location="navigation" data-analytics-target={label}>
             <Icon />{label}
           </a>
         ))}

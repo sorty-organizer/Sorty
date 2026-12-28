@@ -24,7 +24,7 @@ const COLUMNS = [
       { label: 'Ask your AI', href: sitePath('/#ask-ai') },
       { label: 'Changelog', href: sitePath('/changelog/') },
       { label: 'Press kit', href: sitePath('/press/') },
-      { label: 'FAQ', href: sitePath('/#faq') },
+      { label: 'FAQ', href: sitePath('/faqs/') },
     ],
   },
   {

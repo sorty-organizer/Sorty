@@ -54,10 +54,10 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
   )
 }
 
-export function Faq() {
+export function Faq({ showTitle = true }: { showTitle?: boolean } = {}) {
   return (
     <section>
-      <h2 className="mb-4 text-3xl font-bold">FAQs</h2>
+      {showTitle && <h2 className="mb-4 text-3xl font-bold">FAQs</h2>}
       {FAQS.map(item => (
         <FaqItem key={item.id} {...item} />
       ))}

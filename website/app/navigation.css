@@ -1,0 +1,60 @@
+/* The static export uses normal document navigation. Keep hash links, file
+   downloads and outside destinations out of the page transition. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto }
+
+  :root {
+    --page-ease: cubic-bezier(.4, 0, .2, 1);
+    --nav-spring: cubic-bezier(.34, 1.2, .64, 1);
+  }
+
+  .masthead { view-transition-name: header }
+  .masthead [data-page=faq] { view-transition-name: faq-link }
+  .masthead [data-page=changelog] { view-transition-name: changelog-link }
+  .site-footer { view-transition-name: footer }
+
+  /* The persistent header has already made its first-load entrance. */
+  html:active-view-transition .masthead > a,
+  html:active-view-transition .masthead nav > a { animation-delay: -1s }
+
+  ::view-transition { background: var(--background); pointer-events: none }
+  ::view-transition-group(root) { animation: none }
+  ::view-transition-old(root) { animation: page-out .3s var(--page-ease) both }
+  ::view-transition-new(root) { animation: page-in .3s var(--page-ease) .3s both }
+  ::view-transition-group(header) { z-index: 2 }
+  ::view-transition-group(faq-link), ::view-transition-group(changelog-link) {
+    z-index: 3;
+    animation-duration: .4s;
+    animation-delay: .3s;
+    animation-timing-function: var(--nav-spring);
+    animation-fill-mode: both;
+  }
+  ::view-transition-old(faq-link):only-child,
+  ::view-transition-old(changelog-link):only-child {
+    animation: link-out .3s var(--nav-spring) both;
+  }
+  ::view-transition-new(faq-link):only-child,
+  ::view-transition-new(changelog-link):only-child {
+    animation: link-in .5s var(--nav-spring) .6s both;
+  }
+
+  /* Keep the footer snapshots at their own document positions. */
+  ::view-transition-group(footer) {
+    animation-duration: .3s;
+    animation-timing-function: steps(1, end);
+    animation-fill-mode: both;
+  }
+  ::view-transition-old(footer) { animation: footer-out .3s var(--page-ease) both }
+  ::view-transition-new(footer) { animation: footer-in .5s var(--page-ease) 1.3s both }
+
+  .changelog-page > section:first-of-type :is(h1, p:first-child), .faq-page h1 { animation: title-in .5s ease .5s backwards }
+  .changelog-page h1 + p { animation: arrive .5s ease .7s backwards }
+  .changelog-page > section:nth-of-type(2), .faq-page section { animation: arrive .5s ease .9s backwards }
+}
+
+@keyframes page-out { to { opacity: 0; translate: 0 -.75rem } }
+@keyframes page-in { from { opacity: 0 } }
+@keyframes link-out { to { opacity: 0; scale: .75 } }
+@keyframes link-in { from { opacity: 0; scale: .9 } }
+@keyframes footer-out { to { opacity: 0; translate: 0 .75rem } }
+@keyframes footer-in { from { opacity: 0; translate: 0 1.25rem } }

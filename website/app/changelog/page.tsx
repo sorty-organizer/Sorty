@@ -442,7 +442,7 @@ function versionAnchor(version: string) {
 
 export default function ChangelogPage() {
   return (
-    <main className="relative min-h-screen overflow-x-clip">
+    <main className="changelog-page relative min-h-screen overflow-x-clip">
       <PageStructuredData
         name="Sorty changelog"
         description="Latest Sorty releases, improvements, and fixes."
@@ -454,7 +454,7 @@ export default function ChangelogPage() {
 
       <section className="relative isolate overflow-hidden px-4 pb-16 pt-12 sm:pb-24 sm:pt-20">
         <div className="mx-auto max-w-5xl">
-          <Reveal immediate animateOnEnter className="max-w-3xl">
+          <div className="max-w-3xl">
             <p className="text-sm font-medium text-primary">Changelog</p>
             <h1 className="mt-4 text-balance text-5xl font-semibold tracking-tight sm:text-6xl lg:text-7xl">
               What changed in <mark>Sorty</mark>
@@ -463,7 +463,7 @@ export default function ChangelogPage() {
               Follow Sorty&apos;s latest changes and browse the history of stable
               releases for the Mac folder organizer.
             </p>
-          </Reveal>
+          </div>
         </div>
       </section>
 

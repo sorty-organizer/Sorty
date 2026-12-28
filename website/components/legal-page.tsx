@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
+import { sitePath } from '@/lib/site-paths'
 import { ShieldCheck } from 'lucide-react'
 import { Reveal } from '@/components/reveal'
 import { SiteNav } from '@/components/site-nav'
@@ -41,9 +41,8 @@ export function LegalPage({
         />
         <div className="mx-auto max-w-3xl">
           <Reveal immediate animateOnEnter>
-            <Link
-              href="/"
-              scroll={false}
+            <a
+              href={sitePath('/')}
               className="soft-button"
               data-analytics-action="legal_navigation_opened"
               data-analytics-component="back_link"
@@ -51,7 +50,7 @@ export function LegalPage({
               data-analytics-target="home"
             >
               ← Back to Sorty
-            </Link>
+            </a>
             <h1 className="mt-6 text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
               {title}
             </h1>
