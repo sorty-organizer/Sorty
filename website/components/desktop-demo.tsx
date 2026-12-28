@@ -45,8 +45,50 @@ function Thumbnail({ file }: { file: Sample }) {
   return <span className={styles.paper} data-ext={file.name.split('.')[1]} />
 }
 
+function formatMenuClock(date: Date) {
+  return date.toLocaleString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  }).replaceAll(',', '')
+}
+
+function MenuClock() {
+  const [label, setLabel] = useState<string | null>(null)
+
+  useEffect(() => {
+    let timer: number | undefined
+
+    const clear = () => {
+      if (timer === undefined) return
+      window.clearTimeout(timer)
+      timer = undefined
+    }
+
+    const tick = () => {
+      clear()
+      if (document.hidden) return
+      const now = new Date()
+      setLabel(formatMenuClock(now))
+      const msUntilNextMinute = Math.max(50, (60 - now.getSeconds()) * 1000 - now.getMilliseconds())
+      timer = window.setTimeout(tick, msUntilNextMinute)
+    }
+
+    const handleVisibility = () => {
+      if (document.hidden) clear()
+      else tick()
+    }
+
+    tick()
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      clear()
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
+
+  return label
+}
+
 export function DesktopDemo() {
-  const [date, setDate] = useState<Date | null>(null)
   const [menu, setMenu] = useState<string>()
   const [app, setApp] = useState<DockItem>('Sorty')
   const [hidden, setHidden] = useState(false)
@@ -65,13 +107,6 @@ export function DesktopDemo() {
   const [position, setPosition] = useState({ x: 0, y: 0 })
   const drag = useRef<{ x: number; y: number } | null>(null)
   const frame = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const update = () => setDate(new Date())
-    update()
-    const timer = window.setInterval(update, 30000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   function open(target: DockItem, nextPanel: Panel = applied ? 'History' : 'Organize') {
     if (target !== app) setPosition({ x: 0, y: 0 })
@@ -221,7 +256,7 @@ export function DesktopDemo() {
           <i /><BatteryFull /><Wifi />
           <button aria-label="Find in Downloads" onClick={() => { navigate('Downloads'); setQuery('') }}><Search /></button>
           <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="6" rx="3"/><rect x="1" y="9" width="14" height="6" rx="3"/><g fill="#b6a3c4"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/></g></svg>
-          {date?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replaceAll(',', '')}
+          <MenuClock />
         </div>
         <div ref={frame} className={styles.window} data-sorty={!inFinder} data-collapsed={sidebarHidden} data-expanded={expanded} data-hidden={hidden}
           inert={hidden} style={{ translate: expanded ? '0' : `${position.x}px ${position.y}px` }}>
