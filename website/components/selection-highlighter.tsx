@@ -64,19 +64,6 @@ export function SelectionHighlighter() {
     let cancelled = false
     let loading = false
     let handle: { remove: () => void } | null = null
-    let idleId: number | null = null
-    let timeoutId: number | null = null
-
-    const cancelScheduled = () => {
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId)
-        idleId = null
-      }
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId)
-        timeoutId = null
-      }
-    }
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
@@ -91,7 +78,6 @@ export function SelectionHighlighter() {
     const load = () => {
       if (cancelled || loading) return
       loading = true
-      cancelScheduled()
       removeTriggers()
 
       void import('@highlighters/core')
@@ -110,16 +96,10 @@ export function SelectionHighlighter() {
     } else {
       document.addEventListener('pointerdown', onPointerDown, true)
       document.addEventListener('selectionchange', load)
-      if (typeof window.requestIdleCallback === 'function') {
-        idleId = window.requestIdleCallback(load, { timeout: 2000 })
-      } else {
-        timeoutId = window.setTimeout(load, 1000)
-      }
     }
 
     return () => {
       cancelled = true
-      cancelScheduled()
       removeTriggers()
       handle?.remove()
       handle = null
