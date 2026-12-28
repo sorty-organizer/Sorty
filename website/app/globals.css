@@ -650,6 +650,7 @@ mark, .highlight-pill {
 .footer-icon:is(:hover,:focus-visible) { color: var(--foreground); background: #40281d18 }
 .footer-icon:active { transform: scale(.94) }
 .footer-icon svg { transition: transform .32s cubic-bezier(.2,.8,.3,1.6), fill .25s, color .25s }
+.footer-icon .lucide-heart { fill: transparent }
 .footer-icon:is(:hover,:focus-visible) .lucide-heart { fill: var(--accent); color: var(--primary); transform: scale(1.16) }
 .footer-icon:is(:hover,:focus-visible) svg { transform: rotate(-8deg) scale(1.1) }
 .footer-icon:is(:hover,:focus-visible) .lucide-ellipsis { transform: rotate(90deg) }
@@ -685,8 +686,8 @@ mark, .highlight-pill {
 }
 .footer-links:popover-open { animation: settle .22s ease-out }
 .footer-links::backdrop { background: #38282022 }
-.footer-links :is(a,button) { color: var(--muted-foreground) }
-.footer-links :is(a,button):hover { color: var(--primary) }
+.footer-links :is(a,button) { color: var(--muted-foreground); transition: color .2s ease }
+.footer-links :is(a,button):is(:hover, :focus-visible) { color: var(--primary) }
 .footer-wordmark {
   pointer-events: none;
   user-select: none;
@@ -708,13 +709,13 @@ mark, .highlight-pill {
 html { scroll-padding-top: 118px }
 html:has(dialog[open]) { overflow: hidden }
 .masthead[data-pinned=true] { box-shadow: 0 1px #3828200a, 0 10px 32px #3828200d }
-.masthead > a img, .masthead nav a:not(.btn-download) svg, .soft-button svg {
+.masthead > a img, .masthead nav a:not(.btn-download) svg, .intro .soft-button svg {
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
 }
-.masthead > a:hover img { transform: rotate(-9deg) scale(1.1) }
+.masthead > a:is(:hover, :focus-visible) img { transform: rotate(-9deg) scale(1.1) }
 .masthead nav a[data-page=faq] svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
-.masthead nav a[data-page=faq]:hover svg { transform: rotate(6deg) }
-.masthead nav a[data-page=faq]:hover svg path:last-child { transform: translateX(1px) rotate(-9deg) }
+.masthead nav a[data-page=faq]:is(:hover, :focus-visible) svg { transform: rotate(6deg) }
+.masthead nav a[data-page=faq]:is(:hover, :focus-visible) svg path:last-child { transform: translateX(1px) rotate(-9deg) }
 @media (prefers-reduced-motion: no-preference) {
   .changelog-icon g path { transition: transform .3s ease, opacity .3s ease }
   .changelog-icon g path:last-child { transition: opacity .15s, stroke-dashoffset .5s ease }
@@ -780,7 +781,7 @@ html:has(dialog[open]) { overflow: hidden }
   }
   .mac-download:hover span { transform: translateX(calc(-1 * var(--shift))) }
   .mac-download:hover > svg:last-child { transform: none; opacity: 1; filter: none }
-  .intro .soft-button:hover svg { transform: rotate(-10deg) }
+  .intro .soft-button:is(:hover, :focus-visible) svg { transform: rotate(-10deg) }
 }
 @media (max-width: 540px) {
   .mac-download { --shift: calc(1.14em + 6px) }

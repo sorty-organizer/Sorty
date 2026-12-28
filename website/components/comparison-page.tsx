@@ -167,7 +167,7 @@ export function ComparisonPage() {
                   <a href={product.url} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-3 text-2xl font-bold hover:text-primary">
                     <Image src={sitePath(product.logo)} alt="" width={40} height={40} />
                     {product.name}
-                    <ExternalLink aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <ExternalLink aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-focus-visible:translate-x-0.5 motion-safe:group-focus-visible:-translate-y-0.5" />
                   </a>
                 </h3>
                 <p className="mt-2 text-xl leading-7 text-muted-foreground">{body}</p>
@@ -188,7 +188,7 @@ export function ComparisonPage() {
             <MacDownload location="compare" />
             <a href={sitePath('/#how-it-works')} className="group soft-button">
               See the workflow
-              <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
+              <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1" />
             </a>
           </div>
         </Reveal>

@@ -259,6 +259,7 @@
 .tooltip {
   position: absolute;
   bottom: 151%;
+  transition: opacity .13s ease, visibility 0s .13s;
   visibility: hidden;
   opacity: 0;
   padding: .34em .73em;
@@ -273,9 +274,9 @@
 @media (hover: hover) and (min-width: 601px) and (prefers-reduced-motion: no-preference) {
   .dock button:hover { width: 8.2em }
   .dock button:hover .icon { transform: scale(1.34) }
-  .dock button:hover .tooltip { opacity: 1; visibility: visible; transition: opacity .13s .12s }
+  .dock button:hover .tooltip { opacity: 1; visibility: visible; transition-delay: .12s, 0s }
 }
-.dock button:focus-visible .tooltip { opacity: 1; visibility: visible }
+.dock button:focus-visible .tooltip { opacity: 1; visibility: visible; transition-delay: 0s }
 .hint { gap: 6px; margin: 24px auto 0; font-size: 14px; font-weight: 600; color: var(--muted-foreground); transition: color .2s }
 .hint:hover { color: var(--primary) }
 .hint svg:last-child { transition: transform .25s }
