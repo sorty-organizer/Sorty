@@ -7,6 +7,7 @@ const apps = [
   { name: 'Finder', icon: '/macos-finder-40.webp' },
   { name: 'Sorty', icon: '/sorty-icon-288.webp' },
 ] as const
+const sortyIconSrcSet = `${sitePath('/sorty-icon-128.webp')} 128w, ${sitePath('/sorty-icon-288.webp')} 288w`
 export type DockItem = typeof apps[number]['name']
 
 export function DemoDock({ active, onOpen }: {
@@ -25,7 +26,22 @@ export function DemoDock({ active, onOpen }: {
           onOpen(name)
         }}>
           <span className={styles.icon}>
-            <Image src={sitePath(icon)} width={96} height={96} alt="" draggable={false} />
+            {name === 'Sorty' ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={sitePath(icon)}
+                srcSet={sortyIconSrcSet}
+                sizes="(max-width: 600px) 10.2vw, 62px"
+                width={96}
+                height={96}
+                alt=""
+                draggable={false}
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <Image src={sitePath(icon)} width={96} height={96} alt="" draggable={false} />
+            )}
           </span>
           <span className={styles.tooltip} aria-hidden="true">{name}</span>
         </button>
