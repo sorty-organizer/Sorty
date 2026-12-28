@@ -4,9 +4,10 @@ Next.js marketing site for Sorty.
 
 ## Dependency security
 
-Keep security overrides in `package.json` and `pnpm-lock.yaml` synchronized.
-Preserve all `patchedDependencies` entries when updating dependencies, then
-regenerate the lockfile with `pnpm install --lockfile-only --ignore-scripts`.
+Keep security overrides and `patchedDependencies` in `pnpm-workspace.yaml` and
+`pnpm-lock.yaml` synchronized. Preserve all patch entries when updating
+dependencies, then regenerate the lockfile with
+`pnpm install --lockfile-only --ignore-scripts`.
 The GitHub Pages workflow validates and deploys website dependency updates.
 
 Keep shadcn on a release that supports Zod 4 while the Zod security override
