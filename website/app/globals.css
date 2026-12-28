@@ -539,7 +539,11 @@ button, summary { cursor: pointer }
   justify-content: space-between;
   padding: 28px 2.5%;
   margin: auto;
-  max-width: 1700px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--background);
+  transition: box-shadow .3s;
 }
 .version {
   border: 1px solid var(--border);
@@ -552,7 +556,7 @@ button, summary { cursor: pointer }
 .masthead nav { gap: clamp(20px, 3.4vw, 54px) }
 .masthead nav a, .soft-button, .btn-download {
   gap: 10px;
-  font-weight: 680;
+  font-weight: 700;
   font-size: 17px;
   letter-spacing: -.025em;
   transition: background .2s, transform .2s, box-shadow .2s, color .2s;
@@ -561,9 +565,9 @@ button, summary { cursor: pointer }
 .btn-download, .soft-button {
   width: fit-content;
   justify-content: center;
-  border-radius: 15px;
+  border-radius: 16px;
   padding: 0 23px;
-  height: 58px;
+  height: 60px;
 }
 .btn-download, .sort-action {
   color: var(--background);
@@ -591,9 +595,9 @@ button, summary { cursor: pointer }
   margin: clamp(54px, 6vw, 105px) auto clamp(54px, 5.6vw, 86px);
 }
 .intro h1, .display-title {
-  font-weight: 710;
-  font-size: min(7.55vw, 106px);
-  letter-spacing: -.044em;
+  font-weight: 700;
+  font-size: min(7.4vw, 96px);
+  letter-spacing: -.038em;
   line-height: 1.02;
 }
 mark, .highlight-pill {
@@ -759,7 +763,7 @@ mark, .highlight-pill {
   .masthead .btn-download { display: none }
   .masthead nav a { font-size: 14px; gap: 6px }
   .intro { width: 89% }
-  .intro h1 { font-size: 10.3vw }
+  .intro h1 { font-size: 9.9vw }
   .desktop { width: 94%; padding: 3% }
   .finder { width: 92%; margin: 7cqw auto 5cqw }
   .file-grid { grid-auto-rows: 13cqw; min-height: 42cqw; font-size: 1.7cqw }
@@ -767,13 +771,13 @@ mark, .highlight-pill {
   .toolbar, .finder aside, .menu-bar { font-size: 2cqw }
   .toolbar, .traffic { height: 8cqw }
   .actions { gap: 12px }
-  .actions a { font-size: 15px; height: 50px; padding: 0 16px; border-radius: 13px }
+  .actions > a { font-size: 15px; height: 50px; padding: 0 16px; border-radius: 13px }
 }
 @media (max-width: 540px) {
   .masthead nav svg, .finder aside, .menu-bar span { display: none }
   .masthead nav { gap: 15px }
   .version { font-size: 9px; padding: 1px 3px }
-  .actions a { font-size: 13px; padding: 0 12px; gap: 6px; height: 46px }
+  .actions > a { font-size: 13px; padding: 0 12px; gap: 6px; height: 46px }
   .soft-button span { margin-left: 0; font-size: 10px; padding: 3px 5px }
   .soft-button svg { width: 16px }
   .intro { margin: 49px auto 42px }
@@ -862,4 +866,67 @@ mark, .highlight-pill {
   .privacy-block br { display: none }
   .privacy-block mark { margin-left: .2em }
   .closing h2 { text-wrap: balance }
+}
+
+html { scroll-padding-top: 118px }
+.masthead[data-pinned=true] { box-shadow: 0 1px #3828200a, 0 10px 32px #3828200d }
+.masthead > a img, .masthead nav svg, .actions svg {
+  transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
+}
+.masthead > a:hover img { transform: rotate(-9deg) scale(1.1) }
+.masthead nav a:hover svg, .actions a:hover svg { transform: translateY(-1px) scale(1.1) }
+.masthead nav a:not(.btn-download) {
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border-radius: 16px;
+}
+.masthead nav a:not(.btn-download):hover { background: #40281d0b }
+.masthead, .intro { font-family: system-ui, sans-serif }
+.headline { display: block }
+.intro h1 { line-height: 1.06 }
+.headline mark { background-repeat: no-repeat }
+.mentions, .mentions a { display: flex; align-items: center }
+.mentions { gap: 26px; margin-left: 8px }
+.mentions a {
+  gap: 8px;
+  color: #796b65;
+  font-size: 13px;
+  line-height: 1.15;
+  font-weight: 650;
+  transition: color .2s, transform .2s;
+}
+.mentions a:hover { color: var(--foreground); transform: translateY(-2px) }
+.mentions svg { width: 26px; fill: currentColor }
+.mentions strong { display: block; font-size: 16px; margin-top: 3px; letter-spacing: -.04em }
+@media (prefers-reduced-motion: no-preference) {
+  .masthead > a, .masthead nav > a, .headline, .intro .actions > * {
+    animation: arrive .61s cubic-bezier(.2,.8,.2,1) backwards;
+  }
+  .masthead nav > a:nth-child(1) { animation-delay: 55ms }
+  .masthead nav > a:nth-child(2) { animation-delay: 95ms }
+  .masthead nav > a:nth-child(3) { animation-delay: 135ms }
+  .headline { animation-delay: .12s }
+  .headline + .headline { animation-delay: .21s }
+  .headline .folder { animation: file-in .75s .34s cubic-bezier(.2,.85,.2,1.25) backwards }
+  .headline mark { animation: underline .48s .57s cubic-bezier(.2,.7,.25,1) backwards }
+  .intro .actions > :first-child { animation-delay: .31s }
+  .intro .actions > :nth-child(2) { animation-delay: .37s }
+  .intro .actions > .mentions { animation-delay: .43s }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(18px); filter: blur(5px) } }
+@keyframes file-in { from { opacity: 0; transform: translateY(-28%) rotate(14deg) scale(.65) } }
+@keyframes underline { from { background-size: 0 100% } to { background-size: 100% 100% } }
+@media (min-width: 801px) {
+  .masthead nav a, .intro .actions > a { font-size: 18px; letter-spacing: -.015em }
+}
+@media (max-width: 1230px) {
+  .intro .actions { flex-wrap: wrap; row-gap: 26px }
+  .mentions { margin-left: 0 }
+}
+@media (max-width: 800px) {
+  .mentions { gap: 20px }
+  .mentions a { font-size: 11px }
+  .mentions strong { font-size: 14px }
+  .mentions svg { width: 21px }
+  html { scroll-padding-top: 88px }
 }

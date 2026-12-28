@@ -7,8 +7,10 @@ export function Hero() {
   return (
     <section>
       <div className="intro">
-        <h1>Your <span className="folder" aria-hidden="true"><i /></span> files,<br />
-          <mark>finally</mark> organized.</h1>
+        <h1><span className="headline">Your <span className="folder" aria-hidden="true"><i /></span> files,</span>
+          <span className="headline">
+          <mark>finally</mark> organized.</span>
+        </h1>
         <div className="actions">
           <MacDownload location="hero" />
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="soft-button"
@@ -16,6 +18,22 @@ export function Hero() {
             data-analytics-location="hero" data-analytics-target="github_star">
             <GithubIcon width={21} /> GitHub <span>Free</span>
           </a>
+          <div className="mentions">
+            <a href="https://openmacapps.com/apps/sorty/" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 26" aria-hidden="true">
+                <rect x="1.5" y="2" width="21" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="2.5" />
+                <path d="M2 15h20v4H2zM7 23h10l1 2H6z" />
+                <path d="M7 9h.2m6 0h.2m-5 2.5q3 2.2 6 0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              <span>Reviewed by<strong>OpenMacApps</strong></span>
+            </a>
+            <a href="https://alternativeto.net/software/sorty/about/" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 28 26" aria-hidden="true">
+                <path d="M2 2h17l6 6-6 6v-4H2zm24 22H9l-6-6 6-6v4h17z" />
+              </svg>
+              <span>Listed on<strong>AlternativeTo</strong></span>
+            </a>
+          </div>
         </div>
       </div>
       <DesktopDemo />
