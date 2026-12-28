@@ -11,8 +11,11 @@ const features = [
     id: 'sorting', first: 'Smart', second: 'folders',
     detail: 'Right-click a folder in Finder and tell Sorty how you want it organized. Try “Group my receipts by month.”',
     icon: <>
-      <path d="M5 23V12q0-4 5-4h14l7 7h22q5 0 5 5v5" />
-      <path className={styles.sheet} d="M15 29V19h31v10" />
+      <path d="M5 36V12q0-4 5-4h14l7 7h22q5 0 5 5v16" />
+      <g className={styles.sheet}>
+        <rect x="14" y="19" width="34" height="28" rx="3" fill="var(--background)" />
+        <path d="M21 26h15" strokeWidth="3" />
+      </g>
       <path className={styles.cover} fill="var(--background)" d="M4 29q0-4 4-4h48q4 0 4 4l-3 21q-.5 5-6 5H13q-5 0-6-5Z" />
     </>,
   },
@@ -21,8 +24,11 @@ const features = [
     detail: 'Review suggested names and destinations side by side. Edit the plan before Sorty moves a single file.',
     image: 'apply', alt: 'Sorty showing a proposed folder tree and file moves.',
     icon: <>
-      <path className={styles.eye} d="M3 32Q14 12 32 12T61 32Q50 52 32 52T3 32Z" />
-      <circle className={styles.pupil} cx="32" cy="32" r="10" fill="currentColor" stroke="none" />
+      <path d="M3 32Q14 12 32 12T61 32Q50 52 32 52T3 32Z" />
+      <g className={styles.pupil} stroke="none">
+        <circle cx="32" cy="32" r="10" fill="currentColor" />
+        <circle cx="35" cy="29" r="2.5" fill="var(--background)" />
+      </g>
     </>,
   },
   {
@@ -42,7 +48,8 @@ const features = [
     detail: 'Open History, choose a previous sort and undo its moves and renames. The files must still be available to restore them.',
     icon: <>
       <path d="M7 23A26 26 0 1 1 8 43M6 10v14h14" />
-      <path className={styles.hand} d="M32 16v16l10 6" />
+      <path className={styles.minute} d="M32 32V16" />
+      <path className={styles.hour} d="M32 32l10 6" />
     </>,
   },
   {
@@ -51,7 +58,8 @@ const features = [
     image: 'health', alt: 'Workspace Health with folder activity and automation status.',
     icon: <>
       <g className={styles.bell}>
-        <path d="M34 9Q14 7 14 30q0 9-6 14-3 4 2 4h44q5 0 2-4-6-5-6-14v-5M24 49a8 8 0 0 0 16 0" />
+        <path d="M34 9Q14 7 14 30q0 9-6 14-3 4 2 4h44q5 0 2-4-6-5-6-14v-5" />
+        <path className={styles.clapper} d="M24 49a8 8 0 0 0 16 0" />
       </g>
       <circle className={styles.dot} cx="50" cy="12" r="9" fill="currentColor" stroke="none" />
     </>,
@@ -70,15 +78,24 @@ const features = [
   {
     id: 'privacy', first: 'Local', second: 'processing',
     icon: <>
-      <path className={styles.shackle} d="M19 28V18a13 13 0 1 1 26 0v10" />
+      <path d="M19 28V18a13 13 0 1 1 26 0v10" />
       <rect x="10" y="26" width="44" height="32" rx="7" fill="var(--background)" />
-      <path d="M32 40v6" strokeWidth="6" />
+      <path className={styles.keyhole} d="M32 40v6" strokeWidth="6" />
+      <path className={styles.check} pathLength="1" d="m24 42 6 6 11-12" />
     </>,
   },
   {
     id: 'native', first: 'Native', second: 'Mac app',
     detail: 'Sorty is built with SwiftUI for macOS 15 or later. It works on Apple silicon and Intel Macs, with shortcuts in Finder and the menu bar.',
-    icon: <path className={styles.bolt} d="M38 3 12 36h17l-4 25 27-35H34Z" fill="currentColor" strokeWidth="3" />,
+    icon: <>
+      <defs>
+        <clipPath id="native-bolt"><path d="M38 3 12 36h17l-4 25 27-35H34Z" /></clipPath>
+      </defs>
+      <path d="M38 3 12 36h17l-4 25 27-35H34Z" fill="currentColor" strokeWidth="3" />
+      <g clipPath="url(#native-bolt)">
+        <path className={styles.glint} d="M8 -3 56 -21" stroke="var(--background)" strokeWidth="11" />
+      </g>
+    </>,
   },
 ]
 

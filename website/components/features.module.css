@@ -23,8 +23,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 .feature > svg:first-child { width: 2.4em; height: 2.4em; margin-bottom: .65em; overflow: visible }
-.feature h2 { transition: transform .2s }
-.feature:active h2 { transform: scale(.96) }
 .feature .loop {
   position: absolute;
   width: 5.1em;
@@ -35,37 +33,46 @@
   stroke-linecap: round;
   overflow: visible;
 }
-.loop path { stroke-dasharray: 1; stroke-dashoffset: 0 }
-.feature :is(path, g, circle, rect) {
-  transition: transform .38s cubic-bezier(.18,.84,.32,1.28);
-  transform-origin: center;
+.check { stroke-dasharray: 1; stroke-dashoffset: 1 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .feature {
+    --ease: cubic-bezier(.22,.72,.25,1);
+    --duration: 280ms;
+  }
+  .feature:is(:hover,:focus-visible,:active) { --duration: 390ms }
+  .feature :is(.sheet,.cover,.pupil,.back,.front,.minute,.hour,.bell,.clapper,.dot,.slider,.glint) {
+    transform-origin: 32px 32px;
+    transition: transform var(--duration) var(--ease);
+  }
+  .feature .cover { transform-origin: 32px 55px }
+  .feature .minute { transition-duration: 460ms }
+  .feature .bell { transform-origin: 32px 8px }
+  .feature .clapper { transform-origin: 32px 48px; transition-delay: 65ms }
+  .feature .dot { transform-origin: 50px 12px }
+  .feature .slider:last-child { transition-delay: 60ms }
+  .feature .keyhole { transition: opacity .14s .16s }
+  .feature .check { transition: stroke-dashoffset .18s ease-in }
+  .feature .glint { transition: transform .46s cubic-bezier(.35,0,.2,1) }
+
+  .feature:is(:hover,:focus-visible,:active) {
+    .sheet { transform: translateY(-7px) rotate(-3deg) }
+    .cover { transform: scale(1.025,.87) }
+    .pupil { transform: translate(6px,-1px) }
+    .back { transform: translate(-4px,1px) rotate(-5deg) }
+    .front { transform: translate(4px,-1px) rotate(5deg) }
+    .minute { transform: rotate(-120deg) }
+    .hour { transform: rotate(-10deg) }
+    .bell { transform: rotate(9deg) }
+    .clapper { transform: rotate(-16deg) }
+    .dot { transform: translate(1px,-2px) scale(1.06) }
+    .slider { transform: translateX(-16px) }
+    .slider:last-child { transform: translateX(16px) }
+    .keyhole { opacity: 0; transition-delay: 0s }
+    .check { stroke-dashoffset: 0; transition: stroke-dashoffset .29s .11s var(--ease) }
+    .glint { transform: translateY(86px) }
+  }
 }
-.feature .cover { transform-origin: 32px 55px }
-.feature .hand { transition-duration: .6s }
-.feature .bell { transform-origin: 32px 8px }
-.feature .dot { transform-origin: 50px 12px }
-.feature .shackle { transform-origin: 19px 28px }
-.feature:is(:hover,:focus-visible,:active) .sheet { transform: translateY(-10px) rotate(-7deg) }
-.feature:is(:hover,:focus-visible,:active) .cover { transform: scale(1.06,.78) }
-.feature:is(:hover,:focus-visible,:active) .eye { animation: blink .52s ease }
-.feature:is(:hover,:focus-visible,:active) .pupil { animation: blink .52s ease; transform: translateX(7px) }
-.feature:is(:hover,:focus-visible,:active) .back { transform: translateX(-6px) rotate(-8deg) }
-.feature:is(:hover,:focus-visible,:active) .front { transform: translateX(6px) rotate(8deg) }
-.feature:is(:hover,:focus-visible,:active) .hand { transform: rotate(-270deg) }
-.feature:is(:hover,:focus-visible,:active) .bell { animation: ring .64s ease-in-out }
-.feature:is(:hover,:focus-visible,:active) .dot { transform: scale(1.2) translateY(-2px) }
-.feature:is(:hover,:focus-visible,:active) .slider { transform: translateX(-16px) }
-.feature:is(:hover,:focus-visible,:active) .slider:last-child { transform: translateX(16px); transition-delay: 55ms }
-.feature:is(:hover,:focus-visible,:active) .shackle { transform: translateY(-3px) rotate(-18deg) }
-.feature:is(:hover,:focus-visible,:active) .bolt { animation: flash .56s ease-out }
-.feature:is(:hover,:focus-visible,:active) .loop path { animation: draw .62s ease-out }
-@keyframes blink { 25% { scale: 1 .07 } 55% { scale: 1 1.08 } }
-@keyframes ring { 20% { transform: rotate(18deg) } 43% { transform: rotate(-13deg) } 65% { transform: rotate(8deg) } 84% { transform: rotate(-4deg) } }
-@keyframes flash {
-  30% { transform: translate(4px,-6px) scale(.83); opacity: .35 }
-  52% { transform: translate(-2px,3px) scale(1.14); color: #bb55ee }
-}
-@keyframes draw { from { stroke-dashoffset: 1 } }
 .dialog {
   position: fixed;
   inset: 0;
