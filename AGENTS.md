@@ -35,6 +35,14 @@
 - Liquid-glass UI must use `systemLiquidGlassBackground(...)` and `.systemLiquidGlassPopover(cornerRadius: 12)` only; never fake it with materials, blur, gradients, or clear-popover hacks.
 - Feature flags: `defaults write com.sorty.app <key> -bool true`; detailed guides live in `docs/agent-guides/`.
 
+## Motion preferences
+
+- Use the website’s **Download for Mac** button as the reference for polish (`website/components/mac-download.tsx` and `.download-content` in `website/app/globals.css`). In one 300 ms transition, the Apple mark narrows and blurs away, the label glides across in sharp focus, and the arrow comes into focus. Keep the button’s size fixed and let the motion reverse smoothly when the pointer leaves.
+- Choreograph entrances in reading order. A short spring can open a panel, followed by a small icon pop and closely staggered text or rows. Keep exits quicker. For expanding help, ease the height and gently bring the new content into focus. Keep existing text and artwork crisp.
+- Give icons motion that fits their meaning. Good examples include the hand-drawn install arrow, the Done checkmark, the OpenMacApps wink, the AlternativeTo arrow swap, and the Donate heart growing. Preserve these touches when simplifying surrounding UI.
+- Keep routine controls quiet. Let a disclosure icon grow on hover without shrinking on press. Animate a feature’s illustration while its title stays still. Avoid blanket icon tilts, bouncing buttons, and movement on every file or navigation link. Reserve coordinated effects like neighboring icons fanning out for deliberate comparisons.
+- Apply these preferences across pages and adapt them to native controls. Respect Reduce Motion, preserve clear feedback without animation, and keep keyboard focus and hit targets stable. For broad motion changes, offer a replayable, side-by-side review so the user can choose individual effects.
+
 ## Agent skill routing
 
 - Project-specific skills live in `.agents/skills/` (`sorty`, `sorty-release`, `test-audit`); shared Swift, writing, and Ponytail skills live globally in `~/.agents/skills/`.
