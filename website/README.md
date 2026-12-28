@@ -10,13 +10,13 @@ dependencies, then regenerate the lockfile with
 `pnpm install --lockfile-only --ignore-scripts`.
 The GitHub Pages workflow validates and deploys website dependency updates.
 
-Keep shadcn on a release that supports Zod 4 while the Zod security override
-is present. Its stylesheet is imported by `app/globals.css`; forcing Zod 4
-onto older shadcn releases breaks their declared dependency contract.
-
-The `deepmerge@4.3.1` patch rejects prototype-related keys in both merge inputs
-(source and distributed builds), mitigating [GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4)
-until an upstream fix is available. Keep it when regenerating the lockfile.
+`shadcn` and `tw-animate-css` were removed after dropping their unused imports
+from `app/globals.css`. Their removal also dropped the orphaned `deepmerge@4.3.1`
+transitive dependency and its `patches/deepmerge@4.3.1.patch` entry. If
+`shadcn` is ever re-added while the Zod 4 security override is present, use a
+release that supports Zod 4, and restore the `deepmerge@4.3.1` patch for
+[GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4) if
+that version returns without an upstream fix.
 
 `minimatch` 10+ is overridden to 11.0.1. Audit also flags ESLint’s
 `minimatch@3.1.5` under the advisory’s broad `<11.0.1` range, but that version
