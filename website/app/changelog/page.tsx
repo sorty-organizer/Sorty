@@ -469,7 +469,8 @@ function Release({ release }: { release: typeof releases[number] }) {
           <span className="absolute h-0.5 w-4 bg-current" />
           <span className="absolute h-4 w-0.5 bg-current" />
         </span>
-        <span className="text-2xl font-bold">{release.version}</span>
+        <span className="release-number">{release.version}</span>
+        {release === releases[0] && <span className="latest-release">Latest</span>}
         <time className="ml-auto text-base text-muted-foreground sm:text-lg" dateTime={release.date}>{day.format(new Date(release.date))}</time>
       </summary>
       <div className="space-y-6 pb-6 pl-[38px] text-lg leading-7 sm:text-xl">

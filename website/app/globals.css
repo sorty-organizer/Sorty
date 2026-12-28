@@ -624,3 +624,55 @@ html:has(dialog[open]) { overflow: hidden }
     transform: translate(var(--arrow-travel, 3px, -3px));
   }
 }
+
+.document-page h1 { letter-spacing: -.045em }
+.document-page :is(h2,h3) { letter-spacing: -.025em; text-wrap: balance }
+.document-page :is(.document-lead, .policy-intro, .release-list, .guide-body, .legal-prose) p { text-wrap: pretty }
+.document-page :is(summary,.faq-toggle) {
+  padding-block: clamp(18px, 2vw, 23px);
+  line-height: 1.32;
+  letter-spacing: -.018em;
+  border-radius: 6px;
+}
+.document-page :is(summary,.faq-toggle):focus-visible { outline-offset: 1px }
+.release-number { font-size: clamp(19px, 3vw, 24px); font-weight: 700; font-variant-numeric: tabular-nums }
+.latest-release {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 7px;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.release-list time { font-size: clamp(14px, 2vw, 17px); letter-spacing: 0 }
+.release-list section > p { margin-bottom: 20px }
+.release-list details[open] h3 svg { color: var(--primary) }
+.press-art + .press-art img { scale: 1.32 }
+.press-art .asset-download { border-radius: 10px; padding: 8px 10px; background: var(--secondary) }
+.press-art .asset-download:is(:hover,:focus-visible) { color: var(--foreground) }
+.organizer-link { border-radius: 15px; line-height: 1.15 }
+.document-page :is(.legal-prose > div,article[id]) { scroll-margin-top: 28px }
+@media (max-width: 600px) {
+  .release-list summary { gap: 10px }
+  .release-list details > div { padding-left: 0 }
+  .release-list section > p, .guide-body > section > p { font-size: 18px }
+  .press-art .asset-download { padding: 9px 7px }
+  .press-art > div { gap: 6px }
+  .organizer-link { font-size: clamp(12px, 3.4vw, 14px) }
+}
+@media (max-width: 359px) {
+  .latest-release { font-size: 11px; padding-inline: 5px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .release-list summary time, .latest-release, .press-art .asset-download, .policy-intro nav a {
+    transition: translate .32s var(--nav-spring), scale .32s var(--nav-spring), color .22s, background-color .22s;
+  }
+  .release-list summary:is(:hover,:focus-visible) time { translate: -4px; color: var(--foreground) }
+  .release-list summary:is(:hover,:focus-visible) .latest-release { scale: 1.06 }
+  .press-art .asset-download:active { scale: .94 }
+  .policy-intro nav a:is(:hover,:focus-visible) { translate: 4px }
+  .document-page :is(details:target > summary, .legal-prose > :target h2, article:target h3) {
+    animation: locate 1.6s .35s var(--page-ease);
+  }
+  @keyframes locate { 25%, 52% { color: var(--primary) } }
+}

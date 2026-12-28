@@ -8,6 +8,7 @@ import {
 import { GithubIcon } from '@/components/github-icon'
 import { PageStructuredData } from '@/components/page-structured-data'
 import { Reveal } from '@/components/reveal'
+import { PressGallery } from './press-gallery'
 import { GuidePage } from '@/components/guide-page'
 import { GuideRow } from '@/components/guide-row'
 import { sitePath } from '@/lib/site-paths'
@@ -161,57 +162,7 @@ export default function PressPage() {
       </section>
       <section aria-labelledby="screenshots-heading">
         <h2 id="screenshots-heading" className="text-4xl font-bold">Screenshots</h2>
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          {SCREENSHOTS.map((screenshot, index) => {
-            const src = sitePath(screenshot.src)
-
-            return (
-              <Reveal
-                key={screenshot.src}
-                delay={(index % 2) * 70}
-                className={index === 0 ? 'md:col-span-2' : undefined}
-              >
-                <article className="group">
-                  <a
-                    href={src}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block overflow-hidden rounded-2xl bg-secondary"
-                    aria-label={`Open full-size ${screenshot.title} screenshot`}
-                  >
-                    <Image
-                      src={src}
-                      alt={screenshot.description}
-                      width={screenshot.width}
-                      height={screenshot.height}
-                      className="h-auto w-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:hover:scale-[1.025] motion-safe:group-focus-within:scale-[1.025]"
-                    />
-                  </a>
-                  <div className="flex items-start justify-between gap-4 py-4">
-                    <div>
-                      <h3 className="text-xl font-bold">{screenshot.title}</h3>
-                      <p className="mt-1 leading-relaxed text-muted-foreground">
-                        {screenshot.description}
-                      </p>
-                    </div>
-                    <a
-                      href={src}
-                      download
-                      className="asset-download flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary transition-colors hover:text-primary"
-                      aria-label={`Download ${screenshot.title} screenshot`}
-                      data-analytics-action="press_asset_downloaded"
-                      data-analytics-component="icon_link"
-                      data-analytics-location="press"
-                      data-analytics-target={screenshot.title}
-                    >
-                      <ArrowDownToLine aria-hidden="true" className="action-arrow arrow-down size-4" />
-                    </a>
-                  </div>
-                </article>
-              </Reveal>
-            )
-          })}
-        </div>
+        <PressGallery images={SCREENSHOTS} />
       </section>
 
       <section aria-label="About Sorty">

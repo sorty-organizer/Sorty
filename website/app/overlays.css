@@ -92,7 +92,6 @@ dialog::backdrop, .footer-links::backdrop {
   font-size: clamp(56px, 13vw, 76px);
   margin-bottom: .33em;
   user-select: none;
-  pointer-events: auto;
 }
 .install-app { width: 1em; rotate: -8deg; box-shadow: 0 .09em .13em -.05em #7815294d; border-radius: 24% }
 .install-arrow { width: .92em; color: var(--muted-foreground) }
@@ -132,6 +131,7 @@ dialog ::selection { background: var(--accent); color: #272120 }
 [data-feedback=copied] .download-code button { color: var(--primary) }
 @media (max-width: 470px) {
   .download-code { flex-direction: column; padding: 12px }
+  .download-code code { font-size: clamp(11px, 3vw, 12px) }
   .download-code button { width: 100% }
   .install { padding-top: 52px }
 }
@@ -227,4 +227,69 @@ dialog ::selection { background: var(--accent); color: #272120 }
     .install-art { transition: opacity .18s, max-height .36s var(--page-ease), margin-bottom .36s var(--page-ease) }
     .install { transition: padding .36s var(--page-ease) }
   }
+}
+
+/* The viewer keeps its controls in place as images change aspect ratio. */
+.press-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 32px }
+.gallery-thumbnail, .gallery-full { display: grid; place-items: center; cursor: zoom-in }
+.gallery-thumbnail {
+  aspect-ratio: 1102 / 754;
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
+  overflow: hidden;
+  background: var(--secondary);
+  border-radius: 20px;
+}
+.gallery-thumbnail img, .gallery-full img { width: 100%; height: 100%; min-height: 0; object-fit: contain }
+.gallery-thumbnail img { object-fit: cover }
+.gallery-thumbnail svg {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  color: var(--background);
+  background: var(--foreground);
+  border-radius: 12px;
+  opacity: 0;
+}
+.gallery-label, .gallery-controls { display: flex; align-items: center; gap: 10px }
+.gallery-label { margin-top: 10px; justify-content: space-between }
+.gallery-label h3 { font-weight: 700; font-size: clamp(17px, 3vw, 21px); line-height: 1.2; letter-spacing: -.025em }
+.gallery-label .panel-close { position: static }
+.gallery-label .asset-download, .gallery-controls :is(button,a), .gallery-label .panel-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--secondary);
+  border-radius: 14px;
+}
+.gallery-viewer { --panel-width: min(1050px, calc(96dvh + 52px)) }
+.gallery-viewer > div { padding: clamp(15px, 3vw, 26px) }
+.gallery-viewer .gallery-label { margin: 0 0 16px }
+.gallery-full { height: min(64dvh, 60vw); grid-template-rows: minmax(0, 1fr) }
+.gallery-controls { margin-top: 16px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
+.gallery-controls .asset-download { margin-left: auto }
+@media (max-width: 680px) {
+  .press-gallery { grid-template-columns: 1fr }
+}
+@media (hover: none) {
+  .gallery-thumbnail svg { opacity: 1 }
+}
+.gallery-thumbnail:is(:hover,:focus-visible) svg { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-thumbnail img, .gallery-thumbnail svg, .gallery-controls :is(button,a) {
+    transition: scale .4s var(--nav-spring), opacity .22s, translate .36s var(--nav-spring);
+  }
+  .gallery-thumbnail:is(:hover,:focus-visible) img { scale: 1.035 }
+  .gallery-thumbnail:active img, .gallery-controls :is(button,a):active { scale: .94 }
+  .gallery-controls button:first-child:is(:hover,:focus-visible) { translate: -2px }
+  .gallery-controls button:nth-of-type(2):is(:hover,:focus-visible) { translate: 2px }
+  .gallery-full[data-direction="1"] { --slide-start: 24px }
+  .gallery-full[data-direction="-1"] { --slide-start: -24px }
+  .gallery-viewer[open] img { animation: gallery-slide .32s var(--page-ease) backwards }
+  @keyframes gallery-slide { from { opacity: 0; translate: var(--slide-start, 0) 0; scale: .98 } }
 }
