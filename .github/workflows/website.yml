@@ -312,6 +312,68 @@ jobs:
           ./node_modules/.bin/sentry-cli releases archive \
             "${NEXT_PUBLIC_SENTRY_RELEASE}"
           find out/_next/static -type f -name '*.map' -delete
+          # Strip only trailing sourceMappingURL comments after inject/upload so debugId
+          # comments and _sentryDebugIds snippets stay intact while DevTools avoids 404s.
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          js_smu = re.compile(r"^//# sourceMappingURL=\S+$")
+          js_trailing_pragma = re.compile(r"^//# [A-Za-z][A-Za-z0-9_]*=")
+          css_smu = re.compile(r"^/\*# sourceMappingURL=[^\s*]+\s*\*/$")
+
+          root = pathlib.Path("out/_next/static")
+          stripped_js = 0
+          stripped_css = 0
+
+          for path in sorted(root.rglob("*")):
+              if not path.is_file():
+                  continue
+              if path.suffix in {".js", ".mjs", ".cjs"}:
+                  lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+                  idx = len(lines) - 1
+                  removed = False
+                  while idx >= 0:
+                      stripped = lines[idx].strip()
+                      if not stripped:
+                          idx -= 1
+                          continue
+                      if js_smu.match(stripped):
+                          del lines[idx]
+                          removed = True
+                          idx -= 1
+                          continue
+                      if js_trailing_pragma.match(stripped):
+                          idx -= 1
+                          continue
+                      break
+                  if removed:
+                      path.write_text("".join(lines), encoding="utf-8")
+                      stripped_js += 1
+              elif path.suffix == ".css":
+                  lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+                  idx = len(lines) - 1
+                  removed = False
+                  while idx >= 0:
+                      stripped = lines[idx].strip()
+                      if not stripped:
+                          idx -= 1
+                          continue
+                      if css_smu.match(stripped):
+                          del lines[idx]
+                          removed = True
+                          idx -= 1
+                          continue
+                      break
+                  if removed:
+                      path.write_text("".join(lines), encoding="utf-8")
+                      stripped_css += 1
+
+          print(
+              f"Stripped dangling sourceMappingURL comments from "
+              f"{stripped_js} JS and {stripped_css} CSS file(s)."
+          )
+          PY
 
       - name: Audit public artifact for observability secrets
         working-directory: website
@@ -319,6 +381,11 @@ jobs:
         run: |
           if find out -type f -name '*.map' -print -quit | grep -q .; then
             echo "::error::Source maps must not be included in the public Pages artifact."
+            exit 1
+          fi
+
+          if grep -RIlF --exclude='*.map' 'sourceMappingURL=' out/_next/static | grep -q .; then
+            echo "::error::Dangling sourceMappingURL comments must not remain in out/_next/static."
             exit 1
           fi
 
