@@ -186,10 +186,6 @@ dialog:focus, [popover]:focus { outline: none }
   font-weight: 650;
 }
 .version:is(:hover,:focus-visible) { background: var(--secondary); color: var(--foreground) }
-@media (prefers-reduced-motion: no-preference) {
-  .version { transition: translate .35s var(--nav-spring), rotate .35s var(--nav-spring), background-color .2s, color .2s }
-  .version:is(:hover,:focus-visible) { rotate: 5deg; translate: 1px -2px }
-}
 .masthead nav { gap: clamp(20px, 3.4vw, 54px) }
 .masthead nav a, .soft-button, .btn-download {
   gap: 10px;
@@ -349,11 +345,8 @@ mark, .highlight-pill {
 }
 .footer-icon:is(:hover,:focus-visible) { color: var(--foreground); background: #40281d18 }
 .footer-icon:active { transform: scale(.94) }
-.footer-icon svg { transition: transform .32s cubic-bezier(.2,.8,.3,1.6), fill .25s, color .25s }
-.footer-icon .lucide-heart { fill: transparent }
-.footer-icon:is(:hover,:focus-visible) .lucide-heart { fill: var(--accent); color: var(--primary); transform: scale(1.16) }
-.footer-icon:is(:hover,:focus-visible) svg { transform: rotate(-8deg) scale(1.1) }
-.footer-icon:is(:hover,:focus-visible) .lucide-ellipsis { transform: rotate(90deg) }
+.footer-icon .lucide-heart { fill: transparent; transition: fill .2s, color .2s }
+.footer-icon:is(:hover,:focus-visible) .lucide-heart { fill: var(--accent); color: var(--primary) }
 .footer-icon span {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -390,13 +383,6 @@ mark, .highlight-pill {
 }
 html { scroll-padding-top: 118px }
 html:has(dialog[open]) { overflow: hidden }
-.site-brand > a img, .masthead nav a:not(.btn-download) svg {
-  transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
-}
-.site-brand > a:is(:hover, :focus-visible) img { transform: rotate(-9deg) scale(1.1) }
-.masthead nav a[data-page=faq] svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
-.masthead nav a[data-page=faq]:is(:hover, :focus-visible) svg { transform: rotate(6deg) }
-.masthead nav a[data-page=faq]:is(:hover, :focus-visible) svg path:last-child { transform: translateX(1px) rotate(-9deg) }
 @media (prefers-reduced-motion: no-preference) {
   .changelog-icon g path { transition: transform .3s ease, opacity .3s ease }
   .changelog-icon g path:last-child { transition: opacity .15s, stroke-dashoffset .5s ease }
@@ -405,10 +391,6 @@ html:has(dialog[open]) { overflow: hidden }
     & path:not(:last-child) { transform: translateY(-4px) }
     & path:last-child { opacity: 1; stroke-dashoffset: 0; transition-delay: 75ms }
   }
-  .policy-shield { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
-  .policy-intro h2:hover .policy-shield { transform: rotate(-9deg) scale(1.1) }
-  .policy-shield path:last-child { stroke-dasharray: 10; transition: stroke-dashoffset .4s ease }
-  .policy-intro h2:hover .policy-shield path:last-child { stroke-dashoffset: -20 }
   .document-page details::details-content {
     interpolate-size: allow-keywords;
     height: 0;
@@ -457,8 +439,6 @@ html:has(dialog[open]) { overflow: hidden }
   }
   .mac-download:is(:hover, :focus-visible) span { transform: translateX(calc(-1 * var(--shift))) }
   .mac-download:is(:hover, :focus-visible) > svg:last-child { transform: none }
-  .intro .soft-button svg { transition: transform var(--action-glide) }
-  .intro .soft-button:is(:hover, :focus-visible) svg { transform: rotate(-10deg) }
 }
 @media (max-width: 540px) {
   .mac-download { --shift: calc(1.14em + 6px) }
@@ -472,7 +452,7 @@ html:has(dialog[open]) { overflow: hidden }
 .masthead nav a:not(.btn-download):hover { background: #40281d0b }
 .headline { display: block }
 .headline mark { background-repeat: no-repeat; border-radius: .04em }
-.intro .actions { gap: 28px; margin-top: clamp(36px, 5vw, 54px) }
+.intro .actions { gap: 24px; margin-top: clamp(36px, 5vw, 54px) }
 .mentions, .mentions a { display: flex; align-items: center }
 .mentions { gap: 26px; margin-left: 8px }
 .mentions a {
@@ -485,52 +465,17 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .mentions a:is(:hover, :focus-visible) { color: var(--foreground) }
 .mentions svg { width: 26px; fill: currentColor; transition: color .3s }
-.review-mac { overflow: visible }
-.review-screen { transform-origin: 12px 21px }
-.review-spark { opacity: 0; transform-origin: 22px 1px; fill: #ef8051 }
-.review-wink { opacity: 0 }
-.alternative-arrows { overflow: hidden }
 .mentions a:is(:hover, :focus-visible) .review-mac { color: #cc5539 }
 .mentions a:is(:hover, :focus-visible) .alternative-arrows { color: #287bb8 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .mentions a:is(:hover, :focus-visible) .review-screen {
-    animation: mac-nod .68s ease-in-out;
-  }
-  .mentions a:is(:hover, :focus-visible) .review-eye { animation: close-eye .68s step-end }
-  .mentions a:is(:hover, :focus-visible) .review-wink { animation: wink .68s step-end }
-  .mentions a:is(:hover, :focus-visible) .review-spark { animation: twinkle .58s .12s ease-out }
-  .mentions a:is(:hover, :focus-visible) .alternative-arrows g {
-    animation: swap-arrows .5s cubic-bezier(.5,0,.18,1);
-  }
-  .mentions a:is(:hover, :focus-visible) .alternative-arrows .arrow-left {
-    animation-delay: .08s;
-    --travel: -100%;
-  }
-}
-@keyframes mac-nod {
-  25% { transform: translateY(-2px) rotate(-9deg) }
-  62% { transform: translateY(-1px) rotate(-5deg) }
-  82% { transform: rotate(3deg) }
-}
-@keyframes close-eye { 23% { opacity: 0 } 66% { opacity: 1 } }
-@keyframes wink { 23% { opacity: 1 } 66% { opacity: 0 } }
-@keyframes twinkle {
-  0% { opacity: 0; transform: scale(0) rotate(-45deg) }
-  38% { opacity: 1; transform: scale(1.16) }
-  100% { opacity: 0; transform: scale(.2) rotate(45deg) }
-}
-@keyframes swap-arrows { to { transform: translateX(var(--travel, 100%)) } }
 .mentions strong { display: block; font-size: 16px; margin-top: 3px; letter-spacing: -.04em }
 @keyframes file-in { from { opacity: 0; transform: translateY(-28%) rotate(14deg) scale(.65) } }
 @keyframes underline { from { background-size: 0 100% } to { background-size: 100% 100% } }
 @media (min-width: 801px) {
   .masthead nav a, .intro .actions > a { font-size: 18px; letter-spacing: normal }
 }
-@media (min-width: 801px) {
-  .mentions { flex-direction: column; align-items: flex-start; gap: 9px; margin: 0 }
-  .mentions strong { display: inline; margin-left: 4px; font-size: 15px; letter-spacing: -.02em }
-  .mentions svg { width: 20px }
+@media (max-width: 1230px) {
+  .intro .actions { row-gap: 26px }
+  .mentions { margin-left: 0 }
 }
 @media (min-width: 801px) and (max-width: 910px) {
   .intro .actions { gap: 19px }
@@ -580,38 +525,17 @@ html:has(dialog[open]) { overflow: hidden }
   .missing-page:has(> svg:hover, a:hover, a:focus-visible) .missing-cover { transform: scaleY(.76) }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .press-art img, .organizer-link img { transition: transform .5s var(--nav-spring) }
-  .press-art:focus-within img, .press-art:hover img { transform: translateY(-5px) rotate(-5deg) }
-  .press-art + .press-art:is(:hover, :focus-within) img { transform: translateY(-5px) rotate(5deg) }
-  .organizer-link:is(:hover, :focus-visible) img { transform: translateY(-6px) scale(1.08) }
-  .organizer-link:has(+ .organizer-link:is(:hover, :focus-visible)) img { transform: translateX(-4px) rotate(-5deg) }
-  .organizer-link:is(:hover, :focus-visible) + .organizer-link img { transform: translateX(4px) rotate(5deg) }
-}
+.organizer-link img { transition: opacity .2s }
+.organizer-link:is(:hover, :focus-visible) img { opacity: .82 }
 @media print {
   .guide-page details::details-content { content-visibility: visible; height: auto; opacity: 1 }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .faq-toggle svg, .document-page summary > span:first-child {
-    transition: scale .3s var(--nav-spring);
-  }
-  .faq-toggle:is(:hover, :focus-visible) svg,
-  .document-page summary:is(:hover, :focus-visible) > span:first-child { scale: 1.14 }
-  .faq-toggle:active svg, .document-page summary:active > span:first-child { scale: .88 }
   .faq-toggle svg path, .document-page summary > span:first-child > span {
     transition: rotate .3s var(--page-ease), scale .3s var(--page-ease);
   }
   .faq-toggle + div { transition: grid-template-rows .3s var(--page-ease), opacity .3s var(--page-ease) }
-  .guide-body .organizer-link, .guide-body .press-art {
-    animation: icon-in .45s var(--nav-spring) backwards;
-    animation-delay: calc(.9s + var(--order, 0) * 55ms);
-  }
-  .guide-body :is(.organizer-link, .press-art):nth-child(2) { --order: 1 }
-  .guide-body .organizer-link:nth-child(3) { --order: 2 }
-  .guide-body .organizer-link:nth-child(4) { --order: 3 }
-  @keyframes icon-in { from { opacity: 0; scale: .88 } }
-  .organizer-link:active img, .press-art:has(a:active) img { transform: scale(.94) }
 }
 
 /* Keep one arrow fully visible throughout the glide, including on reversal. */
@@ -664,13 +588,6 @@ html:has(dialog[open]) { overflow: hidden }
   .latest-release { font-size: 11px; padding-inline: 5px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .release-list summary time, .latest-release, .press-art .asset-download, .policy-intro nav a {
-    transition: translate .32s var(--nav-spring), scale .32s var(--nav-spring), color .22s, background-color .22s;
-  }
-  .release-list summary:is(:hover,:focus-visible) time { translate: -4px; color: var(--foreground) }
-  .release-list summary:is(:hover,:focus-visible) .latest-release { scale: 1.06 }
-  .press-art .asset-download:active { scale: .94 }
-  .policy-intro nav a:is(:hover,:focus-visible) { translate: 4px }
   .document-page :is(details:target > summary, .legal-prose > :target h2, article:target h3) {
     animation: locate 1.6s .35s var(--page-ease);
   }
