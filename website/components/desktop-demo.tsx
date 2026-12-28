@@ -230,8 +230,10 @@ export function DesktopDemo() {
           else navigate('Downloads')
         }}>
         <picture className={styles.wallpaper}>
+          <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcSet={sitePath('/desktop/golden-gate-dark-mobile.webp')} />
+          <source media="(max-width: 600px)" srcSet={sitePath('/desktop/golden-gate-mobile.webp')} />
           <source media="(prefers-color-scheme: dark)" srcSet={sitePath('/desktop/golden-gate-dark.webp')} />
-          <Image src={sitePath('/desktop/golden-gate.webp')} alt="" fill loading="eager" />
+          <Image src={sitePath('/desktop/golden-gate.webp')} alt="" fill loading="eager" fetchPriority="high" />
         </picture>
         <div className={styles.menu} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setMenu(undefined)
