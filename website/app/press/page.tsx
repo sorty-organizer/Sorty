@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -132,7 +131,7 @@ export default function PressPage() {
         <div className="grid grid-cols-2 gap-3">
           {artwork.map(({ name, preview, files }) => (
             <div key={name} className="press-art flex flex-col items-center">
-              <Image src={sitePath(preview)} alt="" width={144} height={144} className="mb-4 size-24 object-contain sm:size-36" />
+              <img src={sitePath(preview)} alt="" width={144} height={144} className="mb-4 size-24 object-contain sm:size-36" loading="lazy" decoding="async" />
               <h2 className="text-xl font-bold sm:text-3xl">{name}</h2>
               <div className="mt-2 flex flex-wrap justify-center gap-x-3">
                 {files.map(file => {

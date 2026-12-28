@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { Check, ChevronDown, Copy, X } from 'lucide-react'
 import { sitePath } from '@/lib/site-paths'
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
@@ -200,13 +199,13 @@ export function DownloadButton({
             <X size={19} />
           </button>
           <div className="install-art" aria-hidden="true">
-            <Image className="install-app" src={sitePath('/sorty-icon-288.webp')} alt="" width={96} height={96} />
+            <img className="install-app" src={sitePath('/sorty-icon-288.webp')} alt="" width={96} height={96} loading="lazy" decoding="async" />
             <svg className="install-arrow" viewBox="0 0 88 42" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
               <path pathLength="1" d="M5 30Q36 -3 81 24" />
               <path d="m69 28 13-4-5-13" />
             </svg>
             <span className="install-folder">
-              <Image src={sitePath('/desktop/folder.svg')} alt="" width={96} height={96} />
+              <img src={sitePath('/desktop/folder.svg')} alt="" width={96} height={96} loading="lazy" decoding="async" />
               <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
                 <path d="M21 6 40 39M27 6 8 39M5 31h21m8 0h9" />
               </svg>

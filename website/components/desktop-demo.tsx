@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   BatteryFull, ChevronLeft, CircleArrowDown, Clock, Eye, File, FolderCheck, ImageIcon,
@@ -233,7 +232,7 @@ export function DesktopDemo() {
           <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcSet={sitePath('/desktop/golden-gate-dark-mobile.webp')} />
           <source media="(max-width: 600px)" srcSet={sitePath('/desktop/golden-gate-mobile.webp')} />
           <source media="(prefers-color-scheme: dark)" srcSet={sitePath('/desktop/golden-gate-dark.webp')} />
-          <Image src={sitePath('/desktop/golden-gate.webp')} alt="" fill loading="eager" fetchPriority="high" />
+          <img src={sitePath('/desktop/golden-gate.webp')} alt="" loading="eager" fetchPriority="high" decoding="async" />
         </picture>
         <div className={styles.menu} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setMenu(undefined)
@@ -297,7 +296,7 @@ export function DesktopDemo() {
                   </div>
                   <button aria-label="Search files" onClick={() => setQuery('')}><Search /></button>
                 </>}
-                <button className={styles.sort} onClick={() => open('Sorty')}><Image src={sortyIcon} width={24} height={24} alt="" />{applied ? 'History' : 'Organize'}</button>
+                <button className={styles.sort} onClick={() => open('Sorty')}><img src={sortyIcon} width={24} height={24} alt="" loading="lazy" decoding="async" />{applied ? 'History' : 'Organize'}</button>
               </>}
               {!inFinder && !preview && <>
                 <select className={styles.panelPicker} aria-label="Sorty view" value={panel}
@@ -308,7 +307,7 @@ export function DesktopDemo() {
               </>}
             </div>
             {preview && <div className={styles.preview} tabIndex={-1} ref={focusPreview}>
-              {preview.image ? <Image src={sitePath('/' + preview.image)} alt={preview.name} width={768} height={500} /> : <pre>{preview.text}</pre>}
+              {preview.image ? <img src={sitePath('/' + preview.image)} alt={preview.name} width={768} height={500} loading="lazy" decoding="async" /> : <pre>{preview.text}</pre>}
             </div>}
             {!inFinder ? (
               <DemoPlan panel={panel} mode={mode} excluded={excluded} applied={applied} plan={plan}
@@ -322,7 +321,7 @@ export function DesktopDemo() {
                     const size = plan.results.filter(file => file.group === name).length
                     return (
                       <button key={name} onClick={() => navigate(name)}>
-                        <Image src={folderIcon} width={80} height={80} alt="" />{name}
+                        <img src={folderIcon} width={80} height={80} alt="" loading="lazy" decoding="async" />{name}
                         <small>{size} {size === 1 ? 'item' : 'items'}</small>
                       </button>
                     )

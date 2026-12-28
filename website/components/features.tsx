@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import { sitePath } from '@/lib/site-paths'
 import { FeatureDialog } from './feature-dialog'
 import { AiPrompts } from './ai-prompts'
@@ -116,7 +115,7 @@ export function Features() {
             {id === 'privacy' ? <Privacy /> : <>
               <h2>{first} {second}</h2>
               <p>{detail}</p>
-              {image && <Image src={sitePath(image)} alt={alt} width={1102} height={754} />}
+              {image && <img src={sitePath(image)} alt={alt} width={1102} height={754} loading="lazy" decoding="async" />}
             </>}
           </FeatureDialog>
         </Reveal>
