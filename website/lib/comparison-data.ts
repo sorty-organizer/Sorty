@@ -36,7 +36,7 @@ export const COMPARISON_PRODUCTS: ComparisonProduct[] = [
   {
     id: 'hazel',
     name: 'Hazel',
-    logo: '/comparisons/hazel.png',
+    logo: '/comparisons/hazel.webp',
     logoAlt: 'Hazel app icon',
     url: 'https://www.noodlesoft.com/',
     shortDescription: 'Powerful condition-and-action automation for watched folders.',
@@ -45,7 +45,7 @@ export const COMPARISON_PRODUCTS: ComparisonProduct[] = [
   {
     id: 'folder-tidy',
     name: 'Folder Tidy',
-    logo: '/comparisons/folder-tidy.png',
+    logo: '/comparisons/folder-tidy.webp',
     logoAlt: 'Folder Tidy app icon',
     url: 'https://www.tunabellysoftware.com/folder_tidy/',
     shortDescription: 'On-demand folder cleanup with built-in and custom predicate rules.',
@@ -54,7 +54,7 @@ export const COMPARISON_PRODUCTS: ComparisonProduct[] = [
   {
     id: 'sparkle',
     name: 'Sparkle',
-    logo: '/comparisons/sparkle.png',
+    logo: '/comparisons/sparkle.webp',
     logoAlt: 'Sparkle app icon',
     url: 'https://makeitsparkle.co/',
     shortDescription: 'Automatic AI organization with adaptive folders, cleanup, and deduplication.',
