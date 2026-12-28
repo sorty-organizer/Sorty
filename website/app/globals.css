@@ -949,3 +949,18 @@ html:has(dialog[open]) { overflow: hidden }
   .organizer-link:active img, .press-art:has(a:active) img { transform: scale(.94) }
   .guide-page:has(:target) .guide-body { animation: none }
 }
+
+/* Use the same transform on both links so a quick pointer exit reverses smoothly. */
+@media (prefers-reduced-motion: no-preference) {
+  .press-actions a {
+    --press-ease: cubic-bezier(.22, .68, .28, 1);
+    transition: background-color .32s var(--press-ease), transform .2s var(--press-ease);
+  }
+  .press-actions a > svg { transition: transform .36s var(--press-ease) }
+  .press-actions a:is(:hover, :focus-visible) > svg:first-child {
+    transform: rotate(-6deg) scale(1.08);
+  }
+  .press-actions a:is(:hover, :focus-visible) > svg:last-child {
+    transform: translate(3px, -3px);
+  }
+}

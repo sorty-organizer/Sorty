@@ -244,24 +244,24 @@ export default function PressPage() {
             For interviews, additional formats, fact-checking, or other
             press requests, contact the developer directly.
           </p>
-          <div className="actions flex-wrap gap-3">
+          <div className="actions press-actions">
             <a
               href="mailto:shirish.pothi.27@gmail.com"
-              className="group btn-download"
+              className="btn-download"
             >
-              <MessageCircle className="size-4 transition-transform duration-200 ease-out group-hover:scale-110" />
+              <MessageCircle className="size-4" />
               Contact the developer
-              <ArrowUpRight className="size-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowUpRight className="size-3.5" />
             </a>
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              className="group soft-button"
+              className="soft-button"
             >
-              <GithubIcon className="size-4 transition-transform duration-200 ease-out group-hover:scale-110" />
+              <GithubIcon className="size-4" />
               View source
-              <ArrowUpRight className="size-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowUpRight className="size-3.5" />
             </a>
           </div>
           <p className="mt-6 text-base text-muted-foreground">
