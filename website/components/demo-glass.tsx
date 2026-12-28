@@ -1,12 +1,29 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
-import { Glass } from '@samasante/liquid-glass'
+import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react'
+import type { GlassProps } from '@samasante/liquid-glass'
 import styles from './desktop.module.css'
 
 const REDUCED_QUERY = '(prefers-reduced-transparency: reduce), (prefers-contrast: more)'
 
 type GlassMode = 'fallback' | 'glass' | 'none'
+type GlassComponent = ComponentType<GlassProps>
+
+let cachedGlass: GlassComponent | null = null
+let glassPromise: Promise<GlassComponent | null> | null = null
+
+function loadGlass(): Promise<GlassComponent | null> {
+  if (cachedGlass) return Promise.resolve(cachedGlass)
+  if (!glassPromise) {
+    glassPromise = import('@samasante/liquid-glass')
+      .then((mod) => {
+        cachedGlass = mod.Glass
+        return mod.Glass
+      })
+      .catch(() => null)
+  }
+  return glassPromise
+}
 
 function subscribeGlassMode(onChange: () => void) {
   const media = window.matchMedia(REDUCED_QUERY)
@@ -53,12 +70,26 @@ function getFallbackStyle(frost: number, saturate: number, specular: number) {
 // Keep the lens behind the controls so refraction never distorts labels or hit targets.
 export function DemoGlass({ clear = false, frost = clear ? 3 : 14 }: { clear?: boolean; frost?: number }) {
   const mode = useSyncExternalStore(subscribeGlassMode, getGlassMode, getServerGlassMode)
+  const [Glass, setGlass] = useState<GlassComponent | null>(() => cachedGlass)
   const specular = clear ? .85 : .48
   const saturate = 1.45
 
+  useEffect(() => {
+    if (mode !== 'glass' || Glass) return
+    let active = true
+    void loadGlass().then((component) => {
+      if (active && component) {
+        setGlass(() => component)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [mode, Glass])
+
   if (mode === 'none') return null
 
-  if (mode === 'fallback') {
+  if (mode !== 'glass' || !Glass) {
     return (
       <span
         aria-hidden="true"
