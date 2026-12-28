@@ -353,10 +353,6 @@ function startWebsiteAnalytics(): Promise<void> | undefined {
         capture_pageleave: true,
         disable_scroll_properties: false,
         capture_exceptions: false,
-        capture_performance: {
-          web_vitals_allowed_metrics: ['LCP', 'INP', 'CLS'],
-          web_vitals_attribution: false,
-        },
         capture_dead_clicks: false,
         person_profiles: 'never',
         persistence: 'sessionStorage',
