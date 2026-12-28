@@ -89,17 +89,17 @@ export function SiteFooter({ creditDemo = false }: { creditDemo?: boolean }) {
               </div>
             ))}
           </div>
+          {creditDemo && (
+            <p className="mt-5 text-sm text-muted-foreground">
+              Thanks to <a href="https://tryalcove.com/" className="font-semibold underline underline-offset-4 hover:text-foreground">Alcove</a> for inspiring the interactive demo.
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap justify-between gap-3 border-t pt-5 text-sm text-muted-foreground">
             <p>© {new Date().getFullYear()} Sorty</p>
             <AnalyticsPreferencesButton className="font-semibold hover:text-foreground" />
           </div>
         </div>
       </nav>
-      {creditDemo && (
-        <p className="mt-4 px-4 text-center text-sm text-balance text-muted-foreground">
-          Thanks to <a href="https://tryalcove.com/" className="font-semibold underline underline-offset-4 hover:text-foreground">Alcove</a> for inspiring the interactive demo.
-        </p>
-      )}
       <div aria-hidden="true" className="footer-wordmark">Sorty</div>
     </footer>
   )
