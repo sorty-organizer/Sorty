@@ -2,22 +2,20 @@
   /* Keep the native top layer until the closing motion finishes. */
   :is(dialog, .footer-links), :is(dialog, .footer-links)::backdrop {
     opacity: 0;
-    transition: opacity .2s var(--page-ease), translate .2s var(--page-ease), scale .2s var(--page-ease);
-    transition-property: opacity, translate, scale, display, overlay;
+    transition: opacity .16s ease, translate .16s ease, display .16s, overlay .16s;
     transition-behavior: allow-discrete;
   }
-  :is(dialog, .footer-links) { translate: 0 12px; scale: .96 }
+  :is(dialog, .footer-links) { translate: 0 5px }
   :is(dialog[open], .footer-links:popover-open),
   :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 1 }
   :is(dialog[open], .footer-links:popover-open) {
     translate: none;
-    scale: none;
-    transition: opacity .25s var(--page-ease), translate .4s var(--nav-spring), scale .4s var(--nav-spring);
+    transition: opacity .18s ease, translate .22s ease-out;
   }
   @starting-style {
     :is(dialog[open], .footer-links:popover-open),
     :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 0 }
-    :is(dialog[open], .footer-links:popover-open) { translate: 0 20px; scale: .94 }
+    :is(dialog[open], .footer-links:popover-open) { translate: 0 8px }
   }
 }
 
@@ -84,19 +82,20 @@ dialog::backdrop, .footer-links::backdrop {
   padding: clamp(32px, 6vw, 46px) clamp(18px, 5vw, 36px) 22px;
   text-align: center;
 }
+.download-notice { overflow: auto; scrollbar-width: none }
+.download-notice::-webkit-scrollbar { display: none }
 .install-art {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: .24em;
-  font-size: clamp(56px, 13vw, 76px);
-  margin-bottom: .33em;
+  gap: 14px;
+  margin-bottom: 22px;
   user-select: none;
 }
-.install-app { width: 1em; rotate: -8deg; box-shadow: 0 .09em .13em -.05em #7815294d; border-radius: 24% }
-.install-arrow { width: .92em; color: var(--muted-foreground) }
-.install-folder { position: relative; width: 1.2em; rotate: 7deg; filter: drop-shadow(0 .06em .05em #00498038) }
-.install-folder svg { position: absolute; width: 44%; left: 28%; top: 38%; color: #0768b379; filter: drop-shadow(0 1px #ffffff69) }
+.install-app, .install-folder { width: 96px; flex-shrink: 0 }
+.install-arrow { width: 68px; color: var(--muted-foreground) }
+.install-folder { position: relative }
+.install-folder svg { position: absolute; width: 42px; left: 27px; top: 36px; color: #1979af }
 .install > p {
   font-size: clamp(16px, 3vw, 18px);
   text-wrap: balance;
@@ -119,9 +118,6 @@ dialog::backdrop, .footer-links::backdrop {
 }
 .install-help:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--foreground) }
 .install-help[aria-expanded=true] svg { rotate: 180deg }
-.install-expand { display: grid; grid-template-rows: 0fr; opacity: 0 }
-.install-expand > div { overflow: hidden }
-.install-help[aria-expanded=true] + .install-expand { grid-template-rows: 1fr; opacity: 1 }
 .download-command { padding: 8px 2px 12px; text-align: left; font-size: 14px; color: var(--muted-foreground) }
 .download-code { display: flex; gap: 8px; align-items: center; margin: 14px 0; padding: 7px 7px 7px 14px; background: var(--secondary); color: var(--foreground); border-radius: 15px }
 .download-code code { font-size: 12px; user-select: all; overflow-wrap: anywhere }
@@ -134,37 +130,18 @@ dialog ::selection { background: var(--accent); color: #272120 }
   .download-code code { font-size: clamp(11px, 3vw, 12px) }
   .download-code button { width: 100% }
   .install { padding-top: 52px }
+  .install-art { gap: 8px; margin-bottom: 16px }
+  .install-app, .install-folder { width: 72px }
+  .install-folder svg { width: 32px; left: 20px; top: 27px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .panel-close svg, .install-help svg { transition: rotate .35s var(--nav-spring) }
-  .panel-close:is(:hover,:focus-visible) svg { rotate: 90deg }
+  .install-help svg { transition: rotate .2s ease }
   .panel-action, .panel-close, .download-code button, .install-help {
-    transition: scale .28s var(--nav-spring), color .2s, background-color .2s, box-shadow .28s;
+    transition: color .18s, background-color .18s, opacity .18s;
   }
-  .panel-action:is(:hover,:focus-visible) { scale: 1.04; box-shadow: 0 3px 6px #39231a16, 0 17px 25px -9px #381d1959 }
-  :is(.panel-action,.panel-close,.download-code button,.install-help):active { scale: .94 }
-  .install-expand { transition: grid-template-rows .36s var(--page-ease), opacity .3s var(--page-ease) }
-  .install-app, .install-folder { transition: translate .45s var(--nav-spring), rotate .45s var(--nav-spring) }
-  .install-art:hover .install-app { translate: .08em -.06em; rotate: 2deg }
-  .install-art:hover .install-folder { translate: -.06em -.02em; rotate: -3deg }
-  [open] .install-app { animation: unpack .52s .04s var(--nav-spring) backwards }
-  [open] .install-folder { animation: unpack .52s .23s var(--nav-spring) backwards }
-  [open] .install-arrow path:first-child { stroke-dasharray: 1; animation: trace .38s .2s var(--page-ease) backwards }
-  [open] .install-arrow path + path { transform-origin: 82px 24px; animation: ink .25s .45s var(--nav-spring) backwards }
-  .install-art:hover .install-arrow { animation: nudge .52s var(--page-ease) }
-  [open] .install > :is(h2,p,.panel-action,.install-help) { animation: panel-rise .4s .1s var(--page-ease) backwards }
-  [open] .install > p { animation-delay: .15s }
-  [open] .install .panel-action { animation-delay: .2s }
-  [open] .install .install-help { animation-delay: .25s }
-  .download-code span { animation: panel-rise .28s var(--nav-spring) }
-  .download-done:is(:hover,:focus-visible) path { stroke-dasharray: 24; animation: tick .4s var(--page-ease) }
+  .download-done:is(:hover,:focus-visible), .download-code button:hover { opacity: .86 }
+  .download-code span, .prompt-list button[data-copied=true] span { animation: fade-in .16s ease }
 }
-@keyframes unpack { from { opacity: 0; transform: translateY(14px) rotate(-16deg) scale(.6) } }
-@keyframes trace { from { stroke-dashoffset: 1 } }
-@keyframes tick { from { stroke-dashoffset: 24 } }
-@keyframes ink { from { opacity: 0; transform: scale(.3) } }
-@keyframes nudge { 40% { translate: 5px } }
-@keyframes panel-rise { from { opacity: 0; translate: 0 10px } }
 
 .footer-links, .privacy-notice > section { padding: clamp(22px, 5vw, 38px) }
 .footer-links h2 { margin-right: 32px }
@@ -181,8 +158,8 @@ dialog ::selection { background: var(--accent); color: #272120 }
   letter-spacing: -.02em;
   border-radius: 5px;
 }
-.footer-item svg { flex: none; opacity: 0; translate: -4px }
-.footer-item:is(:hover,:focus-visible) svg { opacity: 1; translate: 0 }
+.footer-item svg { flex: none; opacity: 0; transition: opacity .18s }
+.footer-item:is(:hover,:focus-visible) svg { opacity: 1 }
 .privacy-notice p { color: var(--muted-foreground); margin-top: 16px }
 .privacy-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px }
 .privacy-actions button { flex: auto; color: var(--foreground); background: var(--secondary); box-shadow: none; font-size: 16px }
@@ -200,33 +177,15 @@ dialog ::selection { background: var(--accent); color: #272120 }
 }
 .prompt-list span { display: flex; gap: 6px; align-items: center; margin-left: auto; color: var(--muted-foreground); font-size: 14px }
 .prompt-list button[data-copied=true] span { color: var(--primary) }
-@media (prefers-reduced-motion: no-preference) {
-  .link-columns > div, .privacy-notice[open] section > :not(button), .prompt-list button { animation: panel-rise .42s var(--page-ease) .08s backwards }
-  .link-columns > div:nth-child(2), .prompt-list button:nth-child(2) { animation-delay: .13s }
-  .link-columns > div:nth-child(3), .prompt-list button:nth-child(3), .privacy-notice[open] .privacy-actions { animation-delay: .18s }
-  .link-columns > div:nth-child(4) { animation-delay: .23s }
-  .prompt-list span { animation: panel-rise .25s var(--nav-spring) }
-  .prompt-list button > svg, .footer-item svg { transition: rotate .32s var(--nav-spring), translate .3s var(--nav-spring), opacity .2s }
-  .prompt-list button:is(:hover,:focus-visible) > svg { rotate: -10deg; translate: 0 -2px }
-}
+.prompt-list button:is(:hover,:focus-visible) span { color: var(--foreground) }
 
 /* Give the expanded instructions room on short displays. */
 @media (max-height: 740px) {
-  .install-art { max-height: 1.22em }
-  .install:has([aria-expanded=true]) .install-art {
-    max-height: 0;
-    margin-bottom: 0;
-    opacity: 0;
-    overflow: clip;
-  }
+  .install:has([aria-expanded=true]) .install-art { display: none }
   .install:has([aria-expanded=true]) { padding-top: 56px; padding-bottom: 10px }
   .install > p { margin-block: 12px 18px }
   .install-help { margin-top: 8px }
   .download-code { margin: 10px 0 }
-  @media (prefers-reduced-motion: no-preference) {
-    .install-art { transition: opacity .18s, max-height .36s var(--page-ease), margin-bottom .36s var(--page-ease) }
-    .install { transition: padding .36s var(--page-ease) }
-  }
 }
 
 /* The viewer keeps its controls in place as images change aspect ratio. */
@@ -281,13 +240,8 @@ dialog ::selection { background: var(--accent); color: #272120 }
 }
 .gallery-thumbnail:is(:hover,:focus-visible) svg { opacity: 1 }
 @media (prefers-reduced-motion: no-preference) {
-  .gallery-thumbnail img, .gallery-thumbnail svg, .gallery-controls :is(button,a) {
-    transition: scale .4s var(--nav-spring), opacity .22s, translate .36s var(--nav-spring);
-  }
-  .gallery-thumbnail:is(:hover,:focus-visible) img { scale: 1.035 }
-  .gallery-thumbnail:active img, .gallery-controls :is(button,a):active { scale: .94 }
-  .gallery-controls button:first-child:is(:hover,:focus-visible) { translate: -2px }
-  .gallery-controls button:nth-of-type(2):is(:hover,:focus-visible) { translate: 2px }
+  .gallery-thumbnail svg { transition: opacity .18s }
+  .gallery-controls button:is(:hover,:focus-visible) { color: var(--primary) }
   .gallery-full[data-direction="1"] { --slide-start: 24px }
   .gallery-full[data-direction="-1"] { --slide-start: -24px }
   .gallery-viewer[open] img { animation: gallery-slide .32s var(--page-ease) backwards }

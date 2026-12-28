@@ -194,13 +194,13 @@ export function DownloadButton({
             <X size={19} />
           </button>
           <div className="install-art" aria-hidden="true">
-            <Image className="install-app" src={sitePath('/sorty-icon.webp')} alt="" width={76} height={76} />
+            <Image className="install-app" src={sitePath('/desktop/sorty.png')} alt="" width={96} height={96} />
             <svg className="install-arrow" viewBox="0 0 88 42" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-              <path pathLength="1" d="M5 30Q36 -3 81 24" />
+              <path d="M5 30Q36 -3 81 24" />
               <path d="m69 28 13-4-5-13" />
             </svg>
             <span className="install-folder">
-              <Image src={sitePath('/desktop/folder.svg')} alt="" width={92} height={92} />
+              <Image src={sitePath('/desktop/folder.svg')} alt="" width={96} height={96} />
               <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
                 <path d="M21 6 40 39M27 6 8 39M5 31h21m8 0h9" />
               </svg>
@@ -214,25 +214,21 @@ export function DownloadButton({
           <button className="install-help" type="button" aria-expanded={showHelp} aria-controls={helpId} onClick={() => setShowHelp(!showHelp)}>
             Trouble opening Sorty? <ChevronDown size={17} aria-hidden />
           </button>
-          <div className="install-expand" id={helpId} inert={!showHelp}>
-            <div>
-              <div className="download-command" data-feedback={copyFeedback}>
-                <p>If macOS blocks Sorty, use this command only if you trust your download. It clears extended attributes, including quarantine, on the app in Applications.</p>
-                <div className="download-code">
-                  <code>{XATTR_COMMAND}</code>
-                  <button type="button" onClick={() => void copyCommand()} aria-label={copySucceeded ? 'Terminal command copied' : copyFailed ? 'Retry copying Terminal command' : 'Copy Terminal command'}>
-                    <span key={copyFeedback}>
-                      {copySucceeded ? <Check size={16} /> : copyFailed ? <X size={16} /> : <Copy size={16} />}
-                      {copySucceeded ? 'Copied' : copyFailed ? 'Retry' : 'Copy'}
-                    </span>
-                  </button>
-                </div>
-                <span className="sr-only" role="status">
-                  {copySucceeded ? 'Terminal command copied' : copyFailed ? 'Could not copy Terminal command' : ''}
+          <div className="download-command" id={helpId} hidden={!showHelp} data-feedback={copyFeedback}>
+            <p>If macOS blocks Sorty, use this command only if you trust your download. It clears extended attributes, including quarantine, on the app in Applications.</p>
+            <div className="download-code">
+              <code>{XATTR_COMMAND}</code>
+              <button type="button" onClick={() => void copyCommand()} aria-label={copySucceeded ? 'Terminal command copied' : copyFailed ? 'Retry copying Terminal command' : 'Copy Terminal command'}>
+                <span key={copyFeedback}>
+                  {copySucceeded ? <Check size={16} /> : copyFailed ? <X size={16} /> : <Copy size={16} />}
+                  {copySucceeded ? 'Copied' : copyFailed ? 'Retry' : 'Copy'}
                 </span>
-                <p>Paste into Terminal and press Return. Enter your Mac password (typing stays hidden), then open Sorty from Applications.</p>
-              </div>
+              </button>
             </div>
+            <span className="sr-only" role="status">
+              {copySucceeded ? 'Terminal command copied' : copyFailed ? 'Could not copy Terminal command' : ''}
+            </span>
+            <p>Paste into Terminal and press Return. Enter your Mac password (typing stays hidden), then open Sorty from Applications.</p>
           </div>
         </div>
       </dialog>
