@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FAQS } from '@/components/faq-data'
 import { trackWebInteraction } from '@/lib/analytics'
@@ -21,20 +20,18 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
   }
 
   return (
-    <div className="border-b border-border">
+    <div className="border-b-2 border-border">
       <button
         type="button"
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-4 py-4 text-left hover:text-primary"
+        className="flex w-full items-center gap-4 py-4 text-left transition-colors hover:text-foreground aria-expanded:text-foreground text-muted-foreground"
         aria-expanded={open}
       >
-        <span className="text-lg font-semibold">{q}</span>
-        <Plus
-          className={cn(
-            'size-5 shrink-0 text-primary transition-transform duration-300',
-            open && 'rotate-45',
-          )}
-        />
+        <span aria-hidden="true" className="relative grid size-5 shrink-0 place-items-center">
+          <span className="absolute h-0.5 w-4 bg-current" />
+          <span className={cn('absolute h-4 w-0.5 bg-current transition-transform duration-300', open && 'rotate-90')} />
+        </span>
+        <span className="text-lg font-bold in-[.document-page]:sm:text-2xl">{q}</span>
       </button>
       <div
         aria-hidden={!open}
@@ -45,7 +42,7 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
         )}
       >
         <div className="overflow-hidden">
-          <p className="pr-6 pb-6 text-base leading-relaxed text-muted-foreground">
+          <p className="pb-6 pl-9 text-base in-[.document-page]:sm:text-xl leading-relaxed text-muted-foreground">
             {a}
           </p>
         </div>

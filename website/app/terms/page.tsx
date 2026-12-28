@@ -52,6 +52,7 @@ export default function TermsPage() {
     <LegalPage
       title="Terms of Service"
       updated="June 2026"
+      updatedISO="2026-06"
       toc={TOC}
       summary={
         <>
