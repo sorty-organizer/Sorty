@@ -144,7 +144,7 @@ export default function PressPage() {
                       data-analytics-location="press"
                       data-analytics-target={file}
                     >
-                      <ArrowDownToLine aria-hidden="true" className="action-arrow arrow-down size-4" />{format}
+                      <ArrowDownToLine aria-hidden="true" className="size-4 shrink-0" />{format}
                     </a>
                   )
                 })}

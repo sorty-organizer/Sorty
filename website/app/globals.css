@@ -650,6 +650,15 @@ html:has(dialog[open]) { overflow: hidden }
   .release-list summary:is(:hover,:focus-visible) time { translate: -4px; color: var(--foreground) }
   .release-list summary:is(:hover,:focus-visible) .latest-release { scale: 1.06 }
   .press-art .asset-download:active { scale: .94 }
+  /* The last path draws the stationary download line. */
+  .press-art .asset-download:is(:hover, :focus-visible) svg path:not(:last-child) {
+    animation: drop-arrow .5s var(--nav-spring);
+  }
+  @keyframes drop-arrow {
+    40% { transform: translateY(7px); opacity: 0 }
+    41% { transform: translateY(-7px); opacity: 0 }
+    100% { transform: none; opacity: 1 }
+  }
   .policy-intro nav a:is(:hover,:focus-visible) { translate: 4px }
   .document-page :is(details:target > summary, .legal-prose > :target h2, article:target h3) {
     animation: locate 1.6s .35s var(--page-ease);
