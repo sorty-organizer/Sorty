@@ -3,6 +3,7 @@ import { sitePath } from '@/lib/site-paths'
 import { FeatureDialog } from './feature-dialog'
 import { AiPrompts } from './ai-prompts'
 import { Faq } from './faq'
+import { NativeLoop } from './native-loop'
 import { Privacy } from './privacy'
 import styles from './features.module.css'
 
@@ -105,11 +106,7 @@ export function Features() {
             <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.2"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
             <h2>{first}<br />{second}</h2>
-            {id === 'native' && (
-              <svg className={styles.loop} viewBox="0 0 162 58" fill="none" aria-hidden="true">
-                <path pathLength="1" d="M5 11C62 -4 157 2 157 29Q157 47 63 55" />
-              </svg>
-            )}
+            {id === 'native' && <NativeLoop />}
           </a>
           <FeatureDialog id={id} label={first + ' ' + second}>
             {id === 'privacy' ? <Privacy /> : <>

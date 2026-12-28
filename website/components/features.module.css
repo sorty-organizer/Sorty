@@ -23,12 +23,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 .feature > svg:first-child { width: 2.4em; height: 2.4em; margin-bottom: .65em; overflow: visible }
+.feature h2 { position: relative; z-index: 1 }
 .feature .loop {
   position: absolute;
-  width: 5.1em;
+  width: 5.25em;
+  max-width: none;
+  height: 1.833em;
   bottom: -.46em;
   pointer-events: none;
-  stroke: #c96bfa;
+  stroke: oklch(71.4% .203 305.504 / .95);
   stroke-width: 3;
   stroke-linecap: round;
   overflow: visible;
@@ -36,6 +39,11 @@
 .check { stroke-dasharray: 1; stroke-dashoffset: 1 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .loop { stroke-dasharray: 500 }
+  .loop[data-visible="false"] { stroke-dashoffset: 500 }
+  .loop[data-visible="true"] { animation: draw-loop .8s ease-in both }
+  @keyframes draw-loop { from { stroke-dashoffset: 500 } to { stroke-dashoffset: 0 } }
+
   .feature {
     --ease: cubic-bezier(.4,0,.2,1);
     --spring: cubic-bezier(.34,1.2,.64,1);
