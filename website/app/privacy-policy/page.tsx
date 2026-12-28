@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
-import { LegalPage, LegalSection } from '@/components/legal-page'
+import { ArrowDown, ShieldCheck } from 'lucide-react'
+import { LegalSection } from '@/components/legal-page'
+import { SiteNav } from '@/components/site-nav'
+import { SiteFooter } from '@/components/site-footer'
 import { PageStructuredData } from '@/components/page-structured-data'
 import { OG_IMAGE_PATH, SITE_URL } from '@/lib/site-metadata'
 
@@ -48,19 +51,8 @@ const TOC = [
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage
-      title="Privacy Policy"
-      updated="July 28, 2026"
-      toc={TOC}
-      summary={
-        <>
-          Sorty never sends us your files, folder names, paths, prompts, AI
-          responses, or API keys. The Mac app only sends anonymous product
-          analytics and crash reports after you explicitly opt in. This website
-          uses cookieless aggregate analytics with a persistent opt-out.
-        </>
-      }
-    >
+    <main className="document-page relative min-h-screen overflow-x-clip">
+      <SiteNav />
       <PageStructuredData
         name="Sorty Privacy Policy"
         description="How Sorty handles files, metadata, AI providers, and local storage."
@@ -68,6 +60,66 @@ export default function PrivacyPolicyPage() {
         dateModified="2026-07-28"
         breadcrumbs={[{ name: 'Sorty', path: '/' }, { name: 'Privacy Policy', path: '/privacy-policy' }]}
       />
+      <article className="mx-auto max-w-[832px] px-6 pt-12 pb-24 sm:px-8 sm:pt-20">
+        <header className="mb-12">
+          <h1 className="mb-3 text-[min(12vw,6rem)] leading-none font-bold">Privacy Policy</h1>
+          <p className="document-date text-lg text-muted-foreground sm:text-xl">
+            Last updated <time dateTime="2026-07-28">July 28, 2026</time>
+          </p>
+        </header>
+        <div className="policy-intro">
+          <h2 className="flex items-center gap-2 text-2xl font-bold">
+            <ShieldCheck aria-hidden="true" className="policy-shield size-7 text-primary" />
+            The short version
+          </h2>
+          <p className="mt-3 text-pretty text-lg leading-7 sm:text-xl">
+            Sorty never sends us your files, folder names, paths, prompts, AI
+            responses, or API keys. The Mac app only sends anonymous product
+            analytics and crash reports after you explicitly opt in. This website
+            uses cookieless aggregate analytics with a persistent opt-out.
+          </p>
+          <details className="group mt-8 border-y-2 border-border">
+            <summary className="flex cursor-pointer list-none items-center gap-4 py-4 text-xl font-bold text-muted-foreground transition-colors group-open:text-foreground hover:text-foreground">
+              <span aria-hidden="true" className="relative grid size-5 place-items-center">
+                <span className="absolute h-0.5 w-4 bg-current" />
+                <span className="absolute h-4 w-0.5 bg-current group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-300" />
+              </span>
+              On this page
+            </summary>
+            <nav aria-label="On this page">
+              <ol className="grid gap-x-6 pb-5 sm:grid-cols-2">
+                {TOC.map(({ id, label }, index) => (
+                  <li key={id}>
+                    <a
+                      href={`#${id}`}
+                      className="group/link flex items-center gap-2 py-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground"
+                      data-analytics-action="legal_section_opened"
+                      data-analytics-component="table_of_contents"
+                      data-analytics-location="legal_page"
+                      data-analytics-target={id}
+                    >
+                      <span className="w-7 text-primary tabular-nums">{index + 1}.</span>
+                      {label}
+                      <ArrowDown aria-hidden="true" className="size-4 opacity-0 group-hover/link:opacity-100 group-focus-visible/link:opacity-100 motion-safe:-translate-y-1 motion-safe:transition motion-safe:group-hover/link:translate-y-0 motion-safe:group-focus-visible/link:translate-y-0" />
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </details>
+        </div>
+        <div className="legal-prose mt-12 space-y-12 text-lg leading-7 text-muted-foreground [overflow-wrap:anywhere] [&_h2]:text-3xl [&_h2]:font-bold [&_li]:marker:text-primary [&_a]:underline">
+          <PolicySections />
+        </div>
+      </article>
+      <SiteFooter />
+    </main>
+  )
+}
+
+function PolicySections() {
+  return (
+    <>
       <LegalSection id="overview" heading="1. Overview">
         <p>
           Sorty (&quot;the App&quot;) is a native macOS application published by
@@ -102,7 +154,7 @@ export default function PrivacyPolicyPage() {
           send a bug description to Sentry, that text may contain details you
           include yourself.
         </p>
-        <h3 className="pt-1 text-base font-medium text-foreground">
+        <h3 className="pt-3 text-xl font-bold text-foreground">
           Optional Mac app analytics
         </h3>
         <p>
@@ -141,7 +193,7 @@ export default function PrivacyPolicyPage() {
           reliability telemetry commonly used by apps, limited here to the
           documented anonymous events.
         </p>
-        <h3 className="pt-1 text-base font-medium text-foreground">
+        <h3 className="pt-3 text-xl font-bold text-foreground">
           Cookieless website analytics
         </h3>
         <p>
@@ -194,7 +246,7 @@ export default function PrivacyPolicyPage() {
           analyzes your files, and you can switch or disable providers at any
           time in Settings → AI Provider.
         </p>
-        <h3 className="pt-1 text-base font-medium text-foreground">
+        <h3 className="pt-3 text-xl font-bold text-foreground">
           What is sent to cloud providers
         </h3>
         <p>
@@ -492,6 +544,6 @@ export default function PrivacyPolicyPage() {
           .
         </p>
       </LegalSection>
-    </LegalPage>
+    </>
   )
 }

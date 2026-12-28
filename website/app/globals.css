@@ -723,19 +723,24 @@ html:has(dialog[open]) { overflow: hidden }
     & path:not(:last-child) { transform: translateY(-4px) }
     & path:last-child { opacity: 1; stroke-dashoffset: 0; transition-delay: 75ms }
   }
-  .changelog-page h1 { animation: arrive .55s .15s ease-out backwards }
-  .changelog-update { animation: arrive .55s .3s ease-out backwards }
-  .changelog-page details::details-content {
+  .document-page h1 { animation: arrive .55s .15s ease-out backwards }
+  .document-date, .changelog-update { animation: arrive .55s .3s ease-out backwards }
+  .policy-intro { animation: arrive .55s .4s ease-out backwards }
+  .policy-shield { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
+  .policy-intro h2:hover .policy-shield { transform: rotate(-9deg) scale(1.1) }
+  .policy-shield path:last-child { stroke-dasharray: 10; transition: stroke-dashoffset .4s ease }
+  .policy-intro h2:hover .policy-shield path:last-child { stroke-dashoffset: -20 }
+  .document-page details::details-content {
     interpolate-size: allow-keywords;
     height: 0;
     overflow: clip;
     transition: height .3s ease, content-visibility .3s allow-discrete;
   }
-  .changelog-page details[open]::details-content { height: auto }
+  .document-page details[open]::details-content { height: auto }
 }
-.changelog-page summary::-webkit-details-marker { display: none }
+.document-page summary::-webkit-details-marker { display: none }
 @media (prefers-color-scheme: dark) {
-  .changelog-page {
+  .document-page {
     color-scheme: dark;
     --background: #1c1917;
     --foreground: #fff1df;
@@ -747,9 +752,9 @@ html:has(dialog[open]) { overflow: hidden }
     background: var(--background);
     color: var(--foreground);
   }
-  .changelog-page .masthead .btn-download { background: #fff1df0d }
-  .changelog-page .masthead nav a:hover { background: #fff1df18 }
-  .changelog-page .footer-wordmark { background-image: linear-gradient(#fff1df19, transparent) }
+  .document-page .masthead .btn-download { background: #fff1df0d }
+  .document-page .masthead nav a:hover { background: #fff1df18 }
+  .document-page .footer-wordmark { background-image: linear-gradient(#fff1df19, transparent) }
 }
 .mac-download {
   --shift: calc(1.14em + 10px);

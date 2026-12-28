@@ -498,7 +498,7 @@ function Release({ release }: { release: typeof releases[number] }) {
 export default function ChangelogPage() {
   const latest = releases[0].date
   return (
-    <main className="changelog-page relative min-h-screen overflow-x-clip">
+    <main className="document-page relative min-h-screen overflow-x-clip">
       <PageStructuredData
         name="Sorty changelog"
         description="Latest Sorty releases, improvements, and fixes."
