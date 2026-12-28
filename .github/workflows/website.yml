@@ -45,6 +45,8 @@ jobs:
           sparse-checkout: |
             website
             Assets/Screenshots
+            Assets/AppIcon
+            Resources/Assets.xcassets/SortyMascot.imageset
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

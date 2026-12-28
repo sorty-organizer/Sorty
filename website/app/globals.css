@@ -724,7 +724,7 @@ html:has(dialog[open]) { overflow: hidden }
     & path:last-child { opacity: 1; stroke-dashoffset: 0; transition-delay: 75ms }
   }
   .document-page h1 { animation: arrive .55s .15s ease-out backwards }
-  .document-lead, .document-date, .changelog-update { animation: arrive .55s .3s ease-out backwards }
+  .document-lead, .document-date, .document-page:not(.guide-page) .changelog-update { animation: arrive .55s .3s ease-out backwards }
   .policy-intro { animation: arrive .55s .4s ease-out backwards }
   .policy-shield { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
   .policy-intro h2:hover .policy-shield { transform: rotate(-9deg) scale(1.1) }
@@ -884,12 +884,7 @@ html:has(dialog[open]) { overflow: hidden }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .document-icon { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
-  .document-icon:hover, :is(a, h2, .group):is(:hover, :focus-visible) > .document-icon {
-    transform: rotate(-7deg) scale(1.06);
-  }
   .asset-download svg { transition: transform .25s ease }
-  .asset-download:is(:hover, :focus-visible) svg { transform: translateY(3px) }
   .asset-download:active svg { transform: translateY(1px) scale(.9) }
 }
 @media (prefers-color-scheme: dark) {
@@ -911,3 +906,46 @@ html:has(dialog[open]) { overflow: hidden }
 .faq-page button svg path:last-child { transform-origin: center; transition: transform .3s ease }
 .faq-page button[aria-expanded=true] svg path:last-child { transform: rotate(90deg) }
 .faq-page p { padding-inline: 36px 0; font-size: clamp(1.0625rem, 2.5vw, 1.25rem) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .missing-page > svg { animation: file-in .6s .18s var(--nav-spring) backwards }
+  .missing-sheet, .missing-cover { transform-origin: 40px 65px; transition: transform .5s var(--nav-spring) }
+  .missing-page:has(> svg:hover, a:hover, a:focus-visible) .missing-sheet { transform: translateY(-18px) rotate(8deg) }
+  .missing-page:has(> svg:hover, a:hover, a:focus-visible) .missing-cover { transform: scaleY(.76) }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .press-art img, .organizer-link img { transition: transform .5s var(--nav-spring) }
+  .press-art:focus-within img, .press-art:hover img { transform: translateY(-5px) rotate(-5deg) }
+  .press-art + .press-art:is(:hover, :focus-within) img { transform: translateY(-5px) rotate(5deg) }
+  .organizer-link:is(:hover, :focus-visible) img { transform: translateY(-6px) scale(1.08) }
+  .organizer-link:has(+ .organizer-link:is(:hover, :focus-visible)) img { transform: translateX(-4px) rotate(-5deg) }
+  .organizer-link:is(:hover, :focus-visible) + .organizer-link img { transform: translateX(4px) rotate(5deg) }
+  .asset-download:is(:hover, :focus-visible) svg path:not(:last-child) { animation: drop-arrow .5s var(--nav-spring) }
+  @keyframes drop-arrow {
+    40% { transform: translateY(7px); opacity: 0 }
+    41% { transform: translateY(-7px); opacity: 0 }
+    100% { transform: none; opacity: 1 }
+  }
+}
+@media print {
+  .guide-page details::details-content { content-visibility: visible; height: auto }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-body details summary > span { transition: transform .3s var(--nav-spring) }
+  .guide-body summary:is(:hover, :focus-visible) > span { transform: scale(1.16) }
+  .guide-body summary:active > span { transform: scale(.86) }
+  .guide-body details[open] > div { animation: answer-in .3s var(--page-ease) backwards }
+  @keyframes answer-in { from { opacity: 0; transform: translateY(-6px) } }
+  .guide-body .organizer-link, .guide-body .press-art {
+    animation: icon-in .45s var(--nav-spring) backwards;
+    animation-delay: calc(.9s + var(--order, 0) * 55ms);
+  }
+  .guide-body :is(.organizer-link, .press-art):nth-child(2) { --order: 1 }
+  .guide-body .organizer-link:nth-child(3) { --order: 2 }
+  .guide-body .organizer-link:nth-child(4) { --order: 3 }
+  @keyframes icon-in { from { opacity: 0; scale: .88 } }
+  .organizer-link:active img, .press-art:has(a:active) img { transform: scale(.94) }
+  .guide-page:has(:target) .guide-body { animation: none }
+}

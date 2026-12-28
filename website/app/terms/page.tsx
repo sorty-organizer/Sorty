@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
-import { LegalPage, LegalSection } from '@/components/legal-page'
+import { GuidePage } from '@/components/guide-page'
+import { GuideRow } from '@/components/guide-row'
+import { ChangelogIcon } from '@/components/changelog-icon'
 import { PageStructuredData } from '@/components/page-structured-data'
 import { sitePath } from '@/lib/site-paths'
 import { OG_IMAGE_PATH, SITE_URL } from '@/lib/site-metadata'
@@ -33,35 +35,14 @@ export const metadata: Metadata = {
   },
 }
 
-const TOC = [
-  { id: 'agreement', label: 'Agreement to Terms' },
-  { id: 'license', label: 'License & Open Source' },
-  { id: 'acceptable-use', label: 'Acceptable Use' },
-  { id: 'your-files', label: 'Your Files & Content' },
-  { id: 'ai-providers', label: 'AI Providers' },
-  { id: 'releases', label: 'Releases & Signing' },
-  { id: 'disclaimer', label: 'Disclaimer of Warranties' },
-  { id: 'liability', label: 'Limitation of Liability' },
-  { id: 'third-party', label: 'Third-Party Services' },
-  { id: 'changes', label: 'Changes to These Terms' },
-  { id: 'contact', label: 'Contact' },
-]
-
 export default function TermsPage() {
   return (
-    <LegalPage
-      title="Terms of Service"
-      updated="June 2026"
-      updatedISO="2026-06"
-      toc={TOC}
-      summary={
-        <>
-          Sorty is free, open-source software licensed under the GNU GPL v3.0.
-          You may use, modify, and redistribute it under that license. The App
-          is provided &quot;as is,&quot; without warranty of any kind. You are
-          responsible for your files and for reviewing suggested changes before
-          applying them.
-        </>
+    <GuidePage
+      title="Terms"
+      lead={
+        <p className="changelog-update flex w-fit items-center gap-2">
+          <ChangelogIcon /> Updated <time dateTime="2026-06">June 2026</time>
+        </p>
       }
     >
       <PageStructuredData
@@ -71,8 +52,28 @@ export default function TermsPage() {
         dateModified="2026-06-01"
         breadcrumbs={[{ name: 'Sorty', path: '/' }, { name: 'Terms of Service', path: '/terms' }]}
       />
-      <LegalSection id="agreement" heading="1. Agreement to Terms">
-        <p>
+      <section>
+        <h2 className="mb-5 text-4xl font-bold">The short version</h2>
+        <p className="mb-8 text-xl leading-7">
+          Sorty is free, open-source software licensed under the GNU GPL v3.0.
+          You may use, modify, and redistribute it under that license. The App
+          is provided &quot;as is,&quot; without warranty of any kind. You are
+          responsible for your files and for reviewing suggested changes before
+          applying them.
+        </p>
+        <div className="legal-prose [overflow-wrap:anywhere] [&_a]:underline">
+          <TermsSections />
+        </div>
+      </section>
+    </GuidePage>
+  )
+}
+
+function TermsSections() {
+  return (
+    <>
+      <GuideRow title="1. Agreement to Terms">
+        <p id="agreement" className="scroll-mt-44">
           These Terms of Service (&quot;Terms&quot;) govern your use of the Sorty
           macOS application (the &quot;App&quot;) and the Sorty website (the
           &quot;Site&quot;), collectively the &quot;Service.&quot; By
@@ -84,10 +85,10 @@ export default function TermsPage() {
           The Service is maintained by the Sorty open-source project and its
           contributors (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;).
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="license" heading="2. License & Open Source">
-        <p>
+      <GuideRow title="2. License & Open Source">
+        <p id="license" className="scroll-mt-44">
           Sorty is free and open-source software licensed under the{' '}
           <a
             href="https://www.gnu.org/licenses/gpl-3.0.en.html"
@@ -121,10 +122,10 @@ export default function TermsPage() {
           </a>
           .
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="acceptable-use" heading="3. Acceptable Use">
-        <p>
+      <GuideRow title="3. Acceptable Use">
+        <p id="acceptable-use" className="scroll-mt-44">
           You agree to use the Service lawfully and responsibly. You will not:
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
@@ -143,10 +144,10 @@ export default function TermsPage() {
             their terms.
           </li>
         </ul>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="your-files" heading="4. Your Files & Content">
-        <p>
+      <GuideRow title="4. Your Files & Content">
+        <p id="your-files" className="scroll-mt-44">
           You retain all rights to the files and content you organize with
           Sorty. Sorty reads and moves files only on your device and only within
           folders you explicitly grant access to. The App does not upload your
@@ -166,10 +167,10 @@ export default function TermsPage() {
           </a>{' '}
           for details on data handling.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="ai-providers" heading="5. AI Providers">
-        <p>
+      <GuideRow title="5. AI Providers">
+        <p id="ai-providers" className="scroll-mt-44">
           Sorty integrates with third-party AI providers you select and
           configure yourself, including{' '}
           <a
@@ -216,10 +217,10 @@ export default function TermsPage() {
           </a>
           , which keep processing on your Mac.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="releases" heading="6. Releases & Signing">
-        <p>
+      <GuideRow title="6. Releases & Signing">
+        <p id="releases" className="scroll-mt-44">
           Pre-built Sorty releases are distributed as ZIP archives and are not
           code-signed with an Apple Developer certificate. As a result, macOS
           may display a security warning on first launch. To proceed, you may
@@ -245,10 +246,10 @@ export default function TermsPage() {
           downloaded artifacts and for trusting the source from which you
           obtained them.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="disclaimer" heading="7. Disclaimer of Warranties">
-        <p>
+      <GuideRow title="7. Disclaimer of Warranties">
+        <p id="disclaimer" className="scroll-mt-44">
           The Service is provided &quot;as is&quot; and &quot;as
           available,&quot; without warranties of any kind, whether express or
           implied, including but not limited to implied warranties of
@@ -262,10 +263,10 @@ export default function TermsPage() {
           suggestions only. Always review them in the interactive preview before
           applying.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="liability" heading="8. Limitation of Liability">
-        <p>
+      <GuideRow title="8. Limitation of Liability">
+        <p id="liability" className="scroll-mt-44">
           To the maximum extent permitted by applicable law, neither Sorty nor
           its contributors shall be liable for any indirect, incidental,
           special, consequential, or punitive damages, or any loss of data,
@@ -277,10 +278,10 @@ export default function TermsPage() {
           Your sole and exclusive remedy for dissatisfaction with the Service is
           to stop using it and remove it from your device.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="third-party" heading="9. Third-Party Services">
-        <p>
+      <GuideRow title="9. Third-Party Services">
+        <p id="third-party" className="scroll-mt-44">
           The Service interacts with third-party components and services —
           including the{' '}
           <a
@@ -304,20 +305,20 @@ export default function TermsPage() {
           of these third parties. Your use of them is subject to their
           respective terms and policies.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="changes" heading="10. Changes to These Terms">
-        <p>
+      <GuideRow title="10. Changes to These Terms">
+        <p id="changes" className="scroll-mt-44">
           We may revise these Terms from time to time. Material changes will be
           reflected in the Changelog and via in-app notifications where
           appropriate. The &quot;Last updated&quot; date above indicates when
           these Terms were last revised. Continued use of the Service after
           changes constitutes acceptance of the updated Terms.
         </p>
-      </LegalSection>
+      </GuideRow>
 
-      <LegalSection id="contact" heading="11. Contact">
-        <p>
+      <GuideRow title="11. Contact">
+        <p id="contact" className="scroll-mt-44">
           For questions about these Terms, please open a{' '}
           <a
             href="https://github.com/sorty-organizer/Sorty/discussions"
@@ -339,7 +340,7 @@ export default function TermsPage() {
           </a>
           .
         </p>
-      </LegalSection>
-    </LegalPage>
+      </GuideRow>
+    </>
   )
 }

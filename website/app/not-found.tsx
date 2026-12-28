@@ -1,125 +1,34 @@
-'use client'
-
-import { useRef, useState } from 'react'
-import { ArrowLeft, FolderSearch } from 'lucide-react'
-import { useRouter } from 'next/navigation'
-import { FileIconField } from '@/components/file-icon-field'
-import { SortyLogo } from '@/components/sorty-logo'
-import { cn } from '@/lib/utils'
-import { trackWebInteraction } from '@/lib/analytics'
+import { ArrowLeft } from 'lucide-react'
+import { SiteNav } from '@/components/site-nav'
 import { sitePath } from '@/lib/site-paths'
 
 export default function NotFound() {
-  const router = useRouter()
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const [collapsing, setCollapsing] = useState(false)
-  const [target, setTarget] = useState<{ x: number; y: number } | null>(null)
-
-  const returnHome = () => {
-    if (collapsing) {
-      return
-    }
-
-    trackWebInteraction({
-      action: 'not_found_returned_home',
-      component: 'return_button',
-      location: 'not_found',
-      target: 'home',
-    })
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      router.push(sitePath('/'))
-      return
-    }
-
-    const bounds = buttonRef.current?.getBoundingClientRect()
-    setTarget(
-      bounds
-        ? {
-            x: bounds.left + bounds.width / 2,
-            y: bounds.top + bounds.height / 2,
-          }
-        : { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-    )
-    setCollapsing(true)
-    window.setTimeout(() => router.push(sitePath('/')), 560)
-  }
-
   return (
-    <main className="document-page relative min-h-screen overflow-hidden bg-background text-foreground">
-      <FileIconField
-        collapseTarget={target}
-        collapsing={collapsing}
-        obstacleSelector="[data-file-bounce]"
-      />
-
-      <section className="relative z-10 flex min-h-screen flex-col items-center justify-center px-6 py-16 text-center">
+    <main className="document-page grid min-h-svh grid-rows-[auto_1fr] [&>.masthead]:w-full">
+      <SiteNav />
+      <section className="missing-page flex flex-col items-center justify-center px-6 pb-24 text-center">
+        <svg aria-hidden="true" viewBox="0 0 80 72" className="mb-5 w-28 overflow-visible" fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round">
+          <path d="M7 43V18q0-6 6-6h16l8 8h30q6 0 6 6v17" />
+          <g className="missing-sheet" transform="translate(0 -9)">
+            <rect x="22" y="14" width="36" height="41" rx="5" fill="var(--background)" />
+            <path d="M34 25q0-5 6-5c7 0 8 7 3 9l-3 2" strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="40" cy="36" r="2" stroke="none" fill="currentColor" />
+          </g>
+          <path className="missing-cover" fill="var(--background)" d="M4 37q0-5 5-5h62q5 0 5 5l-4 23q-1 5-7 5H15q-6 0-7-5Z" />
+        </svg>
+        <h1 className="text-7xl leading-none font-bold sm:text-8xl">404</h1>
+        <p className="document-lead mt-4 text-xl text-muted-foreground">This folder is empty.</p>
         <a
           href={sitePath('/')}
-          className="absolute top-6 left-6"
-          data-file-bounce
+          className="btn-download group mt-8"
           data-analytics-action="not_found_returned_home"
-          data-analytics-component="logo"
+          data-analytics-component="return_button"
           data-analytics-location="not_found"
           data-analytics-target="home"
         >
-          <SortyLogo />
+          <ArrowLeft aria-hidden="true" className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />
+          Back to Sorty
         </a>
-
-        <div
-          className="mb-8 flex size-16 items-center justify-center rounded-2xl border border-border bg-secondary"
-          data-file-bounce
-        >
-          <FolderSearch className="size-8 text-primary" strokeWidth={1.7} />
-        </div>
-
-        <p
-          className="mb-3 font-mono text-sm font-medium tracking-[0.24em] text-primary/80 uppercase"
-          data-file-bounce
-        >
-          404
-        </p>
-        <h1
-          className="max-w-2xl text-5xl font-bold leading-none text-balance sm:text-7xl"
-          data-file-bounce
-        >
-          This folder is empty
-        </h1>
-        <p
-          className="document-lead mt-5 max-w-xl text-lg leading-7 text-muted-foreground sm:text-xl"
-          data-file-bounce
-        >
-          The page you were looking for moved, vanished, or never made it into
-          the plan.
-        </p>
-
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={returnHome}
-          disabled={collapsing}
-          data-file-bounce
-          className={cn(
-            'btn-download relative mt-9 inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-transform duration-200 hover:scale-[1.02] focus-visible:ring-3 focus-visible:ring-primary/45 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-95',
-            collapsing && 'scale-105 shadow-primary/50',
-          )}
-        >
-          {collapsing && (
-            <>
-              <span className="absolute inset-[-10px] animate-ping rounded-full border border-primary/50" />
-              <span className="absolute inset-[-18px] rounded-full border border-primary/20" />
-            </>
-          )}
-          <ArrowLeft
-            className={cn(
-              'relative size-4 transition-transform duration-200',
-              collapsing && '-translate-x-1',
-            )}
-          />
-          <span className="relative">
-            {collapsing ? 'Returning...' : 'Return to website'}
-          </span>
-        </button>
       </section>
     </main>
   )
