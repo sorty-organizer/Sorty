@@ -1,4 +1,7 @@
-import { initializeWebsiteAnalytics } from './lib/analytics'
+import {
+  initializeWebsiteAnalytics,
+  isWebsiteAnalyticsEnabled,
+} from './lib/analytics'
 
 const initializeAnalyticsAfterInteraction = () => initializeWebsiteAnalytics()
 
@@ -13,11 +16,30 @@ window.setTimeout(initializeWebsiteAnalytics, 10_000)
 
 let reliabilityModule: Promise<typeof import('./lib/reliability')> | undefined
 
-const initializeReliabilityAfterInteraction = () => {
+const loadWebsiteReliability = () => {
+  if (!isWebsiteAnalyticsEnabled()) {
+    return
+  }
+
   reliabilityModule ??= import('./lib/reliability')
   void reliabilityModule.then(({ initializeWebsiteReliability }) =>
     initializeWebsiteReliability(),
   )
+}
+
+const initializeReliabilityAfterInteraction = () => {
+  window.removeEventListener('pointerdown', initializeReliabilityAfterInteraction)
+  window.removeEventListener('keydown', initializeReliabilityAfterInteraction)
+
+  if (!isWebsiteAnalyticsEnabled()) {
+    return
+  }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(loadWebsiteReliability, { timeout: 2_000 })
+  } else {
+    window.setTimeout(loadWebsiteReliability, 1_000)
+  }
 }
 
 window.addEventListener('pointerdown', initializeReliabilityAfterInteraction, {
