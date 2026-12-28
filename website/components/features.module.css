@@ -37,23 +37,33 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .feature {
-    --ease: cubic-bezier(.22,.72,.25,1);
-    --duration: 280ms;
+    --ease: cubic-bezier(.4,0,.2,1);
+    --spring: cubic-bezier(.34,1.2,.64,1);
   }
-  .feature:is(:hover,:focus-visible,:active) { --duration: 390ms }
-  .feature :is(.sheet,.cover,.pupil,.back,.front,.minute,.hour,.bell,.clapper,.dot,.slider,.glint) {
+  .feature :is(.sheet,.cover,.pupil,.back,.front,.minute,.hour,.bell,.clapper,.dot,.slider,.bolt) {
     transform-origin: 32px 32px;
-    transition: transform var(--duration) var(--ease);
+    transition: transform .3s var(--ease);
+  }
+  .feature :is(.sheet,.cover,.back,.front) {
+    transition: transform .5s var(--spring);
+    transform-origin: 32px 50px;
   }
   .feature .cover { transform-origin: 32px 55px }
-  .feature .minute { transition-duration: 460ms }
+  .feature .minute { transition-duration: 350ms }
+  .feature .hour { transition-duration: 300ms; transition-delay: 25ms }
   .feature .bell { transform-origin: 32px 8px }
   .feature .clapper { transform-origin: 32px 48px; transition-delay: 65ms }
-  .feature .dot { transform-origin: 50px 12px }
-  .feature .slider:last-child { transition-delay: 60ms }
+  .feature .dot { transition-delay: 25ms; transition-duration: 350ms }
+  .feature .slider:last-child { transition-delay: 45ms }
   .feature .keyhole { transition: opacity .14s .16s }
   .feature .check { transition: stroke-dashoffset .18s ease-in }
-  .feature .glint { transition: transform .46s cubic-bezier(.35,0,.2,1) }
+  .feature .echo {
+    transform-origin: 32px 26px;
+    transform: scale(.25);
+    opacity: 0;
+    filter: blur(3px);
+    transition: transform .3s var(--ease), opacity .3s var(--ease), filter .3s var(--ease);
+  }
 
   .feature:is(:hover,:focus-visible,:active) {
     .sheet { transform: translateY(-7px) rotate(-3deg) }
@@ -61,16 +71,17 @@
     .pupil { transform: translate(6px,-1px) }
     .back { transform: translate(-4px,1px) rotate(-5deg) }
     .front { transform: translate(4px,-1px) rotate(5deg) }
-    .minute { transform: rotate(-120deg) }
-    .hour { transform: rotate(-10deg) }
-    .bell { transform: rotate(9deg) }
+    .minute { transform: rotate(-180deg) }
+    .hour { transform: rotate(-45deg) }
+    .bell { transform: rotate(12deg) }
     .clapper { transform: rotate(-16deg) }
-    .dot { transform: translate(1px,-2px) scale(1.06) }
+    .dot { transform: translate(-2px,-2px) }
     .slider { transform: translateX(-16px) }
     .slider:last-child { transform: translateX(16px) }
     .keyhole { opacity: 0; transition-delay: 0s }
     .check { stroke-dashoffset: 0; transition: stroke-dashoffset .29s .11s var(--ease) }
-    .glint { transform: translateY(86px) }
+    .echo { transform: translate(-12px,-14px) scale(.5); opacity: 1; filter: blur(0) }
+    .bolt { transform: translateX(9px); transition-delay: .1s }
   }
 }
 .dialog {

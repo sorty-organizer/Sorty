@@ -88,12 +88,9 @@ const features = [
     id: 'native', first: 'Native', second: 'Mac app',
     detail: 'Sorty is built with SwiftUI for macOS 15 or later. It works on Apple silicon and Intel Macs, with shortcuts in Finder and the menu bar.',
     icon: <>
-      <defs>
-        <clipPath id="native-bolt"><path d="M38 3 12 36h17l-4 25 27-35H34Z" /></clipPath>
-      </defs>
-      <path d="M38 3 12 36h17l-4 25 27-35H34Z" fill="currentColor" strokeWidth="3" />
-      <g clipPath="url(#native-bolt)">
-        <path className={styles.glint} d="M8 -3 56 -21" stroke="var(--background)" strokeWidth="11" />
+      <g fill="currentColor" strokeWidth="3">
+        <path className={styles.echo} d="M38 3 12 36h17l-4 25 27-35H34Z" />
+        <path className={styles.bolt} d="M38 3 12 36h17l-4 25 27-35H34Z" />
       </g>
     </>,
   },
