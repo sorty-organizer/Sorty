@@ -116,7 +116,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: website/.next/cache
-          key: nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-${{ hashFiles('website/app/**', 'website/components/**', 'website/lib/**', 'website/public/**', 'website/tsconfig.json') }}
+          key: nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-${{ hashFiles('website/app/**', 'website/components/**', 'website/lib/**', 'website/tsconfig.json') }}
           restore-keys: |
             nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-
 
