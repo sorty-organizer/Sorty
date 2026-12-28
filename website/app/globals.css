@@ -129,100 +129,6 @@
   }
 }
 
-.download-modal-backdrop {
-  animation: download-modal-backdrop-in 0.2s ease-out;
-}
-.download-modal-panel {
-  animation: download-modal-panel-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.copy-command-row {
-  position: relative;
-}
-.copy-command-row::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: 0.75rem;
-  box-shadow:
-    0 0 0 1px oklch(0.62 0.19 256 / 32%),
-    0 0 30px -8px oklch(0.62 0.19 256 / 70%);
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-.copy-command-row.is-copied::after {
-  opacity: 1;
-}
-.copy-command-button {
-  --copy-glow: oklch(1 0 0 / 32%);
-  position: relative;
-  overflow: hidden;
-  transform: translateZ(0);
-  will-change: transform;
-  transition:
-    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 0.25s ease,
-    color 0.25s ease,
-    box-shadow 0.3s ease;
-}
-.copy-command-button:hover {
-  transform: translateY(-1px) scale(1.04) translateZ(0);
-  box-shadow: 0 0 18px -4px var(--copy-glow);
-}
-.copy-command-button:active {
-  transform: scale(0.95) translateZ(0);
-  transition-duration: 0.1s;
-}
-.copy-command-button.is-copied {
-  --copy-glow: oklch(0.62 0.19 256 / 85%);
-  box-shadow:
-    0 0 0 1px oklch(0.62 0.19 256 / 40%),
-    0 0 22px -4px var(--copy-glow);
-  animation: copy-command-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
-}
-.copy-command-button.is-failed {
-  --copy-glow: oklch(0.6 0.22 25 / 75%);
-}
-.copy-command-label {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(0.5rem) scale(0.92);
-  transition:
-    opacity 0.15s ease,
-    transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.copy-command-label.is-visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition-duration: 0.2s, 0.32s;
-}
-.copy-command-label.is-copied .copy-command-check {
-  animation: copy-command-check-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 0.05s backwards;
-}
-.copy-command-shine {
-  position: absolute;
-  inset: -30% -40%;
-  pointer-events: none;
-  transform: translateX(-130%) skewX(-18deg);
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    oklch(1 0 0 / 50%) 50%,
-    transparent 70%
-  );
-  opacity: 0;
-}
-.copy-command-button.is-copied .copy-command-shine {
-  animation: copy-command-shine 0.7s ease-out 0.1s;
-}
-/* AI prompt pill buttons reuse the copy-command motion language: a springy pop
-   on the button, a rotating check swap, a sheen sweep, and a status line that
-   drifts in. Transform/opacity only, so it stays on the compositor. */
 .ai-prompt-button {
   position: relative;
   overflow: hidden;
@@ -351,120 +257,21 @@
     transform: translateY(0);
   }
 }
-.modal-action-highlight::before {
-  content: "";
-  position: absolute;
-  top: -45%;
-  left: 50%;
-  z-index: 0;
-  width: 72%;
-  height: 90%;
-  pointer-events: none;
-  border-radius: 9999px;
-  background: radial-gradient(
-    ellipse at top,
-    oklch(1 0 0 / 64%) 0%,
-    oklch(1 0 0 / 18%) 42%,
-    transparent 74%
-  );
-  mix-blend-mode: screen;
-  opacity: 0.3;
-  transform: translateX(-50%) scale(0.9);
-  transition:
-    opacity 0.25s ease,
-    transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.modal-action-highlight:hover::before,
-.modal-action-highlight:focus-visible::before {
-  opacity: 0.92;
-  transform: translateX(-50%) scale(1.22, 1.3);
-}
-@keyframes download-modal-backdrop-in {
-  0% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-@keyframes download-modal-panel-in {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes copy-command-pop {
-  0% {
-    transform: scale(0.92) translateZ(0);
-  }
-  55% {
-    transform: scale(1.06) translateZ(0);
-  }
-  100% {
-    transform: scale(1) translateZ(0);
-  }
-}
-@keyframes copy-command-check-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.4) rotate(-12deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.15) rotate(3deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-}
-@keyframes copy-command-shine {
-  0% {
-    opacity: 0;
-    transform: translateX(-130%) skewX(-18deg);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(130%) skewX(-18deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .download-modal-backdrop,
-  .download-modal-panel,
   .ai-prompt-status {
     animation: none;
   }
-  .copy-command-button.is-copied,
-  .copy-command-label.is-copied .copy-command-check,
-  .copy-command-button.is-copied .copy-command-shine,
   .ai-prompt-button.is-copied,
   .ai-prompt-icon-check.is-visible,
   .ai-prompt-button.is-copied .ai-prompt-shine {
     animation: none;
   }
-  .copy-command-label.is-copied .copy-command-check {
-    opacity: 1;
-    transform: none;
-  }
-  .copy-command-row::after,
-  .copy-command-button,
-  .copy-command-label,
   .ai-prompt-button,
   .ai-prompt-icon-copy,
   .ai-prompt-icon-check,
-  .ai-prompt-status,
-  .modal-action-highlight::before {
+  .ai-prompt-status {
     transition: none;
   }
-  .copy-command-button:hover,
-  .copy-command-button:active,
   .ai-prompt-button:hover,
   .ai-prompt-button:active {
     transform: translateZ(0);
@@ -876,7 +683,7 @@ html:has(dialog[open]) { overflow: hidden }
 @keyframes swap-arrows { to { transform: translateX(var(--travel, 100%)) } }
 .mentions strong { display: block; font-size: 16px; margin-top: 3px; letter-spacing: -.04em }
 @media (prefers-reduced-motion: no-preference) {
-  .masthead > a, .masthead nav > a, .headline, .intro .actions > * {
+  .masthead > a, .masthead nav > a, .headline, .intro .actions > :not(dialog) {
     animation: arrive .61s cubic-bezier(.2,.8,.2,1) backwards;
   }
   .masthead nav > a:nth-child(1) { animation-delay: 55ms }
@@ -887,7 +694,7 @@ html:has(dialog[open]) { overflow: hidden }
   .headline .folder { animation: file-in .75s .34s cubic-bezier(.2,.85,.2,1.25) backwards }
   .headline mark { animation: underline .48s .57s cubic-bezier(.2,.7,.25,1) backwards }
   .intro .actions > :first-child { animation-delay: .41s }
-  .intro .actions > :nth-child(2) { animation-delay: .48s }
+  .intro .actions > :nth-child(2 of :not(dialog)) { animation-delay: .48s }
   .intro .actions > .mentions { animation-delay: .53s }
 }
 @keyframes title-in { from { opacity: 0; transform: translateY(32px) rotate(2deg) } }
@@ -981,3 +788,101 @@ html:has(dialog[open]) { overflow: hidden }
     transform: translate(var(--arrow-travel, 3px, -3px));
   }
 }
+
+.download-notice {
+  margin: auto;
+  width: min(500px, 94vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 24px 80px #21141133, 0 4px 14px #21141112;
+  text-align: left;
+  font-size: 15px;
+  letter-spacing: normal;
+  overscroll-behavior: contain;
+}
+.download-notice::backdrop {
+  background: #24181055;
+  backdrop-filter: blur(6px);
+}
+.download-content { padding: clamp(18px, 5vw, 28px) }
+.download-heading, .download-code, .download-code span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.download-heading h2 { font-size: clamp(19px, 5vw, 25px); font-weight: 700; letter-spacing: -.04em }
+.download-notice button, .download-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  font-weight: 650;
+}
+.download-badge { width: 44px; height: 44px; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent) }
+.download-heading button { margin-left: auto; width: 34px; height: 34px; color: var(--muted-foreground) }
+.download-heading button:hover { background: var(--secondary); color: var(--foreground) }
+.download-notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px }
+.download-content > p { margin: 18px 0 }
+.download-command {
+  padding: 16px;
+  border-radius: 17px;
+  background: var(--secondary);
+  font-size: 14px;
+}
+.download-command p { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground) }
+.download-code {
+  margin-top: 12px;
+  padding: 6px 6px 6px 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+.download-code code { font-size: 12px; overflow-wrap: anywhere; user-select: all }
+.download-code code::selection { background: var(--accent); color: #272120 }
+.download-code button { margin-left: auto; width: 86px; height: 36px; border-radius: 9px; background: var(--secondary); font-size: 13px }
+.download-code span { gap: 6px }
+.download-command[data-feedback=copied] .download-code { border-color: var(--primary) }
+.download-command[data-feedback=copied] button { background: var(--primary); color: var(--background) }
+.download-command[data-feedback=failed] button { background: var(--destructive); color: white }
+.download-done { margin: 20px 0 0 auto; padding: 11px 26px; background: var(--foreground); color: var(--background) }
+@media (max-width: 480px) {
+  .download-notice { margin-bottom: 3vw; max-height: 94dvh }
+  .download-code { flex-direction: column; align-items: stretch; padding: 10px }
+  .download-code button, .download-done { width: 100%; height: 44px }
+  .download-heading { gap: 8px }
+  .download-badge { width: 36px; height: 36px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .download-notice, .download-notice::backdrop {
+    opacity: 0;
+    transition: opacity .18s ease, transform .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
+  }
+  .download-notice { transform: translateY(14px) scale(.97) }
+  .download-notice[open], .download-notice[open]::backdrop { opacity: 1 }
+  .download-notice[open] { transform: none; transition: opacity .2s ease, transform .38s cubic-bezier(.2,.85,.3,1.12) }
+  @starting-style {
+    .download-notice[open], .download-notice[open]::backdrop { opacity: 0 }
+    .download-notice[open] { transform: translateY(24px) scale(.96) }
+  }
+  .download-notice[open] .download-badge svg { animation: download-land .48s .1s backwards }
+  .download-notice[open] .download-command { animation: arrive .32s .07s backwards }
+  .download-notice[open] .download-done { animation: arrive .32s .12s backwards }
+  .download-notice button, .download-code, .download-heading button svg {
+    transition: transform .25s cubic-bezier(.2,.8,.3,1.2), background-color .2s, color .2s, border-color .25s;
+  }
+  .download-heading button:is(:hover,:focus-visible) svg { transform: rotate(90deg) }
+  .download-notice button:hover { transform: translateY(-2px) }
+  .download-notice button:active { transform: scale(.95); transition-duration: .09s }
+  .download-code span { animation: download-label .28s cubic-bezier(.2,.8,.3,1.2) }
+}
+@keyframes download-land {
+  from { transform: translateY(-9px); opacity: 0 }
+  58% { transform: translateY(3px) }
+  80% { transform: translateY(-1px) }
+  to { transform: none; opacity: 1 }
+}
+@keyframes download-label { from { opacity: 0; transform: translateY(4px) scale(.92) } }
