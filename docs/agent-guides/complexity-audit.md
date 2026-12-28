@@ -72,7 +72,9 @@ Implemented catalog and AI cuts:
 
 These batches remove 357 production lines and no dependencies. Keep website
 `clsx` and `tailwind-merge`, which serve the shared `cn` helper, and `shadcn`,
-whose stylesheet is imported by `globals.css`. No dependency removal was
+whose stylesheet is imported by `globals.css` (`tailwind-merge` was later
+removed from `cn()` since no call site passed conflicting Tailwind utility
+groups). No dependency removal was
 established by this caller audit. Existing public callbacks, launch hydration,
 provider credential paths, and the earlier Keep decisions remain untouched.
 
