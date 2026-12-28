@@ -4,7 +4,7 @@ import { sitePath } from '@/lib/site-paths'
 
 export function Pricing() {
   return (
-    <section id="pricing" className="closing">
+    <section id="pricing" className="closing reveal">
       <h2 className="sr-only">Free and open source</h2>
       <MacDownload location="pricing" />
       <small>

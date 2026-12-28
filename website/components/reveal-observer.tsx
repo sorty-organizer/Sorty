@@ -10,15 +10,18 @@ export function RevealObserver() {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
+          // Only hide offscreen content once we know the observer is running.
           if (!entry.isIntersecting) {
+            entry.target.classList.add('is-pending')
             continue
           }
 
+          entry.target.classList.remove('is-pending')
           entry.target.classList.add('is-visible')
           observer.unobserve(entry.target)
         }
       },
-      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' },
+      { threshold: 0 },
     )
 
     const frame = window.requestAnimationFrame(() => {

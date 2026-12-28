@@ -467,7 +467,7 @@ function Release({ release }: { release: typeof releases[number] }) {
       <summary className="flex list-none items-center gap-4 py-[17px] text-muted-foreground transition-colors hover:text-foreground group-open:text-foreground">
         <span aria-hidden="true" className="relative grid size-[22px] place-items-center opacity-75">
           <span className="absolute h-0.5 w-4 bg-current" />
-          <span className="absolute h-4 w-0.5 bg-current transition-transform duration-300 group-open:rotate-90" />
+          <span className="absolute h-4 w-0.5 bg-current" />
         </span>
         <span className="text-2xl font-bold">{release.version}</span>
         <time className="ml-auto text-base text-muted-foreground sm:text-lg" dateTime={release.date}>{day.format(new Date(release.date))}</time>
@@ -511,12 +511,12 @@ export default function ChangelogPage() {
       <div className="mx-auto max-w-[832px] px-6 pt-12 pb-24 sm:px-8 sm:pt-20">
         <header className="mb-12">
           <h1 className="mb-3 text-[min(15vw,3.75rem)] leading-none font-bold sm:text-8xl">Changelog</h1>
-          <p className="changelog-update flex w-fit items-center gap-2 text-xl text-muted-foreground">
+          <p className="changelog-update document-lead flex w-fit items-center gap-2 text-xl text-muted-foreground">
             <ChangelogIcon />
             <time dateTime={latest}>Updated {month.format(new Date(latest))}</time>
           </p>
         </header>
-        <div className="space-y-16">
+        <div className="release-list space-y-16">
           {SERIES.map(({ version, summary }) => (
             <section key={version}>
               <h2 className="mb-6 text-4xl font-bold">{version}</h2>

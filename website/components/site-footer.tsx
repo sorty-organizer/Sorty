@@ -54,7 +54,7 @@ export function SiteFooter() {
   const menu = useRef<HTMLDivElement>(null)
 
   return (
-    <footer id="footer" data-analytics-section="footer" className="site-footer">
+    <footer id="footer" data-analytics-section="footer" className="site-footer reveal">
       <nav aria-label="Footer" className="footer-icons">
         {shortcuts.map(({ label, href, Icon, action, target }) => (
           <a key={label} className="footer-icon" href={href} aria-label={label}

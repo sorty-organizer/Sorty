@@ -95,37 +95,16 @@
   }
 }
 
-/* Keep scroll reveals cheap and stable. Animating blur across large cards can
-   flash as the browser promotes and repaints each glass layer. */
-.reveal {
-  opacity: 0.82;
-  transform: translateY(10px);
-  transition:
-    opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* Immediate page content starts in its entrance state before the first paint,
-   so it moves into place exactly once instead of pulsing backward. */
-@starting-style {
-  .reveal.reveal-on-enter.is-visible {
-    opacity: 0.85;
-    transform: translateY(8px);
+@media (prefers-reduced-motion: no-preference) {
+  .reveal.is-pending:not(:focus-within, :target) {
+    opacity: 0;
+    translate: 0 20px;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
+  .reveal.is-visible {
+    transition: opacity .5s var(--page-ease), translate .5s var(--page-ease);
   }
-  html {
-    scroll-behavior: auto;
+  @starting-style {
+    .reveal.reveal-on-enter.is-visible { opacity: 0; translate: 0 20px }
   }
 }
 
@@ -440,7 +419,6 @@ mark, .highlight-pill {
 .folder:hover i, button:is(:hover,:focus-visible) .folder i { transform: translateY(-18%) rotate(5deg) }
 .folder:hover::after, button:is(:hover,:focus-visible) .folder::after { transform: perspective(2em) rotateX(-24deg) }
 
-@keyframes settle { from { opacity: 0; transform: translateY(6px) scale(.9) } }
 @media (max-width: 800px) {
   .masthead { padding: 20px 5% }
   .masthead .btn-download { display: none }
@@ -463,7 +441,8 @@ mark, .highlight-pill {
   .version, .soft-button span { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important }
+  html { scroll-behavior: auto }
+  *, *::before, *::after, *::backdrop { transition: none !important; animation: none !important }
 }
 
 .privacy-block p { margin: 16px 0; color: var(--muted-foreground); line-height: 1.6 }
@@ -533,7 +512,6 @@ mark, .highlight-pill {
   font-size: 14px;
   box-shadow: 0 16px 50px #38282024;
 }
-.footer-links:popover-open { animation: settle .22s ease-out }
 .footer-links::backdrop { background: #38282022 }
 .footer-links :is(a,button) { color: var(--muted-foreground); transition: color .2s ease }
 .footer-links :is(a,button):is(:hover, :focus-visible) { color: var(--primary) }
@@ -572,9 +550,6 @@ html:has(dialog[open]) { overflow: hidden }
     & path:not(:last-child) { transform: translateY(-4px) }
     & path:last-child { opacity: 1; stroke-dashoffset: 0; transition-delay: 75ms }
   }
-  .document-page h1 { animation: arrive .55s .15s ease-out backwards }
-  .document-lead, .document-date, .document-page:not(.guide-page) .changelog-update { animation: arrive .55s .3s ease-out backwards }
-  .policy-intro { animation: arrive .55s .4s ease-out backwards }
   .policy-shield { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
   .policy-intro h2:hover .policy-shield { transform: rotate(-9deg) scale(1.1) }
   .policy-shield path:last-child { stroke-dasharray: 10; transition: stroke-dashoffset .4s ease }
@@ -583,13 +558,14 @@ html:has(dialog[open]) { overflow: hidden }
     interpolate-size: allow-keywords;
     height: 0;
     overflow: clip;
-    transition: height .3s ease, content-visibility .3s allow-discrete;
+    opacity: 0;
+    transition: height .3s var(--page-ease), opacity .3s var(--page-ease), content-visibility .3s allow-discrete;
   }
-  .document-page details[open]::details-content { height: auto }
+  .document-page details[open]::details-content { height: auto; opacity: 1 }
 }
 .document-page summary::-webkit-details-marker { display: none }
 @media (prefers-color-scheme: dark) {
-  .document-page {
+  :root:has(.document-page), .document-page {
     color-scheme: dark;
     --background: #1c1917;
     --foreground: #fff1df;
@@ -690,23 +666,6 @@ html:has(dialog[open]) { overflow: hidden }
 }
 @keyframes swap-arrows { to { transform: translateX(var(--travel, 100%)) } }
 .mentions strong { display: block; font-size: 16px; margin-top: 3px; letter-spacing: -.04em }
-@media (prefers-reduced-motion: no-preference) {
-  .masthead > a, .masthead nav > a, .headline, .intro .actions > :not(dialog) {
-    animation: arrive .61s cubic-bezier(.2,.8,.2,1) backwards;
-  }
-  .masthead nav > a:nth-child(1) { animation-delay: 55ms }
-  .masthead nav > a:nth-child(2) { animation-delay: 95ms }
-  .masthead nav > a:nth-child(3) { animation-delay: 135ms }
-  .headline { animation: title-in .54s .24s ease backwards }
-  .headline + .headline { animation-delay: .41s }
-  .headline .folder { animation: file-in .75s .34s cubic-bezier(.2,.85,.2,1.25) backwards }
-  .headline mark { animation: underline .48s .57s cubic-bezier(.2,.7,.25,1) backwards }
-  .intro .actions > :first-child { animation-delay: .41s }
-  .intro .actions > :nth-child(2 of :not(dialog)) { animation-delay: .48s }
-  .intro .actions > .mentions { animation-delay: .53s }
-}
-@keyframes title-in { from { opacity: 0; transform: translateY(32px) rotate(2deg) } }
-@keyframes arrive { from { opacity: 0; transform: translateY(20px) } }
 @keyframes file-in { from { opacity: 0; transform: translateY(-28%) rotate(14deg) scale(.65) } }
 @keyframes underline { from { background-size: 0 100% } to { background-size: 100% 100% } }
 @media (min-width: 801px) {
@@ -744,9 +703,12 @@ html:has(dialog[open]) { overflow: hidden }
 .faq-page button:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--foreground) }
 .faq-page button:focus-visible { outline-offset: 0; border-radius: 8px }
 .faq-page button span { font-size: clamp(1.125rem, 3vw, 1.5rem); font-weight: 700 }
-.faq-page button svg { order: -1; color: currentColor; rotate: none }
-.faq-page button svg path:last-child { transform-origin: center; transition: transform .3s ease }
-.faq-page button[aria-expanded=true] svg path:last-child { transform: rotate(90deg) }
+.faq-page button svg { order: -1; color: currentColor }
+.faq-toggle svg path { transform-origin: center }
+.faq-toggle[aria-expanded=true] path,
+.document-page details[open] > summary > span:first-child > span { rotate: 90deg }
+.faq-toggle[aria-expanded=true] path:first-child,
+.document-page details[open] > summary > span:first-child > span:first-child { scale: 0 1 }
 .faq-page p { padding-inline: 36px 0; font-size: clamp(1.0625rem, 2.5vw, 1.25rem) }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -765,15 +727,20 @@ html:has(dialog[open]) { overflow: hidden }
   .organizer-link:is(:hover, :focus-visible) + .organizer-link img { transform: translateX(4px) rotate(5deg) }
 }
 @media print {
-  .guide-page details::details-content { content-visibility: visible; height: auto }
+  .guide-page details::details-content { content-visibility: visible; height: auto; opacity: 1 }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .guide-body details summary > span { transition: transform .3s var(--nav-spring) }
-  .guide-body summary:is(:hover, :focus-visible) > span { transform: scale(1.16) }
-  .guide-body summary:active > span { transform: scale(.86) }
-  .guide-body details[open] > div { animation: answer-in .3s var(--page-ease) backwards }
-  @keyframes answer-in { from { opacity: 0; transform: translateY(-6px) } }
+  .faq-toggle svg, .document-page summary > span:first-child {
+    transition: scale .3s var(--nav-spring);
+  }
+  .faq-toggle:is(:hover, :focus-visible) svg,
+  .document-page summary:is(:hover, :focus-visible) > span:first-child { scale: 1.14 }
+  .faq-toggle:active svg, .document-page summary:active > span:first-child { scale: .88 }
+  .faq-toggle svg path, .document-page summary > span:first-child > span {
+    transition: rotate .3s var(--page-ease), scale .3s var(--page-ease);
+  }
+  .faq-toggle + div { transition: grid-template-rows .3s var(--page-ease), opacity .3s var(--page-ease) }
   .guide-body .organizer-link, .guide-body .press-art {
     animation: icon-in .45s var(--nav-spring) backwards;
     animation-delay: calc(.9s + var(--order, 0) * 55ms);
@@ -783,7 +750,6 @@ html:has(dialog[open]) { overflow: hidden }
   .guide-body .organizer-link:nth-child(4) { --order: 3 }
   @keyframes icon-in { from { opacity: 0; scale: .88 } }
   .organizer-link:active img, .press-art:has(a:active) img { transform: scale(.94) }
-  .guide-page:has(:target) .guide-body { animation: none }
 }
 
 /* Keep one arrow fully visible throughout the glide, including on reversal. */
@@ -812,7 +778,7 @@ html:has(dialog[open]) { overflow: hidden }
   letter-spacing: normal;
   overscroll-behavior: contain;
 }
-.download-notice::backdrop {
+dialog::backdrop {
   background: #24181055;
   backdrop-filter: blur(6px);
 }
@@ -865,16 +831,25 @@ html:has(dialog[open]) { overflow: hidden }
   .download-badge { width: 36px; height: 36px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .download-notice, .download-notice::backdrop {
+  /* Keep the native top layer until the closing motion finishes. */
+  :is(dialog, .footer-links), :is(dialog, .footer-links)::backdrop {
     opacity: 0;
-    transition: opacity .18s ease, transform .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
+    transition: opacity .2s var(--page-ease), translate .2s var(--page-ease), scale .2s var(--page-ease);
+    transition-property: opacity, translate, scale, display, overlay;
+    transition-behavior: allow-discrete;
   }
-  .download-notice { transform: translateY(14px) scale(.97) }
-  .download-notice[open], .download-notice[open]::backdrop { opacity: 1 }
-  .download-notice[open] { transform: none; transition: opacity .2s ease, transform .38s cubic-bezier(.2,.85,.3,1.12) }
+  :is(dialog, .footer-links) { translate: 0 12px; scale: .96 }
+  :is(dialog[open], .footer-links:popover-open),
+  :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 1 }
+  :is(dialog[open], .footer-links:popover-open) {
+    translate: none;
+    scale: none;
+    transition: opacity .25s var(--page-ease), translate .4s var(--nav-spring), scale .4s var(--nav-spring);
+  }
   @starting-style {
-    .download-notice[open], .download-notice[open]::backdrop { opacity: 0 }
-    .download-notice[open] { transform: translateY(24px) scale(.96) }
+    :is(dialog[open], .footer-links:popover-open),
+    :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 0 }
+    :is(dialog[open], .footer-links:popover-open) { translate: 0 20px; scale: .94 }
   }
   .download-notice[open] .download-badge svg { animation: download-land .48s .1s backwards }
   .download-notice[open] .download-command { animation: arrive .32s .07s backwards }

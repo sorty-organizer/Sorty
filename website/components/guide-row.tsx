@@ -10,7 +10,7 @@ export function GuideRow({ title, children, open = false }: {
       <summary className="flex list-none items-center gap-4 py-[17px] text-xl font-bold text-muted-foreground transition-colors group-open/row:text-foreground hover:text-foreground sm:text-2xl">
         <span aria-hidden="true" className="relative grid size-[22px] shrink-0 place-items-center">
           <span className="absolute h-0.5 w-4 bg-current" />
-          <span className="absolute h-4 w-0.5 bg-current transition-transform duration-300 group-open/row:rotate-90" />
+          <span className="absolute h-4 w-0.5 bg-current" />
         </span>
         {title}
       </summary>

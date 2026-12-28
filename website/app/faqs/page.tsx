@@ -26,7 +26,7 @@ export default function FaqPage() {
       <SiteNav />
       <section className="mx-auto max-w-[832px] px-6 pt-12 pb-24 sm:px-8 sm:pt-20">
         <h1 className="mb-12 text-6xl leading-none font-bold sm:text-8xl">FAQs</h1>
-        <div className="faq-page document-lead">
+        <div className="faq-page">
           <Faq showTitle={false} />
         </div>
       </section>

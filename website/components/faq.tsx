@@ -25,22 +25,17 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
       <button
         type="button"
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-4 py-4 text-left hover:text-primary"
+        className="faq-toggle flex w-full items-center justify-between gap-4 py-4 text-left hover:text-primary"
         aria-expanded={open}
       >
         <span className="text-lg font-semibold">{q}</span>
-        <Plus
-          className={cn(
-            'size-5 shrink-0 text-primary transition-transform duration-300',
-            open && 'rotate-45',
-          )}
-        />
+        <Plus className="size-5 shrink-0 text-primary" />
       </button>
       <div
         aria-hidden={!open}
         data-highlight-exclude={open ? undefined : ''}
         className={cn(
-          'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+          'grid',
           open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
         )}
       >

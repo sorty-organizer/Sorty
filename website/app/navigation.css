@@ -1,5 +1,5 @@
-/* The static export uses normal document navigation. Keep hash links, file
-   downloads and outside destinations out of the page transition. */
+/* The static export uses document navigation. The header stays in place while
+   the previous page leaves and the new document runs its own entrance. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto }
 
@@ -8,20 +8,27 @@
     --nav-spring: cubic-bezier(.34, 1.2, .64, 1);
   }
 
-  .masthead { view-transition-name: header }
+  /* Naming the whole header isolates its backdrop filters from the page. */
+  .masthead > a {
+    view-transition-name: brand;
+    animation: brand-in .5s ease .075s backwards;
+  }
+  .masthead .mac-download { view-transition-name: download-link }
+  .masthead nav > a { animation: fade-in .7s ease-in .075s backwards }
   .masthead [data-page=faq] { view-transition-name: faq-link }
   .masthead [data-page=changelog] { view-transition-name: changelog-link }
-  .site-footer { view-transition-name: footer }
 
-  /* The persistent header has already made its first-load entrance. */
   html:active-view-transition .masthead > a,
   html:active-view-transition .masthead nav > a { animation-delay: -1s }
 
-  ::view-transition { background: var(--background); pointer-events: none }
+  ::view-transition { pointer-events: none; background: var(--background) }
   ::view-transition-group(root) { animation: none }
   ::view-transition-old(root) { animation: page-out .3s var(--page-ease) both }
-  ::view-transition-new(root) { animation: page-in .3s var(--page-ease) .3s both }
-  ::view-transition-group(header) { z-index: 2 }
+  ::view-transition-new(root) { animation: fade-in .3s var(--page-ease) .3s both }
+  ::view-transition-group(brand), ::view-transition-group(download-link) {
+    z-index: 2;
+    animation-duration: .3s;
+  }
   ::view-transition-group(faq-link), ::view-transition-group(changelog-link) {
     z-index: 3;
     animation-duration: .4s;
@@ -35,26 +42,43 @@
   }
   ::view-transition-new(faq-link):only-child,
   ::view-transition-new(changelog-link):only-child {
-    animation: link-in .5s var(--nav-spring) .6s both;
+    animation: link-in .5s var(--nav-spring) .3s both;
   }
 
-  /* Keep the footer snapshots at their own document positions. */
-  ::view-transition-group(footer) {
-    animation-duration: .3s;
-    animation-timing-function: steps(1, end);
-    animation-fill-mode: both;
+  /* On return from Changelog, let FAQs slide out of the incoming link's slot. */
+  :root:has(.masthead [data-page=faq])::view-transition-new(changelog-link):only-child {
+    animation-delay: .6s;
   }
-  ::view-transition-old(footer) { animation: footer-out .3s var(--page-ease) both }
-  ::view-transition-new(footer) { animation: footer-in .5s var(--page-ease) 1.3s both }
 
-  .guide-page h1, .missing-page h1 { animation: title-in .5s ease .5s backwards }
-  .guide-page .document-lead, .missing-page .document-lead { animation: arrive .5s ease .7s backwards }
-  .guide-body, .missing-page > a { animation: arrive .5s ease .9s backwards }
+  /* Move whole groups together. Children keep their own hover transforms. */
+  .intro h1 { animation: title-in .5s var(--page-ease) .15s backwards }
+  .intro .actions { animation: arrive .5s var(--page-ease) .3s backwards }
+  #how-it-works { animation: arrive .5s var(--page-ease) .5s backwards }
+  .headline .folder { animation: file-in .6s var(--nav-spring) .32s backwards }
+  .headline mark { animation: underline .48s var(--page-ease) .57s backwards }
+
+  .document-page h1 { animation: title-in .5s var(--page-ease) .5s backwards }
+  .document-lead, .document-date, .faq-page {
+    animation: arrive .5s var(--page-ease) .7s backwards;
+  }
+  .guide-body, .policy-intro, .legal-prose, .release-list, .missing-page > a, .document-lead + button {
+    animation: arrive .5s var(--page-ease) .9s backwards;
+  }
+
+  /* On short pages the footer is already in view at first paint. */
+  .site-footer > * { animation: arrive .5s var(--page-ease) 1.1s backwards }
+  .site-footer:focus-within > * { animation-delay: -1s }
+
+  /* A deep link should show its target immediately, even inside a long list. */
+  .document-page:has(:target) :is(.guide-body, .legal-prose, .release-list) {
+    animation: none;
+  }
 }
 
+@keyframes brand-in { from { opacity: 0; translate: 0 16px; scale: .75; rotate: 6deg } }
+@keyframes title-in { from { opacity: 0; translate: 0 32px; rotate: 2deg } }
+@keyframes arrive { from { opacity: 0; translate: 0 20px } }
+@keyframes fade-in { from { opacity: 0 } }
 @keyframes page-out { to { opacity: 0; translate: 0 -.75rem } }
-@keyframes page-in { from { opacity: 0 } }
 @keyframes link-out { to { opacity: 0; scale: .75 } }
 @keyframes link-in { from { opacity: 0; scale: .9 } }
-@keyframes footer-out { to { opacity: 0; translate: 0 .75rem } }
-@keyframes footer-in { from { opacity: 0; translate: 0 1.25rem } }

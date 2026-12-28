@@ -107,9 +107,6 @@
   overscroll-behavior: contain;
 }
 .dialog:has(img) { width: min(92vw, 820px) }
-.dialog[open] { animation: enter .25s ease-out }
-@keyframes enter { from { opacity: 0; transform: translateY(10px) scale(.98) } }
-.dialog::backdrop { background: #24181055 }
 .content { padding: clamp(22px, 4vw, 40px) }
 .content h2 { padding-right: 36px; letter-spacing: -.035em }
 .content > h2 { font-size: clamp(24px, 4vw, 36px); font-weight: 700; line-height: 1.15 }

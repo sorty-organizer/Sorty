@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react'
 import { usePathname } from 'next/navigation'
@@ -31,7 +32,8 @@ const AnalyticsPreferencesContext =
 
 export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const [isOpen, setIsOpen] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [isEnabled, setIsEnabled] = useState(false)
   const [preference, setPreference] =
     useState<WebsiteAnalyticsPreference | null>(() => {
       if (typeof window === 'undefined') {
@@ -194,7 +196,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         applyWebsiteReliabilityPreference(next),
     )
     setPreference(next)
-    setIsOpen(false)
+    dialog.current?.close()
 
     if (next === 'allowed') {
       trackWebInteraction({
@@ -207,91 +209,88 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   }
 
   function openAnalyticsPreferences() {
-    setIsOpen(true)
+    const enabled = isWebsiteAnalyticsEnabled()
+    setIsEnabled(enabled)
+    dialog.current?.showModal()
     trackWebInteraction({
       action: 'analytics_preferences_opened',
       component: 'analytics_preferences',
       location: 'footer',
-      outcome: isWebsiteAnalyticsEnabled() ? 'enabled' : 'disabled',
+      outcome: enabled ? 'enabled' : 'disabled',
     })
   }
 
-  function dismissAnalyticsPreferences() {
-    setIsOpen(false)
+  function dismissAnalyticsPreferences(target: 'backdrop' | 'escape_key') {
+    dialog.current?.close()
     trackWebInteraction({
       action: 'analytics_preferences_dismissed',
       component: 'analytics_preferences',
       location: 'footer',
-      target: 'backdrop',
+      target,
     })
   }
-
-  const isEnabled = isWebsiteAnalyticsEnabled()
 
   return (
     <AnalyticsPreferencesContext.Provider
       value={{ openPreferences: openAnalyticsPreferences }}
     >
       {children}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-[120] grid place-items-end bg-black/50 p-3 backdrop-blur-md sm:place-items-center sm:p-6"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              dismissAnalyticsPreferences()
-            }
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            aria-describedby={descriptionId}
-            className="w-full max-w-lg rounded-3xl border border-border bg-background/95 p-6 shadow-2xl shadow-black/60 backdrop-blur-2xl"
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        className="m-auto max-h-[92dvh] w-[92vw] max-w-lg rounded-3xl border border-border bg-background text-foreground shadow-2xl"
+        onCancel={event => {
+          event.preventDefault()
+          dismissAnalyticsPreferences('escape_key')
+        }}
+        onClick={event => {
+          if (event.target === event.currentTarget) dismissAnalyticsPreferences('backdrop')
+        }}
+      >
+        <section className="p-6">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
+            Privacy controls
+          </p>
+          <h2 id={titleId} className="mt-2 text-xl font-semibold">
+            Anonymous website analytics
+          </h2>
+          <p
+            id={descriptionId}
+            className="mt-3 text-sm leading-relaxed text-muted-foreground"
           >
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
-              Privacy controls
-            </p>
-            <h2 id={titleId} className="mt-2 text-xl font-semibold">
-              Anonymous website analytics
-            </h2>
-            <p
-              id={descriptionId}
-              className="mt-3 text-sm leading-relaxed text-muted-foreground"
+            Sorty measures page and section visits, coarse scroll milestones,
+            meaningful button and FAQ use, and sanitized technical errors. It
+            uses no analytics cookies, user profile, session replay, form
+            text, file data, or full referrer URLs.
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Current setting:{' '}
+            <span className="font-medium text-foreground">
+              {isEnabled ? 'Allowed' : 'Not allowed'}
+            </span>
+            {isEnabled && preference === null
+              ? ' (privacy-preserving default)'
+              : ''}
+          </p>
+          <div className="mt-6 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setAnalyticsPreference('allowed')}
+              className="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Sorty measures page and section visits, coarse scroll milestones,
-              meaningful button and FAQ use, and sanitized technical errors. It
-              uses no analytics cookies, user profile, session replay, form
-              text, file data, or full referrer URLs.
-            </p>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Current setting:{' '}
-              <span className="font-medium text-foreground">
-                {isEnabled ? 'Allowed' : 'Not allowed'}
-              </span>
-              {preference === null && isEnabled
-                ? ' (privacy-preserving default)'
-                : ''}
-            </p>
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setAnalyticsPreference('allowed')}
-                className="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                Allow anonymous analytics
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnalyticsPreference('denied')}
-                className="rounded-full border border-border bg-secondary/60 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-secondary"
-              >
-                Don&apos;t allow
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+              Allow anonymous analytics
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnalyticsPreference('denied')}
+              className="rounded-full border border-border bg-secondary/60 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-secondary"
+            >
+              Don&apos;t allow
+            </button>
+          </div>
+        </section>
+      </dialog>
     </AnalyticsPreferencesContext.Provider>
   )
 }

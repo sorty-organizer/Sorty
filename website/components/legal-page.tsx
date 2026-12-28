@@ -41,7 +41,7 @@ export function LegalPage({ title, updated, updatedISO, summary, toc, children }
             <summary className="flex cursor-pointer list-none items-center gap-4 py-4 text-xl font-bold text-muted-foreground transition-colors group-open:text-foreground hover:text-foreground">
               <span aria-hidden="true" className="relative grid size-5 place-items-center">
                 <span className="absolute h-0.5 w-4 bg-current" />
-                <span className="absolute h-4 w-0.5 bg-current group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-300" />
+                <span className="absolute h-4 w-0.5 bg-current" />
               </span>
               On this page
             </summary>

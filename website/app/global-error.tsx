@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import './globals.css'
+import './navigation.css'
 import { trackWebInteraction } from '@/lib/analytics'
 
 export default function GlobalError({

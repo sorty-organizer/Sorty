@@ -3,6 +3,7 @@ import { sitePath } from '@/lib/site-paths'
 import { FeatureDialog } from './feature-dialog'
 import { AiPrompts } from './ai-prompts'
 import { Faq } from './faq'
+import { Reveal } from './reveal'
 import { NativeLoop } from './native-loop'
 import { Privacy } from './privacy'
 import styles from './features.module.css'
@@ -100,8 +101,8 @@ const features = [
 export function Features() {
   return (
     <section id="features" aria-label="Sorty features" className={styles.grid}>
-      {features.map(({ id, first, second, icon, detail, image, alt }) => (
-        <div key={id}>
+      {features.map(({ id, first, second, icon, detail, image, alt }, index) => (
+        <Reveal key={id} delay={(index % 4) * 50}>
           <a href={'#' + id} aria-haspopup="dialog" className={styles.feature}>
             <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.2"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
@@ -115,7 +116,7 @@ export function Features() {
               {image && <Image src={sitePath('/sorty-' + image + '.webp')} alt={alt} width={1102} height={754} />}
             </>}
           </FeatureDialog>
-        </div>
+        </Reveal>
       ))}
       <FeatureDialog id="faq" label="FAQs"><Faq /></FeatureDialog>
       <FeatureDialog id="ask-ai" label="Ask your AI about Sorty"><AiPrompts /></FeatureDialog>
