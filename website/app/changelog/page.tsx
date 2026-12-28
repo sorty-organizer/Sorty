@@ -453,7 +453,7 @@ export default function ChangelogPage() {
       />
       <SiteNav />
 
-      <section className="relative isolate overflow-hidden px-4 pb-16 pt-32 sm:pb-24 sm:pt-40">
+      <section className="relative isolate overflow-hidden px-4 pb-16 pt-12 sm:pb-24 sm:pt-20">
         <div className="pointer-events-none absolute inset-x-[-25vw] top-[-18vh] -z-10 h-[68vh] opacity-80 [mask-image:radial-gradient(ellipse_at_top,black_0%,black_42%,transparent_72%)]">
           <DiaGradient
             blur={18}
@@ -546,7 +546,7 @@ export default function ChangelogPage() {
                             {RELEASE_METRICS.map((metric) => {
                               const ratio = Math.max(0, Math.min(100, metric.after / metric.before * 100))
                               const tone = metric.color === 'emerald' ? 'emerald' : metric.color === 'violet' ? 'violet' : 'sky'
-                              const afterTone = tone === 'emerald' ? 'bg-emerald-400 text-emerald-300' : tone === 'violet' ? 'bg-violet-400 text-violet-300' : 'bg-sky-400 text-sky-300'
+                              const afterTone = tone === 'emerald' ? 'bg-emerald-400 text-emerald-800' : tone === 'violet' ? 'bg-violet-400 text-violet-800' : 'bg-sky-400 text-sky-800'
                               const glow = tone === 'emerald' ? 'release-chart-fill-emerald' : tone === 'violet' ? 'release-chart-fill-violet' : 'release-chart-fill-sky'
                               return (
                                 <div key={metric.name} className="rounded-xl border border-white/10 bg-background/30 p-4">

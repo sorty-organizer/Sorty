@@ -31,7 +31,7 @@ export function LegalPage({
   return (
     <main className="relative min-h-screen overflow-x-clip">
       <SiteNav />
-      <section className="relative px-4 pt-36 pb-12 sm:pt-44">
+      <section className="relative px-4 pt-12 pb-12 sm:pt-20">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80"

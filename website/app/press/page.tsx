@@ -145,7 +145,7 @@ export default function PressPage() {
       />
       <SiteNav />
 
-      <section className="relative px-4 pt-36 pb-16 sm:pt-44 sm:pb-24">
+      <section className="relative px-4 pt-12 pb-16 sm:pt-20 sm:pb-24">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]"

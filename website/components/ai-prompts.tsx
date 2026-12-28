@@ -35,8 +35,8 @@ export function AiPrompts() {
   }
 
   return (
-    <section id="ask-ai" className="section-seam px-4 py-16 sm:py-20" aria-labelledby="ask-ai-title">
-      <div className="glass-surface mx-auto max-w-3xl rounded-3xl border border-border bg-card/65 p-6 sm:p-8">
+    <section id="ask-ai" className="px-6 py-10" aria-labelledby="ask-ai-title">
+      <div className="mx-auto max-w-3xl rounded-3xl bg-secondary p-6 sm:p-9">
         <h2 id="ask-ai-title" className="text-2xl font-semibold tracking-tight">Ask your AI about Sorty</h2>
         <p className="mt-2 text-base leading-relaxed text-muted-foreground">
           Copy a prompt into ChatGPT, Claude, Codex, or Claude Code for help with Sorty.
@@ -48,7 +48,7 @@ export function AiPrompts() {
               <button key={id} type="button" onClick={() => copyPrompt(id, SOURCE_INSTRUCTIONS + request)}
                 aria-label={`Copy prompt: ${label}`}
                 aria-live="off"
-                className={`ai-prompt-button inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary${isCopied ? ' is-copied' : ''}`}>
+                className={`ai-prompt-button inline-flex items-center gap-2 rounded-xl bg-background px-4 py-2.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary${isCopied ? ' is-copied' : ''}`}>
                 <span aria-hidden className="ai-prompt-icon">
                   <Copy className={`ai-prompt-icon-copy${isCopied ? ' is-hidden' : ''}`} />
                   <Check className={`ai-prompt-icon-check${isCopied ? ' is-visible' : ''}`} />

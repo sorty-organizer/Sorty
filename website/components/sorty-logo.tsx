@@ -16,11 +16,11 @@ export function SortyLogo({
         alt=""
         width={28}
         height={28}
-        className="size-7 rounded-[7px]"
+        className="size-9 sm:size-11"
         preload
       />
       {showWordmark && (
-        <span className="text-[15px] font-semibold tracking-tight">Sorty</span>
+        <span className="text-xl sm:text-2xl font-bold tracking-tight">Sorty</span>
       )}
     </span>
   )

@@ -53,7 +53,7 @@ function StatusIcon({ cell }: { cell: ComparisonCell }) {
   if (cell.status === 'strong') {
     return (
       <span
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300"
+        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-800"
         aria-label="Supported"
       >
         <Check className="size-3.5" aria-hidden="true" />
@@ -64,7 +64,7 @@ function StatusIcon({ cell }: { cell: ComparisonCell }) {
   if (cell.status === 'partial') {
     return (
       <span
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-200"
+        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-800"
         aria-label="Partially supported or different workflow"
       >
         <CircleDotDashed className="size-3.5" aria-hidden="true" />
@@ -136,7 +136,7 @@ export function ComparisonPage() {
       />
       <SiteNav />
 
-      <section className="page-section relative isolate px-4 pb-20 pt-32 sm:pt-44">
+      <section className="page-section relative isolate px-4 pb-20 pt-12 sm:pt-20">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem]"
@@ -178,7 +178,7 @@ export function ComparisonPage() {
                   product.id === 'sorty'
                     ? 'border-primary/45 bg-primary/12 text-foreground'
                     : index % 2 === 0
-                      ? 'border-white/15 bg-white/8 text-white'
+                      ? 'border-primary/15 bg-primary/10 text-primary'
                       : 'border-border bg-card/50 text-muted-foreground'
                 }`}
               >

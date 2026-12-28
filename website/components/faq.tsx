@@ -1,13 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Heart, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Reveal } from '@/components/reveal'
 import { FAQS } from '@/components/faq-data'
 import { trackWebInteraction } from '@/lib/analytics'
-
-const SPONSOR_URL = 'https://github.com/sponsors/shirishpothi'
 
 function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
   const [open, setOpen] = useState(false)
@@ -24,14 +22,14 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
   }
 
   return (
-    <div className="rounded-3xl border border-border bg-card/60 transition-colors hover:border-primary/30">
+    <div className="border-b border-border">
       <button
         type="button"
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left"
+        className="flex w-full items-center justify-between gap-4 py-6 text-left hover:text-primary"
         aria-expanded={open}
       >
-        <span className="text-base font-medium">{q}</span>
+        <span className="text-lg font-semibold">{q}</span>
         <Plus
           className={cn(
             'size-5 shrink-0 text-primary transition-transform duration-300',
@@ -48,7 +46,7 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
         )}
       >
         <div className="overflow-hidden">
-          <p className="px-6 pb-5 text-sm leading-relaxed text-muted-foreground">
+          <p className="pr-6 pb-6 text-base leading-relaxed text-muted-foreground">
             {a}
           </p>
         </div>
@@ -59,42 +57,13 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
 
 export function Faq() {
   return (
-    <section
-      id="faq"
-      className="section-seam page-section px-4 py-20 sm:py-28"
-    >
-      <div className="mx-auto max-w-3xl">
-        <Reveal className="text-center">
-          <p className="text-sm font-medium text-primary">FAQ</p>
-          <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-            Common questions
-          </h2>
+    <section id="faq" className="mx-auto max-w-3xl px-6 pt-16">
+      <h2 className="display-title mb-6">FAQs</h2>
+      {FAQS.map(item => (
+        <Reveal key={item.id}>
+          <FaqItem {...item} />
         </Reveal>
-
-        <div className="mt-12 space-y-3">
-          {FAQS.map((item, i) => (
-            <Reveal key={item.q} delay={(i % 4) * 60}>
-              <FaqItem {...item} />
-            </Reveal>
-          ))}
-        </div>
-
-        <Reveal delay={160} className="mt-10 text-center">
-          <a
-            href={SPONSOR_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-support inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium"
-            data-analytics-action="support_opened"
-            data-analytics-component="cta"
-            data-analytics-location="faq"
-            data-analytics-target="github_sponsors"
-          >
-            <Heart className="support-heart-icon size-4" />
-            Donate
-          </a>
-        </Reveal>
-      </div>
+      ))}
     </section>
   )
 }

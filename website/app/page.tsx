@@ -1,6 +1,5 @@
 import { SiteNav } from '@/components/site-nav'
 import { Hero } from '@/components/hero'
-import { HowItWorks } from '@/components/how-it-works'
 import { Features } from '@/components/features'
 import { Privacy } from '@/components/privacy'
 import { Pricing } from '@/components/pricing'
@@ -15,12 +14,11 @@ export default function Page() {
       <StructuredData />
       <SiteNav />
       <Hero />
-      <HowItWorks />
       <Features />
       <Privacy />
-      <Pricing />
       <AiPrompts />
       <Faq />
+      <Pricing />
       <SiteFooter />
     </main>
   )

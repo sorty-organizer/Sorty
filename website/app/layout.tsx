@@ -98,8 +98,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'dark',
-  themeColor: '#0b0c10',
+  colorScheme: 'light',
+  themeColor: '#fff8f3',
 }
 
 export default function RootLayout({
@@ -110,7 +110,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${geistSans.variable} ${geistMono.variable} bg-background`}
+      className={`light ${geistSans.variable} ${geistMono.variable} bg-background`}
     >
       <body className="font-sans antialiased">
         <AnalyticsProvider>

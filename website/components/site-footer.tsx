@@ -1,7 +1,6 @@
 import { Heart } from 'lucide-react'
 import { SortyLogo } from '@/components/sorty-logo'
 import { GithubIcon } from '@/components/github-icon'
-import { DiaGradient } from '@/components/dia-gradient'
 import { AnalyticsPreferencesButton } from '@/components/analytics-provider'
 import { sitePath } from '@/lib/site-paths'
 
@@ -49,22 +48,9 @@ export function SiteFooter() {
   return (
     <footer
       data-analytics-section="footer"
-      className="relative isolate overflow-visible px-4 pt-14"
+      className="relative isolate overflow-visible px-6 py-14 bg-secondary/60"
     >
-      {/* Blue aurora rising from the floor. It intentionally extends above the
-          footer so the glow blends into the previous section instead of ending
-          at a visible rectangular edge. */}
-      <div className="pointer-events-none absolute inset-x-[-10vw] top-[6vh] bottom-[-16vh] -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,black_34%,black_100%)]">
-        <DiaGradient
-          blur={15}
-          peak={0.98}
-          valley={0.55}
-          strength={0.72}
-          animateOnScroll
-        />
-      </div>
-
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-5 lg:gap-10">
+      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-5 lg:gap-10">
         <div className="col-span-2 lg:col-span-1">
           <SortyLogo />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
@@ -132,15 +118,6 @@ export function SiteFooter() {
         </div>
       </div>
 
-      {/* Oversized faded brand wordmark */}
-      <div
-        aria-hidden
-        className="pointer-events-none relative mt-4 -mb-[18vw] select-none"
-      >
-        <span className="block bg-gradient-to-b from-sky-100/20 via-sky-200/10 to-sky-300/0 bg-clip-text text-center text-[30vw] font-semibold leading-[0.78] tracking-tight text-transparent [mask-image:linear-gradient(to_bottom,black_0%,black_54%,transparent_88%)]">
-          Sorty
-        </span>
-      </div>
     </footer>
   )
 }
