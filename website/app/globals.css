@@ -573,7 +573,7 @@ button, summary { cursor: pointer }
   background: var(--foreground);
   box-shadow: inset 0 1px 1px #ffffff33, 0 3px 5px #39231a1a, 0 15px 25px -8px #381d195c;
 }
-.soft-button, .masthead .btn-download, .btn-support {
+.soft-button, .masthead .btn-download {
   background: #40281d0e;
   color: var(--foreground);
   box-shadow: none;
@@ -587,7 +587,7 @@ button, summary { cursor: pointer }
   margin-left: 4px;
 }
 .btn-download:not(.mac-download):hover { background: #403634 }
-.soft-button:hover, .masthead .btn-download:hover, .btn-support:hover { background: #40281d19 }
+.soft-button:hover, .masthead .btn-download:hover { background: #40281d19 }
 .actions a:active, .masthead a:active { transform: scale(.97) }
 .intro {
   width: min(71%, 970px);
@@ -678,7 +678,7 @@ mark, .highlight-pill {
   margin-bottom: clamp(54px, 7vw, 96px);
 }
 .benefits h2 { font-size: 26px; letter-spacing: -.045em; font-weight: 700; margin: 16px 0 6px }
-.benefits p, .privacy-block p, .closing p, .tour figcaption {
+.benefits p, .privacy-block p, .tour figcaption {
   color: var(--muted-foreground);
   line-height: 1.55;
   font-size: 17px;
@@ -718,13 +718,91 @@ mark, .highlight-pill {
 .privacy-block p { margin-bottom: 18px }
 .privacy-block a { display: inline-flex; align-items: center; gap: 4px; font-weight: 650 }
 .privacy-block a:hover { color: var(--primary) }
-.closing { text-align: center; margin: clamp(80px, 10vw, 150px) 5% }
-.closing img { margin: 0 auto 24px; transition: transform .35s }
-.closing img:hover { transform: rotate(8deg) scale(1.06) }
-.closing p { margin-top: 24px; text-wrap: balance }
-.closing .actions { justify-content: center; margin: 32px 0 16px }
-.closing small { color: var(--muted-foreground) }
-.soft-button:hover .lucide-heart, .btn-support:hover .lucide-heart { color: var(--primary); fill: var(--accent) }
+.closing {
+  display: grid;
+  justify-items: center;
+  gap: 32px;
+  margin: clamp(64px, 7vw, 96px) auto clamp(76px, 8vw, 112px);
+}
+.closing small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.closing small img { filter: grayscale(1); opacity: .67 }
+.footer-icons { display: flex; justify-content: center; gap: 12px }
+.footer-icon {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--muted-foreground);
+  background: #40281d0d;
+  transition: color .25s, background .25s, transform .2s;
+}
+.footer-icon:is(:hover,:focus-visible) { color: var(--foreground); background: #40281d18 }
+.footer-icon:active { transform: scale(.94) }
+.footer-icon svg { transition: transform .32s cubic-bezier(.2,.8,.3,1.6), fill .25s, color .25s }
+.footer-icon:is(:hover,:focus-visible) .lucide-heart { fill: var(--accent); color: var(--primary); transform: scale(1.16) }
+.footer-icon:is(:hover,:focus-visible) svg { transform: rotate(-8deg) scale(1.1) }
+.footer-icon:is(:hover,:focus-visible) .lucide-ellipsis { transform: rotate(90deg) }
+.footer-icon span {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  white-space: nowrap;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--background);
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .2s, transform .2s;
+}
+.footer-icon:is(:hover,:focus-visible) span { opacity: 1; transform: none; transition-delay: .15s }
+.footer-links {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(390px, 92vw);
+  max-height: 85dvh;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  box-shadow: 0 16px 50px #38282024;
+}
+.footer-links:popover-open { animation: settle .22s ease-out }
+.footer-links::backdrop { background: #38282022 }
+.footer-links :is(a,button) { color: var(--muted-foreground) }
+.footer-links :is(a,button):hover { color: var(--primary) }
+.footer-wordmark {
+  pointer-events: none;
+  user-select: none;
+  margin-top: -24px;
+  height: .69em;
+  overflow: hidden;
+  font-size: min(32vw, 352px);
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  color: transparent;
+  background: linear-gradient(to bottom, #2721201a 25%, transparent);
+  background-clip: text;
+}
+@media (max-width: 639px) {
+  .site-footer { padding-bottom: 80px }
+  .footer-wordmark { display: none }
+}
 @media (max-width: 740px) {
   .benefits, .privacy-block { grid-template-columns: 1fr; gap: 30px }
   .benefits h2 { margin: 8px 0 2px }
@@ -733,7 +811,6 @@ mark, .highlight-pill {
   .tour figcaption { min-height: 5em; font-size: 15px; margin-top: 24px }
   .privacy-block br { display: none }
   .privacy-block mark { margin-left: .2em }
-  .closing h2 { text-wrap: balance }
 }
 
 html { scroll-padding-top: 118px }

@@ -20,6 +20,11 @@ export const FAQS = [
     a: 'Sorty works with major cloud providers like OpenAI, Anthropic, and Mistral, and with local models through Ollama. Use your own API key or run locally. Sorty does not resell AI usage.',
   },
   {
+    id: 'pricing',
+    q: 'Is Sorty free?',
+    a: 'Yes. Sorty is open source and all features are free. You can run AI locally on your Mac or connect a cloud provider that may charge for usage.',
+  },
+  {
     id: 'macos-requirements',
     q: 'What macOS version do I need?',
     a: 'macOS 15 or later, on both Apple Silicon and Intel Macs.',

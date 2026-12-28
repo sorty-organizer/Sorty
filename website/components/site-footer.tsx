@@ -1,10 +1,12 @@
-import { Heart } from 'lucide-react'
-import { SortyLogo } from '@/components/sorty-logo'
+'use client'
+
+import { useRef } from 'react'
+import { Ellipsis, Heart, ShieldCheck, X } from 'lucide-react'
+import { GITHUB_URL } from '@/lib/site-metadata'
 import { GithubIcon } from '@/components/github-icon'
 import { AnalyticsPreferencesButton } from '@/components/analytics-provider'
 import { sitePath } from '@/lib/site-paths'
 
-const GITHUB_URL = 'https://github.com/sorty-organizer/Sorty'
 const SPONSOR_URL = 'https://github.com/sponsors/shirishpothi'
 
 const COLUMNS = [
@@ -13,7 +15,6 @@ const COLUMNS = [
     links: [
       { label: 'Features', href: sitePath('/#features') },
       { label: 'Compare organizers', href: sitePath('/compare/') },
-      { label: 'Privacy', href: sitePath('/privacy-policy/') },
       { label: 'Pricing', href: sitePath('/#pricing') },
     ],
   },
@@ -44,80 +45,56 @@ const COLUMNS = [
   },
 ]
 
+const shortcuts = [
+  { label: 'GitHub', href: GITHUB_URL, Icon: GithubIcon, action: 'source_opened', target: 'github' },
+  { label: 'Donate', href: SPONSOR_URL, Icon: Heart, action: 'support_opened', target: 'github_sponsors' },
+  { label: 'Privacy policy', href: sitePath('/privacy-policy/'), Icon: ShieldCheck, action: 'footer_link_opened', target: 'privacy' },
+]
+
 export function SiteFooter() {
+  const menu = useRef<HTMLDivElement>(null)
+
   return (
-    <footer
-      data-analytics-section="footer"
-      className="relative isolate overflow-visible px-6 py-14 bg-secondary/60"
-    >
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-5 lg:gap-10">
-        <div className="col-span-2 lg:col-span-1">
-          <SortyLogo />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-            AI folder organization for your Mac. Free and open source.
-          </p>
-          <div className="mt-5 flex items-center gap-2">
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground"
-              aria-label="GitHub"
-              data-analytics-action="source_opened"
-              data-analytics-component="icon_link"
-              data-analytics-location="footer"
-              data-analytics-target="github"
-            >
-              <GithubIcon className="size-4" />
-            </a>
-            <a
-              href={SPONSOR_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-support flex size-9 items-center justify-center rounded-full"
-              aria-label="Donate to support Sorty"
-              data-analytics-action="support_opened"
-              data-analytics-component="icon_link"
-              data-analytics-location="footer"
-              data-analytics-target="github_sponsors"
-            >
-              <Heart className="support-heart-icon size-4" />
-            </a>
-          </div>
-        </div>
-
-        {COLUMNS.map((col) => (
-          <div key={col.title}>
-            <h3 className="text-sm font-medium">{col.title}</h3>
-            <ul className="mt-4 space-y-2.5">
-              {col.links.map((link) => (
-                <li key={link.label}>
-                  <a
-                    href={link.href}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    data-analytics-action="footer_link_opened"
-                    data-analytics-component="text_link"
-                    data-analytics-location="footer"
-                    data-analytics-target={link.label}
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+    <footer id="footer" data-analytics-section="footer" className="site-footer">
+      <nav aria-label="Footer" className="footer-icons">
+        {shortcuts.map(({ label, href, Icon, action, target }) => (
+          <a key={label} className="footer-icon" href={href} aria-label={label}
+            target={href.startsWith('https:') ? '_blank' : undefined}
+            rel="noreferrer" data-analytics-action={action} data-analytics-component="icon_link"
+            data-analytics-location="footer" data-analytics-target={target}>
+            <Icon className="size-5" aria-hidden="true" />
+            <span aria-hidden="true">{label}</span>
+          </a>
         ))}
-      </div>
-
-      <div className="mx-auto mt-12 flex max-w-5xl flex-col items-center justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row">
-        <p>© {new Date().getFullYear()} Sorty. Released under the GPL v3.</p>
-        <div className="flex items-center gap-3">
-          <AnalyticsPreferencesButton className="underline-offset-4 transition-colors hover:text-foreground hover:underline" />
-          <span aria-hidden>·</span>
-          <p>Made for people with too many files.</p>
+        <button className="footer-icon" popoverTarget="footer-links" aria-label="More links">
+          <Ellipsis className="size-6" aria-hidden="true" />
+          <span aria-hidden="true">More links</span>
+        </button>
+        <div popover="auto" ref={menu} id="footer-links" className="footer-links"
+          onClick={event => {
+            if ((event.target as Element).closest('a,button')) menu.current?.hidePopover()
+          }}>
+          <button className="absolute right-3 top-3 grid size-8 place-items-center rounded-full hover:bg-secondary" aria-label="Close links"><X size={17} /></button>
+          <div className="grid grid-cols-2 gap-5">
+            {COLUMNS.map(({ title, links }) => (
+              <div key={title}>
+                <h3 className="mb-1 font-bold">{title}</h3>
+                {links.map(({ label, href }) => (
+                  <a key={label} href={href} className="block py-1" data-analytics-action="footer_link_opened"
+                    data-analytics-component="text_link" data-analytics-location="footer" data-analytics-target={label}>
+                    {label}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t pt-4 text-xs">
+            <p>© {new Date().getFullYear()} Sorty</p>
+            <AnalyticsPreferencesButton />
+          </div>
         </div>
-      </div>
-
+      </nav>
+      <div aria-hidden="true" className="footer-wordmark">Sorty</div>
     </footer>
   )
 }
