@@ -303,13 +303,14 @@ button, summary { cursor: pointer }
   background: var(--background);
 }
 
-/* Feather the weaker blur past the header without covering links below it. */
+.masthead-blur { position: absolute }
+
+/* Overlap the blur radii so fine details gradually return below the controls. */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .masthead { background: transparent }
-  .masthead::before, .masthead::after {
-    content: "";
+  .masthead::before, .masthead-blur, .masthead::after {
     position: absolute;
-    inset: 0 0 -18%;
+    inset: 0 0 -24%;
     pointer-events: none;
     -webkit-backdrop-filter: blur(var(--blur));
     backdrop-filter: blur(var(--blur));
@@ -317,23 +318,30 @@ button, summary { cursor: pointer }
     mask-image: var(--fade);
   }
   .masthead::before {
+    content: "";
+    z-index: -3;
+    --blur: 2px;
+    --fade: linear-gradient(black 72%, #000b 82%, #0002 94%, transparent);
+  }
+  .masthead-blur {
     z-index: -2;
-    --blur: 5px;
-    --fade: linear-gradient(black 68%, transparent);
+    --blur: 8px;
+    --fade: linear-gradient(black 56%, #000d 65%, #0003 80%, transparent 90%);
   }
   .masthead::after {
+    content: "";
     z-index: -1;
-    --blur: 18px;
-    --fade: linear-gradient(black 48%, transparent 88%);
+    --blur: 22px;
+    --fade: linear-gradient(black 36%, #000e 48%, #0004 66%, transparent 78%);
     background: linear-gradient(
-      color-mix(in srgb, var(--background) 88%, transparent),
-      color-mix(in srgb, var(--background) 66%, transparent) 60%,
-      transparent 90%
+      color-mix(in srgb, var(--background) 84%, transparent),
+      color-mix(in srgb, var(--background) 56%, transparent) 46%,
+      transparent 78%
     );
   }
   @media (prefers-reduced-transparency: reduce) {
     .masthead { background: var(--background) }
-    .masthead::before, .masthead::after { content: none }
+    .masthead::before, .masthead-blur, .masthead::after { display: none }
   }
 }
 .version {

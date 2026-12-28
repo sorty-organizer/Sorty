@@ -21,6 +21,7 @@ export function SiteNav() {
 
   return (
     <header className="masthead">
+      <span className="masthead-blur" aria-hidden="true" />
       <a href={sitePath('/')} className="flex items-start gap-2" data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
         <SortyLogo />
         <span className="version">v{CURRENT_VERSION}</span>
