@@ -494,7 +494,40 @@ button, summary { cursor: pointer }
   top: 0;
   z-index: 40;
   background: var(--background);
-  transition: box-shadow .3s;
+}
+
+/* Feather the weaker blur past the header without covering links below it. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .masthead { background: transparent }
+  .masthead::before, .masthead::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 -18%;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(var(--blur));
+    backdrop-filter: blur(var(--blur));
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+  }
+  .masthead::before {
+    z-index: -2;
+    --blur: 5px;
+    --fade: linear-gradient(black 68%, transparent);
+  }
+  .masthead::after {
+    z-index: -1;
+    --blur: 18px;
+    --fade: linear-gradient(black 48%, transparent 88%);
+    background: linear-gradient(
+      color-mix(in srgb, var(--background) 88%, transparent),
+      color-mix(in srgb, var(--background) 66%, transparent) 60%,
+      transparent 90%
+    );
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .masthead { background: var(--background) }
+    .masthead::before, .masthead::after { content: none }
+  }
 }
 .version {
   border: 1px solid var(--border);
@@ -709,7 +742,6 @@ mark, .highlight-pill {
 }
 html { scroll-padding-top: 118px }
 html:has(dialog[open]) { overflow: hidden }
-.masthead[data-pinned=true] { box-shadow: 0 1px #3828200a, 0 10px 32px #3828200d }
 .masthead > a img, .masthead nav a:not(.btn-download) svg {
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
 }
