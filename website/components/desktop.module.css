@@ -36,6 +36,11 @@
 .menu > svg, .menu button svg { width: 1.22em; height: 1.22em }
 .menu > svg:first-of-type { width: 1.7em; height: 1.7em }
 .window {
+  --sidebar-width: 16.4cqw;
+  --sidebar-inset: .5cqw;
+  --sidebar-padding: .62cqw;
+  --toggle-size: 3cqw;
+  --toolbar-height: calc(var(--toggle-size) + 2 * (var(--sidebar-inset) + var(--sidebar-padding)));
   position: absolute;
   align-items: stretch;
   inset: 8cqw 16cqw 13cqw;
@@ -56,7 +61,7 @@
 .window button { transition: background .14s, scale .16s }
 .window button:active { scale: .95 }
 .window button:focus-visible, .dock button:focus-visible { outline: 2px solid #2586ee; outline-offset: -2px }
-.lights { position: absolute; left: 1.72cqw; height: 5cqw; gap: .72cqw; z-index: 2 }
+.lights { position: absolute; left: 1.72cqw; height: var(--toolbar-height); gap: .72cqw; z-index: 2 }
 .lights button {
   width: 1.16cqw;
   aspect-ratio: 1;
@@ -74,11 +79,11 @@
   position: relative;
   isolation: isolate;
   border-radius: 1.6cqw;
-  margin: .5cqw 0 .5cqw .5cqw;
+  margin: var(--sidebar-inset) 0 var(--sidebar-inset) var(--sidebar-inset);
   box-shadow: 0 0 0 1cqw white, inset 0 0 0 1px #0001;
   --tint: #fafaffac;
-  width: 16.4cqw;
-  padding: 4.6cqw .62cqw 1cqw;
+  width: var(--sidebar-width);
+  padding: calc(var(--toolbar-height) - var(--sidebar-inset)) var(--sidebar-padding) 1cqw;
   overflow: auto;
   scrollbar-width: none;
 }
@@ -94,11 +99,11 @@
 .window aside button:hover, .toolbar button:not(:disabled):hover { background: #0000000c }
 .window aside [data-current=true], .toolbar [aria-pressed=true] { background: #25102616 }
 .window aside svg { color: #007aff }
-.body { animation: switchWindow .26s ease-out; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff }
+.body { position: relative; animation: switchWindow .26s ease-out; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff }
 @keyframes switchWindow { from { opacity: .45; transform: scale(.985) } }
 .toolbar {
   flex: none;
-  height: 5cqw;
+  height: var(--toolbar-height);
   padding: 0 1.4cqw;
   gap: .32cqw;
   cursor: grab;
@@ -110,9 +115,11 @@
 .sidebarToggle {
   position: absolute;
   z-index: 2;
-  left: 13cqw;
-  top: .88cqw;
-  padding: .65cqw;
+  left: calc(var(--sidebar-inset) + var(--sidebar-width) - var(--sidebar-padding) - var(--toggle-size));
+  top: calc(var(--sidebar-inset) + var(--sidebar-padding));
+  width: var(--toggle-size);
+  height: var(--toggle-size);
+  justify-content: center;
   border-radius: 50%;
   background: #ffffff40;
   box-shadow: 0 1px 3px #0001, inset 0 1px #ffffff40;
@@ -285,20 +292,16 @@
 }
 .dock button:focus-visible .tooltip { opacity: 1; visibility: visible; transition-delay: 0s }
 @supports (corner-shape: squircle) {
-  .desktop, .dock, .window, .window aside { corner-shape: superellipse(1.38) }
+  .desktop, .dock, .window, .window aside, .window aside .glass { corner-shape: superellipse(1.38) }
 }
 @media (max-width: 900px) {
   .demo { width: 94% }
   .desktop { aspect-ratio: 1.5 }
-  .window { inset: 9cqw 8cqw 14cqw; font-size: 1.65cqw }
-  .sidebarToggle { left: 15.4cqw; top: 1.4cqw }
-  .window[data-sorty=true] .sidebarToggle { top: .9cqw }
+  .window { inset: 9cqw 8cqw 14cqw; font-size: 1.65cqw; --sidebar-width: 19cqw; --toggle-size: 3.7cqw }
   .window[data-collapsed=true] .sidebarToggle { left: 9cqw }
   .window[data-collapsed=true] .toolbar { padding-left: 13cqw }
-  .window aside { width: 19cqw; padding-top: 6cqw }
   .window aside button { height: 3.5cqw }
   .menu { font-size: 1.75cqw; height: 4cqw }
-  .lights, .toolbar { height: 6cqw }
   .lights button { width: 1.5cqw }
   .files { font-size: 1.47cqw }
   .toolbar strong { font-size: 1.8cqw }
@@ -445,7 +448,7 @@
   box-shadow: 0 0 0 1px #0006, 0 2px 5px #0003, 0 2.2cqw 6cqw #140e295c;
 }
 .window[data-sorty=true][data-expanded=false] { inset: 4.9cqw 9cqw 11.1cqw }
-.window[data-sorty=true] aside { --tint: #201e2496; box-shadow: 0 0 0 1cqw #1e1e1f; padding-top: 4.2cqw }
+.window[data-sorty=true] aside { --tint: #201e2496; box-shadow: 0 0 0 1cqw #1e1e1f }
 .window[data-sorty=true] aside svg { color: #fa4869 }
 .window[data-sorty=true] aside [aria-pressed=true], .modes [aria-pressed=true], .primary {
   background: var(--accent);
@@ -454,8 +457,7 @@
 }
 .window[data-sorty=true] aside [aria-pressed=true] svg { color: inherit }
 .window[data-sorty=true] .body { background: #1e1e1f }
-.window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 4.2cqw }
-.window[data-sorty=true] .sidebarToggle { top: .65cqw; background: #ffffff15 }
+.window[data-sorty=true] .sidebarToggle { background: #ffffff15 }
 .window[data-sorty=true] .toolbar strong { font-size: 1.22em; margin-left: 0 }
 .window[data-sorty=true] .toolbar button, .actions button:first-child { color: #ddd; background: #39393b }
 .window[data-sorty=true] button:not(:disabled):not([aria-pressed=true]):hover { background-color: #ffffff18 }
@@ -500,13 +502,10 @@
 @media (max-width: 900px) {
   .window[data-sorty=true] { font-size: 1.45cqw }
   .window[data-sorty=true][data-expanded=false] { inset: 6cqw 3cqw 13cqw }
-  .window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 5cqw }
-  .window[data-sorty=true] aside { padding-top: 5.5cqw }
 }
 @media (max-width: 600px) {
   .window[data-sorty=true] { font-size: 3cqw }
   .window[data-sorty=true][data-expanded=false] { inset: 10cqw 3cqw 20cqw }
-  .window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 10cqw }
   .window[data-sorty=true] .toolbar strong { font-size: 1.06em }
   .panelPicker { display: block; border-radius: .5em; background: #39393b; padding: .35em }
   .source { flex-wrap: wrap; height: auto; padding-top: .65em }
