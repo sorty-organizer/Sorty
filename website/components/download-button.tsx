@@ -5,6 +5,7 @@ import { Check, ChevronDown, Copy, X } from 'lucide-react'
 import { sitePath } from '@/lib/site-paths'
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { cn } from '@/lib/utils'
 import {
   trackDownloadClicked,
@@ -142,8 +143,13 @@ export function DownloadButton({
       copyFeedbackTimeout.current = null
     }
 
-    setCopyFeedback('idle')
-    setShowHelp(false)
+    // showModal measures immediately. Reset while hidden so reopening never animates a collapse.
+    if (showHelp || copyFeedback !== 'idle') {
+      flushSync(() => {
+        setCopyFeedback('idle')
+        setShowHelp(false)
+      })
+    }
     modalPanelRef.current?.showModal()
     if (modalPanelRef.current) modalPanelRef.current.scrollTop = 0
     trackDownloadClicked(analyticsLocation)
