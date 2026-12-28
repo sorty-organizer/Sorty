@@ -118,11 +118,51 @@ jobs:
           restore-keys: |
             nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-
 
-      - name: Build static site
+      - name: Build static site and register Sentry release
         working-directory: website
+        shell: bash
         env:
           NEXT_PUBLIC_BASE_PATH: /Sorty
-        run: pnpm build
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: sorty-z1
+          SENTRY_PROJECT: sorty-website
+        run: |
+          if [[ -z "${SENTRY_AUTH_TOKEN}" ]]; then
+            echo "::error::SENTRY_AUTH_TOKEN is required to publish source maps."
+            exit 1
+          fi
+
+          # Release creation and commit attachment only need GITHUB_SHA, so overlap them
+          # with the Next.js static build instead of running them serially afterward.
+          sentry_log="${RUNNER_TEMP}/sentry-prepare.log"
+          (
+            set -euo pipefail
+            ./node_modules/.bin/sentry-cli releases new "${NEXT_PUBLIC_SENTRY_RELEASE}"
+            ./node_modules/.bin/sentry-cli releases set-commits \
+              "${NEXT_PUBLIC_SENTRY_RELEASE}" \
+              --auto \
+              --ignore-missing
+          ) >"${sentry_log}" 2>&1 &
+          sentry_pid=$!
+
+          build_status=0
+          ./node_modules/.bin/next build || build_status=$?
+
+          sentry_status=0
+          wait "${sentry_pid}" || sentry_status=$?
+
+          echo "::group::Sentry release registration"
+          cat "${sentry_log}"
+          echo "::endgroup::"
+
+          if [[ "${build_status}" -ne 0 ]]; then
+            find out/_next/static -type f -name '*.map' -delete 2>/dev/null || true
+            exit "${build_status}"
+          fi
+          if [[ "${sentry_status}" -ne 0 ]]; then
+            find out/_next/static -type f -name '*.map' -delete 2>/dev/null || true
+            exit "${sentry_status}"
+          fi
 
       - name: Save Next.js build cache
         if: github.event_name == 'push' && steps.next_cache.outputs.cache-hit != 'true'
@@ -133,7 +173,7 @@ jobs:
 
       - name: Audit crawler-visible website output
         working-directory: website
-        run: pnpm audit:seo
+        run: node scripts/audit-seo.mjs
 
       - name: Publish Sentry website release and source maps
         working-directory: website
@@ -148,22 +188,17 @@ jobs:
             exit 1
           fi
 
-          pnpm exec sentry-cli releases new "${NEXT_PUBLIC_SENTRY_RELEASE}"
-          pnpm exec sentry-cli releases set-commits \
-            "${NEXT_PUBLIC_SENTRY_RELEASE}" \
-            --auto \
-            --ignore-missing
-          pnpm exec sentry-cli sourcemaps inject out/_next/static
-          pnpm exec sentry-cli sourcemaps upload \
+          ./node_modules/.bin/sentry-cli sourcemaps inject out/_next/static
+          ./node_modules/.bin/sentry-cli sourcemaps upload \
             --release "${NEXT_PUBLIC_SENTRY_RELEASE}" \
             --dist "${NEXT_PUBLIC_SENTRY_DIST}" \
             --url-prefix "~/Sorty/_next/static" \
             out/_next/static
-          pnpm exec sentry-cli releases finalize \
+          ./node_modules/.bin/sentry-cli releases finalize \
             "${NEXT_PUBLIC_SENTRY_RELEASE}"
           # Keep the active release list focused on Mac app versions.
           # Archived releases still accept events and keep source maps.
-          pnpm exec sentry-cli releases archive \
+          ./node_modules/.bin/sentry-cli releases archive \
             "${NEXT_PUBLIC_SENTRY_RELEASE}"
           find out/_next/static -type f -name '*.map' -delete
 
