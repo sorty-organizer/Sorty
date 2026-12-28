@@ -132,6 +132,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: sorty-z1
           SENTRY_PROJECT: sorty-website
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           if [[ -z "${SENTRY_AUTH_TOKEN}" ]]; then
             echo "::error::SENTRY_AUTH_TOKEN is required to publish source maps."
@@ -140,16 +141,68 @@ jobs:
 
           trap 'rm -rf .ci-types' EXIT
 
-          # Release creation and commit attachment only need GITHUB_SHA, so start them first
+          # Release creation and commit attachment only need git metadata, so start them first
           # while route typegen, tsc --noEmit, and the Next.js build run in parallel.
+          # Use git log + Sentry's REST API instead of `sentry-cli releases set-commits --auto`
+          # because libgit2 fails on blobs omitted by sparse --filter=blob:none clones.
           sentry_log="${RUNNER_TEMP}/sentry-prepare.log"
           (
             set -euo pipefail
             ./node_modules/.bin/sentry-cli releases new "${NEXT_PUBLIC_SENTRY_RELEASE}"
-            ./node_modules/.bin/sentry-cli releases set-commits \
-              "${NEXT_PUBLIC_SENTRY_RELEASE}" \
-              --auto \
-              --ignore-missing
+            python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import urllib.parse
+          import urllib.request
+
+          def git(*args: str) -> str:
+              return subprocess.run(
+                  ["git", *args], check=True, capture_output=True, text=True
+              ).stdout.strip()
+
+          before = os.environ.get("PUSH_BEFORE", "")
+          rev_args = ["--max-count=1", "HEAD"]
+          if before and before != "0" * 40:
+              has_before = subprocess.run(
+                  ["git", "cat-file", "-e", f"{before}^{{commit}}"],
+                  capture_output=True,
+              ).returncode == 0
+              if has_before:
+                  rev_args = ["--max-count=100", f"{before}..HEAD"]
+
+          lines = git(
+              "log", *rev_args, "--format=%H%x1f%an%x1f%ae%x1f%cI%x1f%s"
+          ).splitlines()
+          if not lines:
+              lines = git(
+                  "log", "--max-count=1", "HEAD", "--format=%H%x1f%an%x1f%ae%x1f%cI%x1f%s"
+              ).splitlines()
+
+          keys = ["id", "author_name", "author_email", "timestamp", "message"]
+          commits = [
+              dict(zip(keys, line.split("\x1f")), repository="origin")
+              for line in lines
+              if line
+          ]
+          release = os.environ["NEXT_PUBLIC_SENTRY_RELEASE"]
+          url = (
+              f"https://sentry.io/api/0/organizations/{os.environ['SENTRY_ORG']}/releases/"
+              f"{urllib.parse.quote(release, safe='')}/"
+          )
+          req = urllib.request.Request(
+              url,
+              data=json.dumps({"commits": commits}).encode(),
+              method="PUT",
+              headers={
+                  "Authorization": f"Bearer {os.environ['SENTRY_AUTH_TOKEN']}",
+                  "Content-Type": "application/json",
+              },
+          )
+          with urllib.request.urlopen(req) as resp:
+              count = json.load(resp).get("commitCount", len(commits))
+          print(f"Attached {count} commit(s) to {release}")
+          PY
           ) >"${sentry_log}" 2>&1 &
           sentry_pid=$!
 
