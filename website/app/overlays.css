@@ -79,6 +79,8 @@ dialog::backdrop, .footer-links::backdrop {
   text-wrap: balance;
 }
 .install {
+  --install-icon: 96px;
+  --help-transition: .34s cubic-bezier(.22,.75,.25,1);
   padding: clamp(32px, 6vw, 46px) clamp(18px, 5vw, 36px) 22px;
   text-align: center;
 }
@@ -92,7 +94,7 @@ dialog::backdrop, .footer-links::backdrop {
   margin-bottom: 22px;
   user-select: none;
 }
-.install-app, .install-folder { width: 96px; flex-shrink: 0 }
+.install-app, .install-folder { width: var(--install-icon); flex-shrink: 0 }
 .install-arrow { width: 68px; color: var(--muted-foreground) }
 .install-folder { position: relative }
 .install-folder svg { position: absolute; width: 42px; left: 27px; top: 36px; color: #1979af }
@@ -118,29 +120,49 @@ dialog::backdrop, .footer-links::backdrop {
 }
 .install-help:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--foreground) }
 .install-help[aria-expanded=true] svg { rotate: 180deg }
+/* Clip the full-height content here so the collapsed row never scrolls the dialog. */
+.install-details {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  overflow: clip;
+}
+.install-details[inert] { grid-template-rows: minmax(0, 0fr); opacity: 0 }
 .download-command { padding: 8px 2px 12px; text-align: left; font-size: 14px; color: var(--muted-foreground) }
 .download-code { display: flex; gap: 8px; align-items: center; margin: 14px 0; padding: 7px 7px 7px 14px; background: var(--secondary); color: var(--foreground); border-radius: 15px }
 .download-code code { font-size: 12px; user-select: all; overflow-wrap: anywhere }
 dialog ::selection { background: var(--accent); color: #272120 }
-.download-code button { flex: none; margin-left: auto; background: var(--background); padding: 10px; border-radius: 10px; min-width: 86px; font-weight: 650 }
-.download-code span { display: flex; align-items: center; justify-content: center; gap: 5px }
-[data-feedback=copied] .download-code button { color: var(--primary) }
+/* All three labels share one cell, keeping the command and button still. */
+.download-code button { display: grid; flex: none; margin-left: auto; background: var(--background); padding: 10px; border-radius: 10px; min-width: 86px; font-weight: 650 }
+.download-code span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 5px; opacity: 0 }
+.download-code [data-feedback=copied] { color: var(--primary) }
+.download-code [data-feedback=idle] [data-state=idle],
+.download-code [data-feedback=copied] [data-state=copied],
+.download-code [data-feedback=failed] [data-state=failed] { opacity: 1; translate: none; transition-delay: .075s }
 @media (max-width: 470px) {
   .download-code { flex-direction: column; padding: 12px }
   .download-code code { font-size: clamp(11px, 3vw, 12px) }
   .download-code button { width: 100% }
-  .install { padding-top: 52px }
+  .install { --install-icon: 72px; padding-top: 52px }
   .install-art { gap: 8px; margin-bottom: 16px }
-  .install-app, .install-folder { width: 72px }
   .install-folder svg { width: 32px; left: 20px; top: 27px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .install-help svg { transition: rotate .2s ease }
+  .install-help svg { transition: rotate var(--help-transition) }
+  .install-details { transition: grid-template-rows var(--help-transition), opacity .22s ease .05s }
+  .install-details[inert] { transition-delay: 0s }
+  .download-command { transition: filter .23s ease }
+  .install-details[inert] .download-command { filter: blur(3px) }
   .panel-action, .panel-close, .download-code button, .install-help {
     transition: color .18s, background-color .18s, opacity .18s;
   }
   .download-done:is(:hover,:focus-visible), .download-code button:hover { opacity: .86 }
-  .download-code span, .prompt-list button[data-copied=true] span { animation: fade-in .16s ease }
+  .download-code span { translate: 0 4px; transition: opacity .13s ease, translate .2s ease-out }
+  .download-code [data-state=idle] { translate: 0 -4px }
+  .download-code [data-feedback=copied] .lucide-check path { animation: confirm-copy .23s .09s ease-out backwards }
+  @keyframes confirm-copy { from { stroke-dasharray: 24; stroke-dashoffset: 24 } to { stroke-dasharray: 24; stroke-dashoffset: 0 } }
+  .prompt-list button[data-copied=true] span { animation: fade-in .16s ease }
 }
 
 .footer-links, .privacy-notice > section { padding: clamp(22px, 5vw, 38px) }
@@ -181,11 +203,16 @@ dialog ::selection { background: var(--accent); color: #272120 }
 
 /* Give the expanded instructions room on short displays. */
 @media (max-height: 740px) {
-  .install:has([aria-expanded=true]) .install-art { display: none }
+  .install-art { max-height: var(--install-icon); overflow: clip }
+  .install:has([aria-expanded=true]) .install-art { max-height: 0; margin-bottom: 0; opacity: 0 }
   .install:has([aria-expanded=true]) { padding-top: 56px; padding-bottom: 10px }
   .install > p { margin-block: 12px 18px }
   .install-help { margin-top: 8px }
   .download-code { margin: 10px 0 }
+}
+@media (max-height: 740px) and (prefers-reduced-motion: no-preference) {
+  .install { transition: padding-block var(--help-transition) }
+  .install-art { transition: max-height var(--help-transition), margin-bottom var(--help-transition), opacity .18s ease }
 }
 
 /* The viewer keeps its controls in place as images change aspect ratio. */
