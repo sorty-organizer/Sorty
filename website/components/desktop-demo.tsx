@@ -28,7 +28,7 @@ const sidebar = [
   { label: 'Pictures', Icon: ImageIcon },
 ]
 const folderIcon = sitePath('/desktop/folder.svg')
-const sortyIcon = sitePath('/sorty-icon.webp')
+const sortyIcon = sitePath('/sorty-icon-128.webp')
 
 function focusPreview(node: HTMLDivElement | null) {
   node?.focus({ preventScroll: true })

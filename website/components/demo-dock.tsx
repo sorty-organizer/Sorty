@@ -5,7 +5,7 @@ import styles from './desktop.module.css'
 
 const apps = [
   { name: 'Finder', icon: '/macos-finder-40.webp' },
-  { name: 'Sorty', icon: '/sorty-icon.webp' },
+  { name: 'Sorty', icon: '/sorty-icon-288.webp' },
 ] as const
 export type DockItem = typeof apps[number]['name']
 

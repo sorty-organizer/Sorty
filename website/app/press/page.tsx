@@ -107,7 +107,7 @@ export const metadata: Metadata = {
 }
 
 const artwork = [
-  { name: 'App icon', preview: '/sorty-icon.webp', files: ['Sorty.png', 'Sorty.icns'] },
+  { name: 'App icon', preview: '/sorty-icon-288.webp', files: ['Sorty.png', 'Sorty.icns'] },
   { name: 'Mascot', preview: '/SortyMascot.png', files: ['SortyMascot.png'] },
 ]
 
