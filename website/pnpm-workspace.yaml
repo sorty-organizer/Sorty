@@ -29,4 +29,3 @@ overrides:
 patchedDependencies:
   '@highlighters/core@1.2.0': patches/@highlighters__core@1.2.0.patch
   braces@3.0.3: patches/braces@3.0.3.patch
-  deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
