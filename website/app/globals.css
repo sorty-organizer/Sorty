@@ -336,6 +336,10 @@ mark, .highlight-pill {
 .footer-icon:active { transform: scale(.94) }
 .footer-icon .lucide-heart { fill: transparent; transition: fill .2s, color .2s }
 .footer-icon:is(:hover,:focus-visible) .lucide-heart { fill: var(--accent); color: var(--primary) }
+@media (prefers-reduced-motion: no-preference) {
+  .footer-icon .lucide-heart { transition: transform .32s cubic-bezier(.2,.8,.3,1.6), fill .25s, color .25s }
+  .footer-icon:is(:hover,:focus-visible) .lucide-heart { transform: scale(1.16) }
+}
 .footer-icon span {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -380,6 +384,10 @@ html:has(dialog[open]) { overflow: hidden }
     & path:not(:last-child) { transform: translateY(-4px) }
     & path:last-child { opacity: 1; stroke-dashoffset: 0; transition-delay: 75ms }
   }
+  .policy-shield { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
+  .policy-intro h2:hover .policy-shield { transform: rotate(-9deg) scale(1.1) }
+  .policy-shield path:last-child { stroke-dasharray: 10; transition: stroke-dashoffset .4s ease }
+  .policy-intro h2:hover .policy-shield path:last-child { stroke-dashoffset: -20 }
   .document-page details::details-content {
     interpolate-size: allow-keywords;
     height: 0;
@@ -556,17 +564,34 @@ html:has(dialog[open]) { overflow: hidden }
   .missing-page:has(> svg:hover, a:hover, a:focus-visible) .missing-cover { transform: scaleY(.76) }
 }
 
-.organizer-link img { transition: opacity .2s }
-.organizer-link:is(:hover, :focus-visible) img { opacity: .82 }
 @media print {
   .guide-page details::details-content { content-visibility: visible; height: auto; opacity: 1 }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .faq-toggle svg, .release-list summary > span:first-child {
+    transition: scale .3s var(--nav-spring);
+  }
+  .faq-toggle:is(:hover, :focus-visible) svg,
+  .release-list summary:is(:hover, :focus-visible) > span:first-child { scale: 1.14 }
   .faq-toggle svg path, .document-page summary > span:first-child > span {
     transition: rotate .3s var(--page-ease), scale .3s var(--page-ease);
   }
   .faq-toggle + div { transition: grid-template-rows .3s var(--page-ease), opacity .3s var(--page-ease) }
+
+  .press-art img, .organizer-link img { transition: transform .5s var(--nav-spring) }
+  .organizer-link:is(:hover, :focus-visible) img { transform: translateY(-6px) scale(1.08) }
+  .organizer-link:has(+ .organizer-link:is(:hover, :focus-visible)) img { transform: translateX(-4px) rotate(-5deg) }
+  .organizer-link:is(:hover, :focus-visible) + .organizer-link img { transform: translateX(4px) rotate(5deg) }
+  .guide-body .organizer-link, .guide-body .press-art {
+    animation: icon-in .45s var(--nav-spring) backwards;
+    animation-delay: calc(.9s + var(--order, 0) * 55ms);
+  }
+  .guide-body :is(.organizer-link, .press-art):nth-child(2) { --order: 1 }
+  .guide-body .organizer-link:nth-child(3) { --order: 2 }
+  .guide-body .organizer-link:nth-child(4) { --order: 3 }
+  @keyframes icon-in { from { opacity: 0; scale: .88 } }
+  .organizer-link:active img, .press-art:has(a:active) img { transform: scale(.94) }
 }
 
 /* Keep one arrow fully visible throughout the glide, including on reversal. */
@@ -619,6 +644,13 @@ html:has(dialog[open]) { overflow: hidden }
   .latest-release { font-size: 11px; padding-inline: 5px }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .release-list summary time, .latest-release, .press-art .asset-download, .policy-intro nav a {
+    transition: translate .32s var(--nav-spring), scale .32s var(--nav-spring), color .22s, background-color .22s;
+  }
+  .release-list summary:is(:hover,:focus-visible) time { translate: -4px; color: var(--foreground) }
+  .release-list summary:is(:hover,:focus-visible) .latest-release { scale: 1.06 }
+  .press-art .asset-download:active { scale: .94 }
+  .policy-intro nav a:is(:hover,:focus-visible) { translate: 4px }
   .document-page :is(details:target > summary, .legal-prose > :target h2, article:target h3) {
     animation: locate 1.6s .35s var(--page-ease);
   }
