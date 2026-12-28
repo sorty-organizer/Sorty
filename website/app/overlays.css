@@ -97,6 +97,7 @@ dialog::backdrop, .footer-links::backdrop {
   user-select: none;
 }
 .install-app, .install-folder { width: var(--install-icon); flex-shrink: 0 }
+.install-app { box-sizing: border-box; padding: calc(var(--install-icon) * 24 / 256) }
 .install-arrow { width: 68px; color: var(--muted-foreground) }
 .install-folder { position: relative }
 .install-folder svg { position: absolute; width: 42px; left: 27px; top: 36px; color: #1979af }
