@@ -7,7 +7,7 @@ export function Hero() {
   return (
     <section>
       <div className="intro">
-        <h1><span className="headline">Your <span className="folder" aria-hidden="true"><i /></span> files,</span>
+        <h1><span className="headline">Your <span className="folder" aria-hidden="true"><i /><i /><i /></span> files,</span>
           <span className="headline">
           <mark>finally</mark> organized.</span>
         </h1>

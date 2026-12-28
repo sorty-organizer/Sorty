@@ -9,7 +9,7 @@
   }
 
   /* Naming the whole header isolates its backdrop filters from the page. */
-  .masthead > a {
+  .site-brand {
     view-transition-name: brand;
     animation: brand-in .5s ease .075s backwards;
   }
@@ -18,7 +18,7 @@
   .masthead [data-page=faq] { view-transition-name: faq-link }
   .masthead [data-page=changelog] { view-transition-name: changelog-link }
 
-  html:active-view-transition .masthead > a,
+  html:active-view-transition .site-brand,
   html:active-view-transition .masthead nav > a { animation-delay: -1s }
 
   ::view-transition { pointer-events: none; background: var(--background) }

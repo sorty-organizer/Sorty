@@ -3,8 +3,8 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
-  BatteryFull, ChevronLeft, ChevronRight, CircleArrowDown, Clock, File, ImageIcon,
-  LayoutGrid, List, Monitor, MousePointer2, Search, Wifi, X,
+  BatteryFull, ChevronLeft, CircleArrowDown, Clock, Eye, File, FolderCheck, ImageIcon,
+  LayoutGrid, List, Monitor, Search, Wifi, X,
 } from 'lucide-react'
 import { AppleMark } from './mac-download'
 import { CURRENT_VERSION } from '@/lib/site-metadata'
@@ -26,6 +26,12 @@ const samples = [
 ]
 type Sample = typeof samples[number]
 const folders = [...new Set(samples.map(file => file.group))]
+const stages = [
+  { label: 'Downloads', Icon: CircleArrowDown },
+  { label: 'Preview', Icon: Eye },
+  { label: 'Organized', Icon: FolderCheck },
+] as const
+
 const sidebar = [
   { label: 'Recents', Icon: Clock }, { label: 'Desktop', Icon: Monitor },
   { label: 'Documents', Icon: File }, { label: 'Downloads', Icon: CircleArrowDown },
@@ -138,6 +144,33 @@ export function DesktopDemo() {
       { label: 'Sorty Help', run: () => document.querySelector<HTMLDialogElement>('#faq')?.showModal() },
     ] },
   ]
+  const stage = !hidden && app === 'Sorty' ? 1 : sorted ? 2 : 0
+  function showStage(index: number) {
+    setSorted(index === 2)
+    setList(false)
+    setExpanded(false)
+    setPosition({ x: 0, y: 0 })
+    setPlace('Downloads')
+    open(index === 1 ? 'Sorty' : 'Finder')
+    const desktop = frame.current?.parentElement
+    if (desktop && desktop.getBoundingClientRect().top < 0) {
+      desktop.scrollIntoView({ block: 'start' })
+    }
+  }
+
+  function describeStage() {
+    if (hidden) return <>The window is hidden. <strong>Pick an app in the Dock to bring it back.</strong></>
+    if (preview) return <><strong>{preview.name}</strong> Press Escape or use the back arrow to close this preview.</>
+    if (app === 'Sorty') {
+      return sorted
+        ? <><strong>Undo the sort.</strong> Return all {samples.length} sample files to Downloads.</>
+        : <><strong>Review the plan.</strong> Apply changes to see where the files land.</>
+    }
+    if (isFolder && sorted) return <><strong>{place}.</strong> Use the back arrow to see the other folders.</>
+    if (sorted) return <><strong>Three folders, ten files.</strong> Open a folder or try Undo to go back.</>
+    return <><strong>Try it with sample files.</strong> Click Organize to see Sorty’s plan for Downloads.</>
+  }
+
   const count = showFolders ? folders.length : files.length
 
   return (
@@ -243,9 +276,17 @@ export function DesktopDemo() {
         </div>
         <DemoDock active={hidden ? undefined : app} onOpen={open} />
       </div>
-      <button className={styles.hint} onClick={() => open('Sorty')}>
-        <MousePointer2 size={16} fill="currentColor" />{sorted ? 'Undo with Sorty' : 'Try Sorty in the Dock'} <ChevronRight aria-hidden="true" className="action-arrow arrow-right" size={15} />
-      </button>
+      <div className={styles.stages} role="group" aria-label="Try organizing sample files">
+        <span aria-hidden style={{ translate: `${stage * 100}% 0` }} />
+        {stages.map(({ label, Icon }, index) => (
+          <button key={label} type="button" aria-pressed={stage === index} onClick={() => showStage(index)}>
+            <Icon size={17} strokeWidth={2.4} aria-hidden />{label}
+          </button>
+        ))}
+      </div>
+      <div className={styles.caption} aria-live="polite">
+        <p key={hidden ? 'hidden' : preview?.name ?? app + place + sorted}>{describeStage()}</p>
+      </div>
     </div>
   )
 }

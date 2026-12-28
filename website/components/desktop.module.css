@@ -1,5 +1,6 @@
 .demo { width: min(83%, 1140px); margin: auto }
 .desktop {
+  color-scheme: light;
   container-type: inline-size;
   position: relative;
   isolation: isolate;
@@ -11,7 +12,7 @@
   user-select: none;
   box-shadow: inset 0 0 0 1px #23132712;
 }
-.menu, .toolbar, .lights, .window, .dock, .hint, .plan > div, .window button, .search {
+.menu, .toolbar, .lights, .window, .dock, .plan > div, .window button, .search {
   display: flex;
   align-items: center;
 }
@@ -275,8 +276,6 @@
   .dock button:hover .tooltip { opacity: 1; visibility: visible; transition-delay: .12s, 0s }
 }
 .dock button:focus-visible .tooltip { opacity: 1; visibility: visible; transition-delay: 0s }
-.hint { gap: 6px; margin: 24px auto 0; font-size: 14px; font-weight: 600; color: var(--muted-foreground); transition: color .2s }
-.hint:hover { color: var(--primary) }
 @supports (corner-shape: squircle) {
   .desktop, .dock, .window { corner-shape: superellipse(1.38) }
 }
@@ -327,7 +326,6 @@
   .plan > div img { width: 4cqw }
   .plan button { padding: 1.6cqw 5cqw; margin-top: 2cqw; border-radius: 1.6cqw }
   .preview pre, .files p { font-size: 3.4cqw }
-  .hint { font-size: 12px; margin-top: 18px }
 }
 
 .menu { position: relative; z-index: 4 }
@@ -370,4 +368,58 @@
   .dropdown button { padding: .6em }
   .dock button:hover .tooltip { visibility: hidden }
   .dock .icon { transform: none }
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  isolation: isolate;
+  position: relative;
+  width: min(100%, 430px);
+  margin: 28px auto 0;
+  padding: 4px;
+  border-radius: 99px;
+  background: var(--secondary);
+}
+.stages > span {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / 3);
+  background: var(--foreground);
+  border-radius: inherit;
+  z-index: -1;
+}
+.stages button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+  min-height: 40px;
+  border-radius: inherit;
+}
+.stages [aria-pressed=true] { color: var(--background) }
+.caption { text-align: center; margin: 20px auto 0; max-width: 42ch; font-size: 17px; font-weight: 550; color: var(--muted-foreground); text-wrap: balance }
+.caption strong { color: var(--foreground); font-weight: 700 }
+@media (prefers-reduced-motion: no-preference) {
+  .stages > span { transition: translate .42s var(--nav-spring) }
+  .stages button { transition: color .22s }
+  .stages button svg, .files button > :is(img,span), .sort img { transition: scale .3s var(--nav-spring), rotate .35s var(--nav-spring) }
+  .stages button:is(:hover,:focus-visible) svg, .sort:is(:hover,:focus-visible) img { scale: 1.12; rotate: -9deg }
+  .files button:is(:hover,:focus-visible) > :is(img,span) { scale: 1.08 }
+  .caption p { animation: describe .35s var(--page-ease) backwards }
+  .plan > div { animation: describe .35s var(--page-ease) .06s backwards }
+  .plan > div + div { animation-delay: .12s }
+  .plan > div + div + div { animation-delay: .18s }
+  @keyframes describe { from { opacity: 0; translate: 0 7px } }
+}
+@media (max-width: 480px) {
+  .stages { margin-top: 18px }
+  .stages button { font-size: clamp(11px, 3.2vw, 14px); gap: 4px }
+  .stages svg { width: 15px }
+  .caption { font-size: 15px; margin-top: 16px }
+}
+@media (max-width: 359px) {
+  .stages svg { display: none }
 }

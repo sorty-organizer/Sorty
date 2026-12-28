@@ -22,10 +22,13 @@ export function SiteNav() {
   return (
     <header className="masthead">
       <span className="masthead-blur" aria-hidden="true" />
-      <a href={sitePath('/')} className="flex items-start gap-2" data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
-        <SortyLogo />
-        <span className="version">v{CURRENT_VERSION}</span>
-      </a>
+      <div className="site-brand">
+        <a href={sitePath('/')} data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
+          <SortyLogo />
+        </a>
+        <a className="version" href={sitePath('/changelog/#version-' + CURRENT_VERSION.replaceAll('.', '-'))}
+          aria-label={`What's new in Sorty ${CURRENT_VERSION}`}>v{CURRENT_VERSION}</a>
+      </div>
       <nav aria-label="Main">
         {[
           { label: 'FAQs', href: '/faqs/', name: 'faq', Icon: QuestionsIcon },

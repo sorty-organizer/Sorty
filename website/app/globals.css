@@ -175,6 +175,8 @@ dialog:focus, [popover]:focus { outline: none }
     .masthead::before, .masthead-blur, .masthead::after { display: none }
   }
 }
+.site-brand { display: flex; align-items: flex-start; gap: 8px }
+.site-brand a:first-child { border-radius: 10px }
 .version {
   border: 1px solid var(--border);
   padding: 1px 5px;
@@ -182,6 +184,11 @@ dialog:focus, [popover]:focus { outline: none }
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 650;
+}
+.version:is(:hover,:focus-visible) { background: var(--secondary); color: var(--foreground) }
+@media (prefers-reduced-motion: no-preference) {
+  .version { transition: translate .35s var(--nav-spring), rotate .35s var(--nav-spring), background-color .2s, color .2s }
+  .version:is(:hover,:focus-visible) { rotate: 5deg; translate: 1px -2px }
 }
 .masthead nav { gap: clamp(20px, 3.4vw, 54px) }
 .masthead nav a, .soft-button, .btn-download {
@@ -220,14 +227,14 @@ dialog:focus, [popover]:focus { outline: none }
 .soft-button:hover, .masthead .btn-download:hover { background: #40281d19 }
 .actions a:active, .masthead a:active { transform: scale(.97) }
 .intro {
-  width: min(71%, 970px);
-  margin: clamp(54px, 6vw, 105px) auto clamp(54px, 5.6vw, 86px);
+  width: min(84%, 840px);
+  margin: clamp(54px, 7vw, 88px) auto clamp(56px, 6.5vw, 80px);
 }
 .intro h1 {
   font-weight: 700;
-  font-size: min(7.4vw, 96px);
+  font-size: min(9.55vw, 98px);
   letter-spacing: -.025em;
-  line-height: 1.02;
+  line-height: 1.06;
 }
 mark, .highlight-pill {
   color: inherit;
@@ -253,10 +260,19 @@ mark, .highlight-pill {
   clip-path: polygon(0 0, 78% 0, 100% 35%, 100% 100%, 0 100%);
 }
 .folder i {
-  inset: .07em .04em .04em;
+  inset: .07em .06em .06em;
   border-radius: .045em;
   background: white;
-  transition: transform .35s;
+  transform-origin: 50% 100%;
+  transition: transform .42s cubic-bezier(.2,.86,.26,1.23);
+}
+.folder i:first-child {
+  background: #ffbac5;
+  inset: .055em .14em .1em .08em;
+}
+.folder i:nth-child(2) { background: #ffda81; inset: .065em .09em .1em .15em }
+.folder i:last-child {
+  background: repeating-linear-gradient(white 0 .06em, #d6e3f3 .06em .085em) center/74% 80% no-repeat white;
 }
 .folder::after {
   inset: .11em 0 0;
@@ -267,9 +283,13 @@ mark, .highlight-pill {
   transition: transform .35s;
 }
 .intro .folder { transform: rotate(-9deg); vertical-align: -.025em; margin: 0 .025em; transition: transform .35s }
-.intro .folder:hover { transform: rotate(0) }
-.folder:hover i, button:is(:hover,:focus-visible) .folder i { transform: translateY(-18%) rotate(5deg) }
-.folder:hover::after, button:is(:hover,:focus-visible) .folder::after { transform: perspective(2em) rotateX(-24deg) }
+@media (prefers-reduced-motion: no-preference) {
+  .intro .folder:is(:hover,:active) { transform: rotate(0) }
+  .folder:is(:hover,:active) i:first-child { transform: translateY(-32%) rotate(-17deg) }
+  .folder:is(:hover,:active) i:nth-child(2) { transform: translateY(-40%) rotate(15deg); transition-delay: 45ms }
+  .folder:is(:hover,:active) i:last-child { transform: translateY(-22%) rotate(-3deg); transition-delay: 80ms }
+  .folder:is(:hover,:active)::after { transform: perspective(2em) rotateX(-26deg) }
+}
 
 @media (max-width: 800px) {
   .masthead { padding: 20px 5% }
@@ -370,10 +390,10 @@ mark, .highlight-pill {
 }
 html { scroll-padding-top: 118px }
 html:has(dialog[open]) { overflow: hidden }
-.masthead > a img, .masthead nav a:not(.btn-download) svg {
+.site-brand > a img, .masthead nav a:not(.btn-download) svg {
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
 }
-.masthead > a:is(:hover, :focus-visible) img { transform: rotate(-9deg) scale(1.1) }
+.site-brand > a:is(:hover, :focus-visible) img { transform: rotate(-9deg) scale(1.1) }
 .masthead nav a[data-page=faq] svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
 .masthead nav a[data-page=faq]:is(:hover, :focus-visible) svg { transform: rotate(6deg) }
 .masthead nav a[data-page=faq]:is(:hover, :focus-visible) svg path:last-child { transform: translateX(1px) rotate(-9deg) }
@@ -400,7 +420,8 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .document-page summary::-webkit-details-marker { display: none }
 @media (prefers-color-scheme: dark) {
-  :root:has(.document-page), .document-page {
+  :root {
+    --accent: #893852;
     color-scheme: dark;
     --background: #1c1917;
     --foreground: #fff1df;
@@ -412,9 +433,9 @@ html:has(dialog[open]) { overflow: hidden }
     background: var(--background);
     color: var(--foreground);
   }
-  .document-page .masthead .btn-download { background: #fff1df0d }
-  .document-page .masthead nav a:hover { background: #fff1df18 }
-  .document-page .footer-wordmark { background-image: linear-gradient(#fff1df19, transparent) }
+  .masthead .btn-download, .footer-icon { background: #fff1df0d }
+  .masthead nav a:hover, .footer-icon:is(:hover,:focus-visible) { background: #fff1df18 }
+  .footer-wordmark { background-image: linear-gradient(#fff1df19, transparent) }
 }
 .mac-download {
   --shift: calc(1.14em + 10px);
@@ -450,13 +471,13 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .masthead nav a:not(.btn-download):hover { background: #40281d0b }
 .headline { display: block }
-.intro h1 { line-height: 1.06 }
-.headline mark { background-repeat: no-repeat }
+.headline mark { background-repeat: no-repeat; border-radius: .04em }
+.intro .actions { gap: 28px; margin-top: clamp(36px, 5vw, 54px) }
 .mentions, .mentions a { display: flex; align-items: center }
 .mentions { gap: 26px; margin-left: 8px }
 .mentions a {
   gap: 8px;
-  color: #796b65;
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.15;
   font-weight: 650;
@@ -506,12 +527,18 @@ html:has(dialog[open]) { overflow: hidden }
 @media (min-width: 801px) {
   .masthead nav a, .intro .actions > a { font-size: 18px; letter-spacing: normal }
 }
-@media (max-width: 1230px) {
-  .intro .actions { row-gap: 26px }
-  .mentions { margin-left: 0 }
+@media (min-width: 801px) {
+  .mentions { flex-direction: column; align-items: flex-start; gap: 9px; margin: 0 }
+  .mentions strong { display: inline; margin-left: 4px; font-size: 15px; letter-spacing: -.02em }
+  .mentions svg { width: 20px }
+}
+@media (min-width: 801px) and (max-width: 910px) {
+  .intro .actions { gap: 19px }
+  .intro .actions > a { padding: 0 18px; font-size: 16px }
 }
 @media (max-width: 800px) {
-  .mentions { gap: 20px }
+  .intro .actions { gap: 24px 12px }
+  .mentions { gap: 20px; margin: 0; width: 100% }
   .mentions a { font-size: 11px }
   .mentions strong { font-size: 14px }
   .mentions svg { width: 21px }
@@ -524,9 +551,9 @@ html:has(dialog[open]) { overflow: hidden }
 }
 
 @media (prefers-color-scheme: dark) {
-  .document-page .soft-button { background: #fff1df12 }
-  .document-page .soft-button:hover { background: #fff1df22 }
-  .document-page .btn-download:not(.mac-download):hover { background: var(--primary) }
+  .soft-button { background: #fff1df12 }
+  .soft-button:hover { background: #fff1df22 }
+  .btn-download:not(.mac-download):hover { background: var(--primary) }
 }
 
 .faq-page section > div { border-bottom-width: 2px }

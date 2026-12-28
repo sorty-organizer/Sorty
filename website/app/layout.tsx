@@ -93,8 +93,11 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light',
-  themeColor: '#fff8f3',
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fff8f3' },
+    { media: '(prefers-color-scheme: dark)', color: '#1c1917' },
+  ],
 }
 
 export default function RootLayout({
@@ -105,7 +108,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className="light bg-background"
+      className="bg-background"
     >
       <body className="font-sans antialiased">
         <AnalyticsProvider>
