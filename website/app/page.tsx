@@ -13,7 +13,7 @@ export default function Page() {
       <Hero />
       <Features />
       <Pricing />
-      <SiteFooter />
+      <SiteFooter creditDemo />
     </main>
   )
 }

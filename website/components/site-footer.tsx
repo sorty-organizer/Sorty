@@ -50,7 +50,7 @@ const shortcuts = [
   { label: 'Privacy policy', href: sitePath('/privacy-policy/'), Icon: ShieldCheck, action: 'footer_link_opened', target: 'privacy' },
 ]
 
-export function SiteFooter() {
+export function SiteFooter({ creditDemo = false }: { creditDemo?: boolean }) {
   const menu = useRef<HTMLDivElement>(null)
 
   return (
@@ -95,6 +95,11 @@ export function SiteFooter() {
           </div>
         </div>
       </nav>
+      {creditDemo && (
+        <p className="mt-4 px-4 text-center text-sm text-balance text-muted-foreground">
+          Thanks to <a href="https://tryalcove.com/" className="font-semibold underline underline-offset-4 hover:text-foreground">Alcove</a> for inspiring the interactive demo.
+        </p>
+      )}
       <div aria-hidden="true" className="footer-wordmark">Sorty</div>
     </footer>
   )
