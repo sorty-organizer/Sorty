@@ -52,6 +52,7 @@
 
 :root {
   color-scheme: light;
+  --action-glide: .44s cubic-bezier(.42, 0, .24, 1);
   --background: #fff8f3;
   --foreground: #272120;
   --card: #fff;
@@ -509,7 +510,7 @@ button, summary { cursor: pointer }
   font-weight: 700;
   font-size: 17px;
   letter-spacing: normal;
-  transition: background .3s ease-out, transform .2s, box-shadow .2s, color .2s;
+  transition: background-color .36s ease-in-out, transform .2s ease-out, box-shadow .2s, color .2s;
 }
 .btn-download, .soft-button {
   width: fit-content;
@@ -709,7 +710,7 @@ mark, .highlight-pill {
 html { scroll-padding-top: 118px }
 html:has(dialog[open]) { overflow: hidden }
 .masthead[data-pinned=true] { box-shadow: 0 1px #3828200a, 0 10px 32px #3828200d }
-.masthead > a img, .masthead nav a:not(.btn-download) svg, .intro .soft-button svg {
+.masthead > a img, .masthead nav a:not(.btn-download) svg {
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
 }
 .masthead > a:is(:hover, :focus-visible) img { transform: rotate(-9deg) scale(1.1) }
@@ -764,23 +765,20 @@ html:has(dialog[open]) { overflow: hidden }
   white-space: nowrap;
 }
 .mac-download > * {
-  transition: transform .3s cubic-bezier(.4,0,.2,1), opacity .3s, filter .3s;
+  transition: transform var(--action-glide);
 }
 .mac-download > svg:last-child {
   position: absolute;
   right: 1.16em;
-  transform: translateX(110%) scaleX(.5);
-  opacity: 0;
-  filter: blur(3px);
+  transform: translateX(calc(100% + 24px));
 }
-@media (hover: hover) {
-  .mac-download:hover > svg:first-child {
-    transform: translateX(-110%) scaleX(.5);
-    opacity: 0;
-    filter: blur(3px);
+@media (prefers-reduced-motion: no-preference) {
+  .mac-download:is(:hover, :focus-visible) > svg:first-child {
+    transform: translateX(calc(-100% - 24px));
   }
-  .mac-download:hover span { transform: translateX(calc(-1 * var(--shift))) }
-  .mac-download:hover > svg:last-child { transform: none; opacity: 1; filter: none }
+  .mac-download:is(:hover, :focus-visible) span { transform: translateX(calc(-1 * var(--shift))) }
+  .mac-download:is(:hover, :focus-visible) > svg:last-child { transform: none }
+  .intro .soft-button svg { transition: transform var(--action-glide) }
   .intro .soft-button:is(:hover, :focus-visible) svg { transform: rotate(-10deg) }
 }
 @media (max-width: 540px) {
@@ -884,10 +882,6 @@ html:has(dialog[open]) { overflow: hidden }
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .asset-download svg { transition: transform .25s ease }
-  .asset-download:active svg { transform: translateY(1px) scale(.9) }
-}
 @media (prefers-color-scheme: dark) {
   .document-page .soft-button { background: #fff1df12 }
   .document-page .soft-button:hover { background: #fff1df22 }
@@ -922,12 +916,6 @@ html:has(dialog[open]) { overflow: hidden }
   .organizer-link:is(:hover, :focus-visible) img { transform: translateY(-6px) scale(1.08) }
   .organizer-link:has(+ .organizer-link:is(:hover, :focus-visible)) img { transform: translateX(-4px) rotate(-5deg) }
   .organizer-link:is(:hover, :focus-visible) + .organizer-link img { transform: translateX(4px) rotate(5deg) }
-  .asset-download:is(:hover, :focus-visible) svg path:not(:last-child) { animation: drop-arrow .5s var(--nav-spring) }
-  @keyframes drop-arrow {
-    40% { transform: translateY(7px); opacity: 0 }
-    41% { transform: translateY(-7px); opacity: 0 }
-    100% { transform: none; opacity: 1 }
-  }
 }
 @media print {
   .guide-page details::details-content { content-visibility: visible; height: auto }
@@ -951,13 +939,13 @@ html:has(dialog[open]) { overflow: hidden }
   .guide-page:has(:target) .guide-body { animation: none }
 }
 
-/* Move both arrows together so reversing midway keeps their spacing intact. */
+/* Keep one arrow fully visible throughout the glide, including on reversal. */
 @media (prefers-reduced-motion: no-preference) {
-  .press-actions a {
-    transition: background-color .36s ease-in-out, transform .2s ease-out;
-  }
-  .press-arrow g { transition: transform .44s cubic-bezier(.42, 0, .24, 1) }
-  .press-actions a:is(:hover, :focus-visible) .press-arrow g {
-    transform: translate(21px, -21px);
+  .action-arrow { flex-shrink: 0; transition: transform var(--action-glide) }
+  .arrow-right { --arrow-travel: 4px, 0 }
+  .arrow-left { --arrow-travel: -4px, 0 }
+  .arrow-down { --arrow-travel: 0, 3px }
+  :is(a, button):is(:hover, :focus-visible) > .action-arrow {
+    transform: translate(var(--arrow-travel, 3px, -3px));
   }
 }

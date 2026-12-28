@@ -279,8 +279,6 @@
 .dock button:focus-visible .tooltip { opacity: 1; visibility: visible; transition-delay: 0s }
 .hint { gap: 6px; margin: 24px auto 0; font-size: 14px; font-weight: 600; color: var(--muted-foreground); transition: color .2s }
 .hint:hover { color: var(--primary) }
-.hint svg:last-child { transition: transform .25s }
-.hint:hover svg:last-child { transform: translateX(3px) }
 @supports (corner-shape: squircle) {
   .desktop, .dock, .window { corner-shape: superellipse(1.38) }
 }

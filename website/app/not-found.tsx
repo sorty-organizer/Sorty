@@ -26,7 +26,7 @@ export default function NotFound() {
           data-analytics-location="not_found"
           data-analytics-target="home"
         >
-          <ArrowLeft aria-hidden="true" className="size-5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-x-1 motion-safe:group-focus-visible:-translate-x-1" />
+          <ArrowLeft aria-hidden="true" className="action-arrow arrow-left size-5" />
           Back to Sorty
         </a>
       </section>

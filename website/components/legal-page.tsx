@@ -59,7 +59,7 @@ export function LegalPage({ title, updated, updatedISO, summary, toc, children }
                     >
                       <span className="w-7 text-primary tabular-nums">{index + 1}.</span>
                       {label}
-                      <ArrowDown aria-hidden="true" className="size-4 opacity-0 group-hover/link:opacity-100 group-focus-visible/link:opacity-100 motion-safe:-translate-y-1 motion-safe:transition motion-safe:group-hover/link:translate-y-0 motion-safe:group-focus-visible/link:translate-y-0" />
+                      <ArrowDown aria-hidden="true" className="action-arrow arrow-down size-4" />
                     </a>
                   </li>
                 ))}

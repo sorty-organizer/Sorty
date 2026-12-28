@@ -535,7 +535,7 @@ export default function ChangelogPage() {
           data-analytics-location="changelog"
           data-analytics-target="github_releases"
         >
-          GitHub releases <ArrowUpRight aria-hidden="true" className="size-5" />
+          GitHub releases <ArrowUpRight aria-hidden="true" className="action-arrow size-5" />
         </a>
       </div>
       <SiteFooter />

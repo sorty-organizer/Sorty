@@ -244,7 +244,7 @@ export function DesktopDemo() {
         <DemoDock active={hidden ? undefined : app} onOpen={open} />
       </div>
       <button className={styles.hint} onClick={() => open('Sorty')}>
-        <MousePointer2 size={16} fill="currentColor" />{sorted ? 'Undo with Sorty' : 'Try Sorty in the Dock'} <ChevronRight size={15} />
+        <MousePointer2 size={16} fill="currentColor" />{sorted ? 'Undo with Sorty' : 'Try Sorty in the Dock'} <ChevronRight aria-hidden="true" className="action-arrow arrow-right" size={15} />
       </button>
     </div>
   )
