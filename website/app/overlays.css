@@ -1,0 +1,230 @@
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep the native top layer until the closing motion finishes. */
+  :is(dialog, .footer-links), :is(dialog, .footer-links)::backdrop {
+    opacity: 0;
+    transition: opacity .2s var(--page-ease), translate .2s var(--page-ease), scale .2s var(--page-ease);
+    transition-property: opacity, translate, scale, display, overlay;
+    transition-behavior: allow-discrete;
+  }
+  :is(dialog, .footer-links) { translate: 0 12px; scale: .96 }
+  :is(dialog[open], .footer-links:popover-open),
+  :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 1 }
+  :is(dialog[open], .footer-links:popover-open) {
+    translate: none;
+    scale: none;
+    transition: opacity .25s var(--page-ease), translate .4s var(--nav-spring), scale .4s var(--nav-spring);
+  }
+  @starting-style {
+    :is(dialog[open], .footer-links:popover-open),
+    :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 0 }
+    :is(dialog[open], .footer-links:popover-open) { translate: 0 20px; scale: .94 }
+  }
+}
+
+/* The backdrop and controls are shared by the native dialogs and link menu. */
+dialog, .footer-links {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(var(--panel-width, 510px), 93vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: clamp(24px, 4vw, 36px);
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 32px 96px #24150f29, 0 5px 20px #24150f12;
+  overscroll-behavior: contain;
+  letter-spacing: normal;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+}
+dialog::backdrop, .footer-links::backdrop {
+  background: #22171245;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.panel-close {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+.panel-close:is(:hover,:focus-visible) { color: var(--foreground) }
+.panel-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 24px;
+  color: var(--background);
+  background: var(--foreground);
+  border-radius: 15px;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: 0 3px 5px #39231a16, 0 14px 24px -10px #381d1959;
+}
+:is(dialog,.footer-links) h2 {
+  font-size: clamp(27px, 6vw, 38px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  font-weight: 730;
+  text-wrap: balance;
+}
+.install {
+  padding: clamp(32px, 6vw, 46px) clamp(18px, 5vw, 36px) 22px;
+  text-align: center;
+}
+.install-art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .24em;
+  font-size: clamp(56px, 13vw, 76px);
+  margin-bottom: .33em;
+  user-select: none;
+  pointer-events: auto;
+}
+.install-app { width: 1em; rotate: -8deg; box-shadow: 0 .09em .13em -.05em #7815294d; border-radius: 24% }
+.install-arrow { width: .92em; color: var(--muted-foreground) }
+.install-folder { position: relative; width: 1.2em; rotate: 7deg; filter: drop-shadow(0 .06em .05em #00498038) }
+.install-folder svg { position: absolute; width: 44%; left: 28%; top: 38%; color: #0768b379; filter: drop-shadow(0 1px #ffffff69) }
+.install > p {
+  font-size: clamp(16px, 3vw, 18px);
+  text-wrap: balance;
+  color: var(--muted-foreground);
+  margin: 14px auto 25px;
+  max-width: 37ch;
+}
+.install strong { color: var(--foreground); font-weight: 650 }
+.download-done { min-width: 136px }
+.install-help {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin: 16px auto 0;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+.install-help:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--foreground) }
+.install-help[aria-expanded=true] svg { rotate: 180deg }
+.install-expand { display: grid; grid-template-rows: 0fr; opacity: 0 }
+.install-expand > div { overflow: hidden }
+.install-help[aria-expanded=true] + .install-expand { grid-template-rows: 1fr; opacity: 1 }
+.download-command { padding: 8px 2px 12px; text-align: left; font-size: 14px; color: var(--muted-foreground) }
+.download-code { display: flex; gap: 8px; align-items: center; margin: 14px 0; padding: 7px 7px 7px 14px; background: var(--secondary); color: var(--foreground); border-radius: 15px }
+.download-code code { font-size: 12px; user-select: all; overflow-wrap: anywhere }
+dialog ::selection { background: var(--accent); color: #272120 }
+.download-code button { flex: none; margin-left: auto; background: var(--background); padding: 10px; border-radius: 10px; min-width: 86px; font-weight: 650 }
+.download-code span { display: flex; align-items: center; justify-content: center; gap: 5px }
+[data-feedback=copied] .download-code button { color: var(--primary) }
+@media (max-width: 470px) {
+  .download-code { flex-direction: column; padding: 12px }
+  .download-code button { width: 100% }
+  .install { padding-top: 52px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel-close svg, .install-help svg { transition: rotate .35s var(--nav-spring) }
+  .panel-close:is(:hover,:focus-visible) svg { rotate: 90deg }
+  .panel-action, .panel-close, .download-code button, .install-help {
+    transition: scale .28s var(--nav-spring), color .2s, background-color .2s, box-shadow .28s;
+  }
+  .panel-action:is(:hover,:focus-visible) { scale: 1.04; box-shadow: 0 3px 6px #39231a16, 0 17px 25px -9px #381d1959 }
+  :is(.panel-action,.panel-close,.download-code button,.install-help):active { scale: .94 }
+  .install-expand { transition: grid-template-rows .36s var(--page-ease), opacity .3s var(--page-ease) }
+  .install-app, .install-folder { transition: translate .45s var(--nav-spring), rotate .45s var(--nav-spring) }
+  .install-art:hover .install-app { translate: .08em -.06em; rotate: 2deg }
+  .install-art:hover .install-folder { translate: -.06em -.02em; rotate: -3deg }
+  [open] .install-app { animation: unpack .52s .04s var(--nav-spring) backwards }
+  [open] .install-folder { animation: unpack .52s .23s var(--nav-spring) backwards }
+  [open] .install-arrow path:first-child { stroke-dasharray: 1; animation: trace .38s .2s var(--page-ease) backwards }
+  [open] .install-arrow path + path { transform-origin: 82px 24px; animation: ink .25s .45s var(--nav-spring) backwards }
+  .install-art:hover .install-arrow { animation: nudge .52s var(--page-ease) }
+  [open] .install > :is(h2,p,.panel-action,.install-help) { animation: panel-rise .4s .1s var(--page-ease) backwards }
+  [open] .install > p { animation-delay: .15s }
+  [open] .install .panel-action { animation-delay: .2s }
+  [open] .install .install-help { animation-delay: .25s }
+  .download-code span { animation: panel-rise .28s var(--nav-spring) }
+  .download-done:is(:hover,:focus-visible) path { stroke-dasharray: 24; animation: tick .4s var(--page-ease) }
+}
+@keyframes unpack { from { opacity: 0; transform: translateY(14px) rotate(-16deg) scale(.6) } }
+@keyframes trace { from { stroke-dashoffset: 1 } }
+@keyframes tick { from { stroke-dashoffset: 24 } }
+@keyframes ink { from { opacity: 0; transform: scale(.3) } }
+@keyframes nudge { 40% { translate: 5px } }
+@keyframes panel-rise { from { opacity: 0; translate: 0 10px } }
+
+.footer-links, .privacy-notice > section { padding: clamp(22px, 5vw, 38px) }
+.footer-links h2 { margin-right: 32px }
+.link-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 18px; margin-top: 28px }
+.link-columns h3 { color: var(--muted-foreground); font-size: 14px }
+.footer-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 6px 0;
+  font-size: clamp(14px, 3vw, 17px);
+  font-weight: 650;
+  letter-spacing: -.02em;
+  border-radius: 5px;
+}
+.footer-item svg { flex: none; opacity: 0; translate: -4px }
+.footer-item:is(:hover,:focus-visible) svg { opacity: 1; translate: 0 }
+.privacy-notice p { color: var(--muted-foreground); margin-top: 16px }
+.privacy-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px }
+.privacy-actions button { flex: auto; color: var(--foreground); background: var(--secondary); box-shadow: none; font-size: 16px }
+.privacy-actions button:is(:hover,:focus-visible) { background: var(--foreground); color: var(--background) }
+.prompt-list { margin-top: 20px }
+.prompt-list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+  font-weight: 650;
+  text-align: left;
+}
+.prompt-list span { display: flex; gap: 6px; align-items: center; margin-left: auto; color: var(--muted-foreground); font-size: 14px }
+.prompt-list button[data-copied=true] span { color: var(--primary) }
+@media (prefers-reduced-motion: no-preference) {
+  .link-columns > div, .privacy-notice[open] section > :not(button), .prompt-list button { animation: panel-rise .42s var(--page-ease) .08s backwards }
+  .link-columns > div:nth-child(2), .prompt-list button:nth-child(2) { animation-delay: .13s }
+  .link-columns > div:nth-child(3), .prompt-list button:nth-child(3), .privacy-notice[open] .privacy-actions { animation-delay: .18s }
+  .link-columns > div:nth-child(4) { animation-delay: .23s }
+  .prompt-list span { animation: panel-rise .25s var(--nav-spring) }
+  .prompt-list button > svg, .footer-item svg { transition: rotate .32s var(--nav-spring), translate .3s var(--nav-spring), opacity .2s }
+  .prompt-list button:is(:hover,:focus-visible) > svg { rotate: -10deg; translate: 0 -2px }
+}
+
+/* Give the expanded instructions room on short displays. */
+@media (max-height: 740px) {
+  .install-art { max-height: 1.22em }
+  .install:has([aria-expanded=true]) .install-art {
+    max-height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+    overflow: clip;
+  }
+  .install:has([aria-expanded=true]) { padding-top: 56px; padding-bottom: 10px }
+  .install > p { margin-block: 12px 18px }
+  .install-help { margin-top: 8px }
+  .download-code { margin: 10px 0 }
+  @media (prefers-reduced-motion: no-preference) {
+    .install-art { transition: opacity .18s, max-height .36s var(--page-ease), margin-bottom .36s var(--page-ease) }
+    .install { transition: padding .36s var(--page-ease) }
+  }
+}

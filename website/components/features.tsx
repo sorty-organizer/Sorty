@@ -110,6 +110,8 @@ export function Features() {
             {id === 'native' && <NativeLoop />}
           </a>
           <FeatureDialog id={id} label={first + ' ' + second}>
+            <svg className={styles.emblem} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
             {id === 'privacy' ? <Privacy /> : <>
               <h2>{first} {second}</h2>
               <p>{detail}</p>

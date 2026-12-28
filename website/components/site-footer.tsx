@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { Ellipsis, Heart, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Ellipsis, Heart, ShieldCheck, X } from 'lucide-react'
 import { GITHUB_URL } from '@/lib/site-metadata'
 import { GithubIcon } from '@/components/github-icon'
 import { AnalyticsPreferencesButton } from '@/components/analytics-provider'
@@ -73,23 +73,25 @@ export function SiteFooter() {
           onClick={event => {
             if ((event.target as Element).closest('a,button')) menu.current?.hidePopover()
           }}>
-          <button className="absolute right-3 top-3 grid size-8 place-items-center rounded-full hover:bg-secondary" aria-label="Close links"><X size={17} /></button>
-          <div className="grid grid-cols-2 gap-5">
+          <button className="panel-close" aria-label="Close links"><X size={17} /></button>
+          <h2>Explore Sorty</h2>
+          <div className="link-columns">
             {COLUMNS.map(({ title, links }) => (
               <div key={title}>
                 <h3 className="mb-1 font-bold">{title}</h3>
                 {links.map(({ label, href }) => (
-                  <a key={label} href={href} className="block py-1" data-analytics-action="footer_link_opened"
+                  <a key={label} href={href} className="footer-item" data-analytics-action="footer_link_opened"
                     data-analytics-component="text_link" data-analytics-location="footer" data-analytics-target={label}>
                     {label}
+                    {href.startsWith('https:') ? <ArrowUpRight size={16} aria-hidden /> : <ArrowRight size={16} aria-hidden />}
                   </a>
                 ))}
               </div>
             ))}
           </div>
-          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t pt-4 text-xs">
+          <div className="mt-6 flex flex-wrap justify-between gap-3 border-t pt-5 text-sm text-muted-foreground">
             <p>© {new Date().getFullYear()} Sorty</p>
-            <AnalyticsPreferencesButton />
+            <AnalyticsPreferencesButton className="font-semibold hover:text-foreground" />
           </div>
         </div>
       </nav>

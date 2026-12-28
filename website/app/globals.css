@@ -108,155 +108,6 @@
   }
 }
 
-.ai-prompt-button {
-  position: relative;
-  overflow: hidden;
-  transform: translateZ(0);
-  will-change: transform;
-  transition:
-    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 0.25s ease,
-    border-color 0.25s ease,
-    box-shadow 0.3s ease;
-}
-.ai-prompt-button:hover {
-  transform: translateY(-1px) translateZ(0);
-}
-.ai-prompt-button:active {
-  transform: scale(0.96) translateZ(0);
-  transition-duration: 0.1s;
-}
-.ai-prompt-button.is-copied {
-  border-color: oklch(0.62 0.19 256 / 45%);
-  background-color: oklch(0.62 0.19 256 / 14%);
-  box-shadow:
-    0 0 0 1px oklch(0.62 0.19 256 / 30%),
-    0 0 22px -6px oklch(0.62 0.19 256 / 70%);
-  animation: ai-prompt-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
-}
-.ai-prompt-icon {
-  position: relative;
-  display: inline-grid;
-  width: 1rem;
-  height: 1rem;
-  flex: 0 0 1rem;
-  place-items: center;
-}
-.ai-prompt-icon-copy,
-.ai-prompt-icon-check {
-  grid-area: 1 / 1;
-  width: 1rem;
-  height: 1rem;
-  transition:
-    opacity 0.18s ease,
-    transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.ai-prompt-icon-copy {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-}
-.ai-prompt-icon-copy.is-hidden {
-  opacity: 0;
-  transform: scale(0.5) rotate(-10deg);
-}
-.ai-prompt-icon-check {
-  color: var(--brand-bright);
-  opacity: 0;
-  transform: scale(0.4) rotate(-14deg);
-}
-.ai-prompt-icon-check.is-visible {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-  animation: ai-prompt-check-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 0.05s backwards;
-}
-.ai-prompt-shine {
-  position: absolute;
-  inset: -30% -40%;
-  pointer-events: none;
-  transform: translateX(-130%) skewX(-18deg);
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    oklch(1 0 0 / 45%) 50%,
-    transparent 70%
-  );
-  opacity: 0;
-}
-.ai-prompt-button.is-copied .ai-prompt-shine {
-  animation: ai-prompt-shine 0.7s ease-out 0.1s;
-}
-.ai-prompt-status {
-  animation: ai-prompt-status-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes ai-prompt-pop {
-  0% {
-    transform: scale(0.92) translateZ(0);
-  }
-  55% {
-    transform: scale(1.05) translateZ(0);
-  }
-  100% {
-    transform: scale(1) translateZ(0);
-  }
-}
-@keyframes ai-prompt-check-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.4) rotate(-14deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.18) rotate(4deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-}
-@keyframes ai-prompt-shine {
-  0% {
-    opacity: 0;
-    transform: translateX(-130%) skewX(-18deg);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(130%) skewX(-18deg);
-  }
-}
-@keyframes ai-prompt-status-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ai-prompt-status {
-    animation: none;
-  }
-  .ai-prompt-button.is-copied,
-  .ai-prompt-icon-check.is-visible,
-  .ai-prompt-button.is-copied .ai-prompt-shine {
-    animation: none;
-  }
-  .ai-prompt-button,
-  .ai-prompt-icon-copy,
-  .ai-prompt-icon-check,
-  .ai-prompt-status {
-    transition: none;
-  }
-  .ai-prompt-button:hover,
-  .ai-prompt-button:active {
-    transform: translateZ(0);
-  }
-}
-
 /* Fine pointers use the drawn overlay exclusively; touch keeps native selection. */
 @media (pointer: fine) {
   ::selection {
@@ -266,7 +117,8 @@
 }
 
 button, summary { cursor: pointer }
-:focus-visible { outline: 3px solid var(--ring); outline-offset: 4px }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px }
+dialog:focus, [popover]:focus { outline: none }
 
 .masthead, .masthead nav, .masthead nav a, .actions, .soft-button, .btn-download {
   display: flex;
@@ -429,7 +281,7 @@ mark, .highlight-pill {
   .actions > a { font-size: 15px; height: 50px; padding: 0 16px; border-radius: 13px }
 }
 @media (max-width: 540px) {
-  .masthead nav svg { display: none }
+  .masthead nav > a svg { display: none }
   .masthead nav { gap: 15px }
   .version { font-size: 9px; padding: 1px 3px }
   .actions > a { font-size: 13px; padding: 0 12px; gap: 6px; height: 46px }
@@ -498,23 +350,6 @@ mark, .highlight-pill {
   transition: opacity .2s, transform .2s;
 }
 .footer-icon:is(:hover,:focus-visible) span { opacity: 1; transform: none; transition-delay: .15s }
-.footer-links {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(390px, 92vw);
-  max-height: 85dvh;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  background: var(--background);
-  color: var(--foreground);
-  font-size: 14px;
-  box-shadow: 0 16px 50px #38282024;
-}
-.footer-links::backdrop { background: #38282022 }
-.footer-links :is(a,button) { color: var(--muted-foreground); transition: color .2s ease }
-.footer-links :is(a,button):is(:hover, :focus-visible) { color: var(--primary) }
 .footer-wordmark {
   pointer-events: none;
   user-select: none;
@@ -762,110 +597,3 @@ html:has(dialog[open]) { overflow: hidden }
     transform: translate(var(--arrow-travel, 3px, -3px));
   }
 }
-
-.download-notice {
-  margin: auto;
-  width: min(500px, 94vw);
-  max-height: 92dvh;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 26px;
-  background: var(--background);
-  color: var(--foreground);
-  box-shadow: 0 24px 80px #21141133, 0 4px 14px #21141112;
-  text-align: left;
-  font-size: 15px;
-  letter-spacing: normal;
-  overscroll-behavior: contain;
-}
-dialog::backdrop {
-  background: #24181055;
-  backdrop-filter: blur(6px);
-}
-.download-content { padding: clamp(18px, 5vw, 28px) }
-.download-heading, .download-code, .download-code span {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.download-heading h2 { font-size: clamp(19px, 5vw, 25px); font-weight: 700; letter-spacing: -.04em }
-.download-notice button, .download-badge {
-  display: grid;
-  place-items: center;
-  flex: none;
-  border-radius: 12px;
-  font-weight: 650;
-}
-.download-badge { width: 44px; height: 44px; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent) }
-.download-heading button { margin-left: auto; width: 34px; height: 34px; color: var(--muted-foreground) }
-.download-heading button:hover { background: var(--secondary); color: var(--foreground) }
-.download-notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px }
-.download-content > p { margin: 18px 0 }
-.download-command {
-  padding: 16px;
-  border-radius: 17px;
-  background: var(--secondary);
-  font-size: 14px;
-}
-.download-command p { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground) }
-.download-code {
-  margin-top: 12px;
-  padding: 6px 6px 6px 12px;
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 13px;
-}
-.download-code code { font-size: 12px; overflow-wrap: anywhere; user-select: all }
-.download-code code::selection { background: var(--accent); color: #272120 }
-.download-code button { margin-left: auto; width: 86px; height: 36px; border-radius: 9px; background: var(--secondary); font-size: 13px }
-.download-code span { gap: 6px }
-.download-command[data-feedback=copied] .download-code { border-color: var(--primary) }
-.download-command[data-feedback=copied] button { background: var(--primary); color: var(--background) }
-.download-command[data-feedback=failed] button { background: var(--destructive); color: white }
-.download-done { margin: 20px 0 0 auto; padding: 11px 26px; background: var(--foreground); color: var(--background) }
-@media (max-width: 480px) {
-  .download-notice { margin-bottom: 3vw; max-height: 94dvh }
-  .download-code { flex-direction: column; align-items: stretch; padding: 10px }
-  .download-code button, .download-done { width: 100%; height: 44px }
-  .download-heading { gap: 8px }
-  .download-badge { width: 36px; height: 36px }
-}
-@media (prefers-reduced-motion: no-preference) {
-  /* Keep the native top layer until the closing motion finishes. */
-  :is(dialog, .footer-links), :is(dialog, .footer-links)::backdrop {
-    opacity: 0;
-    transition: opacity .2s var(--page-ease), translate .2s var(--page-ease), scale .2s var(--page-ease);
-    transition-property: opacity, translate, scale, display, overlay;
-    transition-behavior: allow-discrete;
-  }
-  :is(dialog, .footer-links) { translate: 0 12px; scale: .96 }
-  :is(dialog[open], .footer-links:popover-open),
-  :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 1 }
-  :is(dialog[open], .footer-links:popover-open) {
-    translate: none;
-    scale: none;
-    transition: opacity .25s var(--page-ease), translate .4s var(--nav-spring), scale .4s var(--nav-spring);
-  }
-  @starting-style {
-    :is(dialog[open], .footer-links:popover-open),
-    :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 0 }
-    :is(dialog[open], .footer-links:popover-open) { translate: 0 20px; scale: .94 }
-  }
-  .download-notice[open] .download-badge svg { animation: download-land .48s .1s backwards }
-  .download-notice[open] .download-command { animation: arrive .32s .07s backwards }
-  .download-notice[open] .download-done { animation: arrive .32s .12s backwards }
-  .download-notice button, .download-code, .download-heading button svg {
-    transition: transform .25s cubic-bezier(.2,.8,.3,1.2), background-color .2s, color .2s, border-color .25s;
-  }
-  .download-heading button:is(:hover,:focus-visible) svg { transform: rotate(90deg) }
-  .download-notice button:hover { transform: translateY(-2px) }
-  .download-notice button:active { transform: scale(.95); transition-duration: .09s }
-  .download-code span { animation: download-label .28s cubic-bezier(.2,.8,.3,1.2) }
-}
-@keyframes download-land {
-  from { transform: translateY(-9px); opacity: 0 }
-  58% { transform: translateY(3px) }
-  80% { transform: translateY(-1px) }
-  to { transform: none; opacity: 1 }
-}
-@keyframes download-label { from { opacity: 0; transform: translateY(4px) scale(.92) } }

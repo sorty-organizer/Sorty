@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { ShieldCheck, X } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import {
   applyWebsiteAnalyticsPreference,
@@ -220,7 +221,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
     })
   }
 
-  function dismissAnalyticsPreferences(target: 'backdrop' | 'escape_key') {
+  function dismissAnalyticsPreferences(target: 'backdrop' | 'escape_key' | 'close_button') {
     dialog.current?.close()
     trackWebInteraction({
       action: 'analytics_preferences_dismissed',
@@ -239,7 +240,8 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         ref={dialog}
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="m-auto max-h-[92dvh] w-[92vw] max-w-lg rounded-3xl border border-border bg-background text-foreground shadow-2xl"
+        className="privacy-notice"
+        onClose={() => document.querySelector<HTMLButtonElement>('[popovertarget="footer-links"]')?.focus({ preventScroll: true })}
         onCancel={event => {
           event.preventDefault()
           dismissAnalyticsPreferences('escape_key')
@@ -248,46 +250,22 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
           if (event.target === event.currentTarget) dismissAnalyticsPreferences('backdrop')
         }}
       >
-        <section className="p-6">
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">
-            Privacy controls
+        <section>
+          <button type="button" className="panel-close" aria-label="Close preferences" onClick={() => dismissAnalyticsPreferences('close_button')}>
+            <X size={19} />
+          </button>
+          <ShieldCheck size={48} className="mb-5" aria-hidden />
+          <h2 id={titleId}>Website analytics</h2>
+          <p id={descriptionId}>
+            Sorty measures page visits, scrolling, button clicks, and technical errors. We don’t use tracking cookies, user profiles, or session replays. We don’t collect form text, files, or full referral URLs.
           </p>
-          <h2 id={titleId} className="mt-2 text-xl font-semibold">
-            Anonymous website analytics
-          </h2>
-          <p
-            id={descriptionId}
-            className="mt-3 text-sm leading-relaxed text-muted-foreground"
-          >
-            Sorty measures page and section visits, coarse scroll milestones,
-            meaningful button and FAQ use, and sanitized technical errors. It
-            uses no analytics cookies, user profile, session replay, form
-            text, file data, or full referrer URLs.
+          <p className="text-sm">
+            Current setting: <strong>{isEnabled ? 'Allowed' : 'Not allowed'}</strong>
+            {isEnabled && preference === null ? ' (default)' : ''}
           </p>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Current setting:{' '}
-            <span className="font-medium text-foreground">
-              {isEnabled ? 'Allowed' : 'Not allowed'}
-            </span>
-            {isEnabled && preference === null
-              ? ' (privacy-preserving default)'
-              : ''}
-          </p>
-          <div className="mt-6 grid gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setAnalyticsPreference('allowed')}
-              className="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              Allow anonymous analytics
-            </button>
-            <button
-              type="button"
-              onClick={() => setAnalyticsPreference('denied')}
-              className="rounded-full border border-border bg-secondary/60 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-secondary"
-            >
-              Don&apos;t allow
-            </button>
+          <div className="privacy-actions">
+            <button type="button" onClick={() => setAnalyticsPreference('denied')} className="panel-action">Don’t allow</button>
+            <button type="button" onClick={() => setAnalyticsPreference('allowed')} className="panel-action">Allow analytics</button>
           </div>
         </section>
       </dialog>

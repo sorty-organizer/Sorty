@@ -14,6 +14,7 @@ import { AnalyticsProvider } from '@/components/analytics-provider'
 import { WebMCPTools } from '@/components/webmcp-tools'
 import './globals.css'
 import './navigation.css'
+import './overlays.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

@@ -1,6 +1,8 @@
 'use client'
 
-import { Check, Copy, Download, Terminal, X } from 'lucide-react'
+import Image from 'next/image'
+import { Check, ChevronDown, Copy, X } from 'lucide-react'
+import { sitePath } from '@/lib/site-paths'
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
@@ -33,11 +35,13 @@ export function DownloadButton({
   onClick,
   ...props
 }: DownloadButtonProps) {
+  const [showHelp, setShowHelp] = useState(false)
   const [copyFeedback, setCopyFeedback] = useState<CopyFeedback>('idle')
   const copyFeedbackTimeout = useRef<number | null>(null)
   const modalPanelRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
+  const helpId = useId()
 
   function dismissDownloadNotice(source: 'backdrop' | 'close_button' | 'done_button' | 'escape_key') {
     modalPanelRef.current?.close()
@@ -139,7 +143,9 @@ export function DownloadButton({
     }
 
     setCopyFeedback('idle')
+    setShowHelp(false)
     modalPanelRef.current?.showModal()
+    if (modalPanelRef.current) modalPanelRef.current.scrollTop = 0
     trackDownloadClicked(analyticsLocation)
     trackDownloadNoticeViewed(analyticsLocation)
     trackWebInteraction({
@@ -183,36 +189,51 @@ export function DownloadButton({
           if (event.target === event.currentTarget) dismissDownloadNotice('backdrop')
         }}
       >
-        <div className="download-content">
-          <div className="download-heading">
-            <span className="download-badge"><Download size={24} aria-hidden /></span>
-            <h2 id={titleId}>Download started</h2>
-            <button type="button" aria-label="Dismiss download notice" onClick={() => dismissDownloadNotice('close_button')}>
-              <X size={19} />
-            </button>
-          </div>
-          <p id={descriptionId}>Open <strong>Sorty.zip</strong> and drag <strong>Sorty.app</strong> to Applications.</p>
-          <div className="download-command" data-feedback={copyFeedback}>
-            <div className="flex items-center gap-2">
-              <Terminal size={17} aria-hidden />
-              <strong>Only if macOS blocks Sorty</strong>
-            </div>
-            <div className="download-code">
-              <code>{XATTR_COMMAND}</code>
-              <button type="button" onClick={() => void copyCommand()} aria-label={copySucceeded ? 'Terminal command copied' : copyFailed ? 'Retry copying Terminal command' : 'Copy Terminal command'}>
-                <span key={copyFeedback}>
-                  {copySucceeded ? <Check size={15} /> : copyFailed ? <X size={15} /> : <Copy size={15} />}
-                  {copySucceeded ? 'Copied' : copyFailed ? 'Retry' : 'Copy'}
-                </span>
-              </button>
-            </div>
-            <span className="sr-only" role="status">
-              {copySucceeded ? 'Terminal command copied' : copyFailed ? 'Could not copy Terminal command' : ''}
+        <div className="install">
+          <button type="button" className="panel-close" aria-label="Dismiss download notice" onClick={() => dismissDownloadNotice('close_button')}>
+            <X size={19} />
+          </button>
+          <div className="install-art" aria-hidden="true">
+            <Image className="install-app" src={sitePath('/sorty-icon.webp')} alt="" width={76} height={76} />
+            <svg className="install-arrow" viewBox="0 0 88 42" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+              <path pathLength="1" d="M5 30Q36 -3 81 24" />
+              <path d="m69 28 13-4-5-13" />
+            </svg>
+            <span className="install-folder">
+              <Image src={sitePath('/desktop/folder.svg')} alt="" width={92} height={92} />
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
+                <path d="M21 6 40 39M27 6 8 39M5 31h21m8 0h9" />
+              </svg>
             </span>
-            <p>Paste into Terminal and press Return. Enter your Mac password (typing stays hidden), then open Sorty from Applications.</p>
-            <p>This clears extended attributes on that copy of Sorty, including the quarantine flag.</p>
           </div>
-          <button className="download-done" type="button" onClick={() => dismissDownloadNotice('done_button')}>Done</button>
+          <h2 id={titleId}>Download started</h2>
+          <p id={descriptionId}>Open <strong>Sorty.zip</strong> and drag <strong>Sorty.app</strong> into your <strong>Applications</strong> folder.</p>
+          <button className="panel-action download-done" type="button" onClick={() => dismissDownloadNotice('done_button')}>
+            <Check aria-hidden size={19} strokeWidth={2.8} /> Done
+          </button>
+          <button className="install-help" type="button" aria-expanded={showHelp} aria-controls={helpId} onClick={() => setShowHelp(!showHelp)}>
+            Trouble opening Sorty? <ChevronDown size={17} aria-hidden />
+          </button>
+          <div className="install-expand" id={helpId} inert={!showHelp}>
+            <div>
+              <div className="download-command" data-feedback={copyFeedback}>
+                <p>If macOS blocks Sorty, use this command only if you trust your download. It clears extended attributes, including quarantine, on the app in Applications.</p>
+                <div className="download-code">
+                  <code>{XATTR_COMMAND}</code>
+                  <button type="button" onClick={() => void copyCommand()} aria-label={copySucceeded ? 'Terminal command copied' : copyFailed ? 'Retry copying Terminal command' : 'Copy Terminal command'}>
+                    <span key={copyFeedback}>
+                      {copySucceeded ? <Check size={16} /> : copyFailed ? <X size={16} /> : <Copy size={16} />}
+                      {copySucceeded ? 'Copied' : copyFailed ? 'Retry' : 'Copy'}
+                    </span>
+                  </button>
+                </div>
+                <span className="sr-only" role="status">
+                  {copySucceeded ? 'Terminal command copied' : copyFailed ? 'Could not copy Terminal command' : ''}
+                </span>
+                <p>Paste into Terminal and press Return. Enter your Mac password (typing stays hidden), then open Sorty from Applications.</p>
+              </div>
+            </div>
+          </div>
         </div>
       </dialog>
     </>

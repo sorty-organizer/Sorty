@@ -31,7 +31,7 @@ export function FeatureDialog({ id, label, children }: { id: string; label: stri
         if (location.hash === '#' + id) history.replaceState(history.state, '', location.pathname + location.search)
       }}>
       <div className={styles.content}>
-        <button type="button" className={styles.close} aria-label="Close" onClick={() => ref.current?.close()}>
+        <button type="button" className="panel-close" aria-label="Close" onClick={() => ref.current?.close()}>
           <X size={21} />
         </button>
         {children}
