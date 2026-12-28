@@ -882,3 +882,32 @@ html:has(dialog[open]) { overflow: hidden }
     corner-shape: superellipse(1.4);
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .document-icon { transition: transform .35s cubic-bezier(.2,.85,.3,1.7) }
+  .document-icon:hover, :is(a, h2, .group):is(:hover, :focus-visible) > .document-icon {
+    transform: rotate(-7deg) scale(1.06);
+  }
+  .asset-download svg { transition: transform .25s ease }
+  .asset-download:is(:hover, :focus-visible) svg { transform: translateY(3px) }
+  .asset-download:active svg { transform: translateY(1px) scale(.9) }
+}
+@media (prefers-color-scheme: dark) {
+  .document-page .soft-button { background: #fff1df12 }
+  .document-page .soft-button:hover { background: #fff1df22 }
+  .document-page .btn-download:not(.mac-download):hover { background: var(--primary) }
+}
+
+.faq-page section > div { border-bottom-width: 2px }
+.faq-page button {
+  justify-content: flex-start;
+  color: var(--muted-foreground);
+  transition: color .25s ease;
+}
+.faq-page button:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--foreground) }
+.faq-page button:focus-visible { outline-offset: 0; border-radius: 8px }
+.faq-page button span { font-size: clamp(1.125rem, 3vw, 1.5rem); font-weight: 700 }
+.faq-page button svg { order: -1; color: currentColor; rotate: none }
+.faq-page button svg path:last-child { transform-origin: center; transition: transform .3s ease }
+.faq-page button[aria-expanded=true] svg path:last-child { transform: rotate(90deg) }
+.faq-page p { padding-inline: 36px 0; font-size: clamp(1.0625rem, 2.5vw, 1.25rem) }

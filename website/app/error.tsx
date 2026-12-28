@@ -21,13 +21,13 @@ export default function ErrorPage({
   }, [error])
 
   return (
-    <main className="grid min-h-screen place-items-center px-6 text-center">
-      <div className="max-w-md">
+    <main className="document-page grid min-h-screen place-items-center px-6 text-center">
+      <div className="max-w-xl">
         <p className="text-sm font-medium text-primary">Something went wrong</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight">
+        <h1 className="mt-3 text-balance text-4xl font-bold sm:text-6xl">
           Sorty&apos;s site couldn&apos;t finish loading.
         </h1>
-        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+        <p className="document-lead mt-4 text-lg leading-relaxed text-muted-foreground">
           You can try this page again. The report contains technical context
           only, without form text, query strings, or personal data.
         </p>
@@ -42,7 +42,7 @@ export default function ErrorPage({
             })
             reset()
           }}
-          className="mt-6 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground"
+          className="btn-download mx-auto mt-6"
         >
           Try again
         </button>

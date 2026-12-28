@@ -3,10 +3,8 @@ import {
   ArrowRight,
   Check,
   CircleDotDashed,
-  Download,
   ExternalLink,
   Minus,
-  Scale,
   Sparkles,
 } from 'lucide-react'
 import {
@@ -15,7 +13,8 @@ import {
   type ComparisonCell,
   type ComparisonProductId,
 } from '@/lib/comparison-data'
-import { DOWNLOAD_URL, SITE_URL } from '@/lib/site-metadata'
+import { MacDownload } from '@/components/mac-download'
+import { SITE_URL } from '@/lib/site-metadata'
 import { sitePath } from '@/lib/site-paths'
 import { Reveal } from '@/components/reveal'
 import { SiteFooter } from '@/components/site-footer'
@@ -52,7 +51,7 @@ function StatusIcon({ cell }: { cell: ComparisonCell }) {
   if (cell.status === 'strong') {
     return (
       <span
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-800"
+        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-700 [@media(prefers-color-scheme:dark)]:text-emerald-300"
         aria-label="Supported"
       >
         <Check className="size-3.5" aria-hidden="true" />
@@ -63,7 +62,7 @@ function StatusIcon({ cell }: { cell: ComparisonCell }) {
   if (cell.status === 'partial') {
     return (
       <span
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-800"
+        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-800 [@media(prefers-color-scheme:dark)]:text-amber-300"
         aria-label="Partially supported or different workflow"
       >
         <CircleDotDashed className="size-3.5" aria-hidden="true" />
@@ -128,120 +127,58 @@ export function ComparisonPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-x-clip">
+    <main className="document-page relative min-h-screen overflow-x-clip">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <SiteNav />
 
-      <section className="page-section relative isolate px-4 pb-20 pt-12 sm:pt-20">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem]"
-          style={{
-            background:
-              'radial-gradient(850px 460px at 50% 0%, color-mix(in oklch, var(--brand) 24%, transparent), transparent 72%)',
-          }}
-        />
-        <Reveal immediate animateOnEnter className="mx-auto max-w-5xl text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-primary shadow-xl shadow-black/30">
-            <Scale className="size-6" />
-          </span>
-          <p className="mt-5 text-sm font-medium text-primary">Mac file organizer comparison</p>
-          <h1 className="mx-auto mt-4 max-w-4xl text-balance text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl">
-            <span className="highlight-pill inline-flex items-center gap-2 rounded-2xl px-2.5 py-1 align-middle sm:gap-3">
-              <Image
-                src={sitePath('/favicon.png')}
-                alt=""
-                width={52}
-                height={52}
-                className="size-[0.82em] rounded-[0.22em] object-contain"
-                aria-hidden="true"
-              />
-              <span>Sorty</span>
-            </span>{' '}
-            vs Hazel, Folder Tidy, and Sparkle
-          </h1>
-          <p className="mx-auto mt-6 max-w-3xl text-pretty text-lg leading-8 text-muted-foreground">
-            See how four Mac organizers handle the decisions that matter: how they sort, what you
-            can review, where AI runs, and how easily changes can be undone. Every comparison is
-            grounded in the products’ official documentation.
+      <header className="mx-auto max-w-6xl px-6 pt-12 pb-14 sm:px-8 sm:pt-20">
+        <h1 className="max-w-5xl text-balance text-[clamp(2.5rem,7vw,5.5rem)] leading-[1.04] font-bold">
+          Sorty vs Hazel, Folder Tidy, and Sparkle
+        </h1>
+        <p className="document-lead mt-6 max-w-3xl text-pretty text-xl leading-7 text-muted-foreground">
+          See how four Mac organizers handle sorting, review, AI, and undo.
+          Each comparison draws on the products’ official documentation.
+        </p>
+        <Reveal immediate animateOnEnter delay={400} className="mt-10 max-w-3xl">
+          <h2 className="flex items-center gap-2 text-2xl font-bold">
+            <Sparkles aria-hidden="true" className="document-icon size-6 text-primary" />
+            Why Sorty stands out
+          </h2>
+          <p className="mt-3 text-lg leading-7 text-muted-foreground">
+            Among these four apps, Sorty uniquely combines an AI-generated semantic plan,
+            review before apply, local and cloud model choice, and complete GPL-licensed
+            source code. Hazel is stronger for intricate fixed rules, Folder Tidy for a
+            focused rule-based tidy, and Sparkle for automatic cleanup and deduplication.
           </p>
-
-          <div className="mx-auto mt-9 flex flex-wrap items-center justify-center gap-3">
-            {COMPARISON_PRODUCTS.map((product, index) => (
-              <span
-                key={product.id}
-                className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm ${
-                  product.id === 'sorty'
-                    ? 'border-primary/45 bg-primary/12 text-foreground'
-                    : index % 2 === 0
-                      ? 'border-primary/15 bg-primary/10 text-primary'
-                      : 'border-border bg-card/50 text-muted-foreground'
-                }`}
-              >
-                <Image
-                  src={sitePath(product.logo)}
-                  alt=""
-                  width={28}
-                  height={28}
-                  className="size-7 rounded-lg object-contain"
-                  aria-hidden="true"
-                />
-                {product.name}
-              </span>
-            ))}
-          </div>
-
-          <div className="mx-auto mt-9 max-w-3xl rounded-3xl border border-primary/30 bg-primary/8 p-6 text-left backdrop-blur-xl">
-            <div className="flex items-start gap-4">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-                <Sparkles className="size-5" />
-              </span>
-              <div>
-                <h2 className="font-semibold">Why Sorty stands out</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Among these four apps, Sorty uniquely combines an AI-generated semantic plan,
-                  review before apply, local and cloud model choice, and complete GPL-licensed
-                  source code. Hazel is stronger for intricate fixed rules, Folder Tidy for a
-                  focused rule-based tidy, and Sparkle for automatic cleanup and deduplication.
-                </p>
-              </div>
-            </div>
-          </div>
         </Reveal>
-      </section>
+      </header>
 
-      <section className="section-seam border-y border-border bg-card/20 px-4 py-20" aria-labelledby="comparison-table-heading">
-        <Reveal className="mx-auto max-w-6xl">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-sm font-medium text-primary">Feature comparison</p>
-              <h2 id="comparison-table-heading" className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                The workflow differences that matter
-              </h2>
-            </div>
-            <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-              Scroll sideways on smaller screens. Sorty is highlighted in blue.
-            </p>
-          </div>
-
-          <div className="mt-9 overflow-x-auto rounded-3xl border border-border bg-background/65 shadow-2xl shadow-black/20">
-            <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-left">
+      <section className="mx-auto max-w-6xl px-6 sm:px-8" aria-labelledby="comparison-table-heading">
+        <Reveal>
+          <h2 id="comparison-table-heading" className="text-3xl font-bold sm:text-4xl">
+            Feature comparison
+          </h2>
+          <p className="mt-3 text-muted-foreground min-[1004px]:hidden">
+            Scroll sideways to compare all four apps.
+          </p>
+          <div className="mt-6 overflow-x-auto border-y-2 border-border" tabIndex={0} role="region" aria-labelledby="comparison-table-heading">
+            <table className="w-full min-w-[940px] table-fixed border-separate border-spacing-0 text-left">
               <caption className="sr-only">
                 Sorty, Hazel, Folder Tidy, and Sparkle feature comparison
               </caption>
               <thead>
                 <tr>
-                  <th scope="col" className="sticky left-0 z-20 w-56 border-b border-border bg-background p-5 text-sm font-medium">
+                  <th scope="col" className="sticky left-0 z-20 w-28 border-b border-border bg-background p-3 sm:w-48 sm:p-4 text-sm font-medium">
                     Capability
                   </th>
                   {COMPARISON_PRODUCTS.map((product) => (
                     <th
                       scope="col"
                       key={product.id}
-                      className={`w-56 border-b border-border p-5 align-top ${
+                      className={`border-b border-border p-4 align-top ${
                         product.id === 'sorty' ? 'bg-primary/10' : 'bg-background'
                       }`}
                     >
@@ -256,12 +193,12 @@ export function ComparisonPage() {
                           alt={product.logoAlt}
                           width={38}
                           height={38}
-                          className="size-10 rounded-xl object-contain"
+                          className="document-icon size-10 rounded-xl object-contain"
                         />
                         <span>
                           <span className="flex items-center gap-1.5 font-semibold">
                             {product.name}
-                            <ExternalLink className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                            <ExternalLink className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                           </span>
                           {product.id === 'sorty' && (
                             <span className="mt-1 block text-xs font-medium text-primary">Review-first AI</span>
@@ -274,10 +211,10 @@ export function ComparisonPage() {
               </thead>
               <tbody>
                 {COMPARISON_ROWS.map((row) => (
-                  <tr key={row.feature} className="group/row">
+                  <tr key={row.feature} className="group/row transition-colors hover:bg-secondary/50">
                     <th
                       scope="row"
-                      className="sticky left-0 z-10 border-b border-border bg-background p-5 align-top group-last/row:border-b-0"
+                      className="sticky left-0 z-10 [overflow-wrap:anywhere] border-b border-border bg-background p-3 sm:p-4 align-top group-last/row:border-b-0"
                     >
                       <span className="font-medium">{row.feature}</span>
                       <span className="mt-2 block text-xs font-normal leading-5 text-muted-foreground">
@@ -289,7 +226,7 @@ export function ComparisonPage() {
                       return (
                         <td
                           key={product.id}
-                          className={`border-b border-border p-5 align-top text-sm leading-6 group-last/row:border-b-0 ${
+                          className={`border-b border-border p-4 align-top text-sm leading-6 group-last/row:border-b-0 ${
                             product.id === 'sorty' ? 'bg-primary/[0.065]' : ''
                           }`}
                         >
@@ -310,31 +247,27 @@ export function ComparisonPage() {
         </Reveal>
       </section>
 
-      <section className="section-seam px-4 py-24" aria-labelledby="which-organizer-heading">
-        <div className="mx-auto max-w-5xl">
-          <Reveal className="text-center">
+      <section className="mx-auto max-w-6xl px-6 py-16 sm:px-8" aria-labelledby="which-organizer-heading">
+        <div>
+          <Reveal>
             <p className="text-sm font-medium text-primary">Decision guide</p>
-            <h2 id="which-organizer-heading" className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 id="which-organizer-heading" className="mt-3 text-balance text-3xl font-bold sm:text-4xl">
               Which Mac file organizer should you choose?
             </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-pretty text-muted-foreground">
+            <p className="mt-4 max-w-2xl text-lg text-pretty text-muted-foreground">
               There is no honest universal winner. Choose the workflow that matches how much
               automation and review you want.
             </p>
           </Reveal>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
             {RECOMMENDATIONS.map((recommendation, index) => {
               const product = COMPARISON_PRODUCTS.find((item) => item.id === recommendation.product)!
               return (
                 <Reveal
                   key={recommendation.product}
                   delay={(index % 2) * 80}
-                  className={`rounded-3xl border p-6 ${
-                    recommendation.product === 'sorty'
-                      ? 'border-primary/40 bg-primary/8'
-                      : 'border-border bg-card/35'
-                  }`}
+                  className="group border-t-2 border-border pt-6"
                 >
                   <div className="flex items-center gap-3">
                     <Image
@@ -342,12 +275,12 @@ export function ComparisonPage() {
                       alt=""
                       width={42}
                       height={42}
-                      className="size-11 rounded-xl object-contain"
+                      className="document-icon size-11 rounded-xl object-contain"
                       aria-hidden="true"
                     />
-                    <h3 className="text-lg font-medium">{recommendation.title}</h3>
+                    <h3 className="text-xl font-bold">{recommendation.title}</h3>
                   </div>
-                  <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                  <p className="mt-4 text-lg leading-7 text-muted-foreground">
                     {recommendation.body}
                   </p>
                 </Reveal>
@@ -358,27 +291,16 @@ export function ComparisonPage() {
         </div>
       </section>
 
-      <section className="px-4 pb-24 text-center">
-        <Reveal>
-          <h2 className="text-balance text-3xl font-semibold tracking-tight">
-            Try Sorty
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-pretty text-muted-foreground">
+      <section className="mx-auto max-w-6xl px-6 pb-24 sm:px-8">
+        <Reveal className="border-t-2 border-border pt-10">
+          <h2 className="text-4xl font-bold">Try Sorty</h2>
+          <p className="mt-4 max-w-xl text-pretty text-lg text-muted-foreground">
             Sorty is free, open source, and available for Apple Silicon and Intel Macs running
             macOS 15 or later.
           </p>
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-            <a
-              href={DOWNLOAD_URL}
-              className="btn-download inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium"
-            >
-              <Download className="size-4" />
-              Download for Mac
-            </a>
-            <a
-              href={sitePath('/#how-it-works')}
-              className="group inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card/25 px-6 py-3 text-sm font-medium transition-[transform,background-color,border-color] duration-300 hover:-translate-y-0.5 hover:border-primary/45 hover:bg-secondary/70"
-            >
+          <div className="actions">
+            <MacDownload location="compare" />
+            <a href={sitePath('/#how-it-works')} className="group soft-button">
               See the workflow
               <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
             </a>

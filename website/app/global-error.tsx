@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import './globals.css'
 import { trackWebInteraction } from '@/lib/analytics'
 
 export default function GlobalError({
@@ -21,11 +22,11 @@ export default function GlobalError({
   }, [error])
 
   return (
-    <html lang="en" className="dark bg-background">
-      <body className="grid min-h-screen place-items-center bg-background px-6 font-sans text-foreground">
+    <html lang="en" className="bg-background">
+      <body className="document-page grid min-h-screen place-items-center bg-background px-6 font-sans text-foreground">
         <div className="max-w-md text-center">
-          <h1 className="text-3xl font-semibold">Sorty couldn&apos;t load.</h1>
-          <p className="mt-4 text-sm text-muted-foreground">
+          <h1 className="text-balance text-4xl font-bold sm:text-6xl">Sorty couldn&apos;t load.</h1>
+          <p className="document-lead mt-4 text-lg text-muted-foreground">
             Try loading the site again.
           </p>
           <button
@@ -39,7 +40,7 @@ export default function GlobalError({
               })
               reset()
             }}
-            className="mt-6 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground"
+            className="btn-download mx-auto mt-6"
           >
             Try again
           </button>

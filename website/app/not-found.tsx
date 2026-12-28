@@ -46,7 +46,7 @@ export default function NotFound() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background text-foreground">
+    <main className="document-page relative min-h-screen overflow-hidden bg-background text-foreground">
       <FileIconField
         collapseTarget={target}
         collapsing={collapsing}
@@ -80,13 +80,13 @@ export default function NotFound() {
           404
         </p>
         <h1
-          className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl"
+          className="max-w-2xl text-5xl font-bold leading-none text-balance sm:text-7xl"
           data-file-bounce
         >
           This folder is empty
         </h1>
         <p
-          className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg"
+          className="document-lead mt-5 max-w-xl text-lg leading-7 text-muted-foreground sm:text-xl"
           data-file-bounce
         >
           The page you were looking for moved, vanished, or never made it into
@@ -100,14 +100,14 @@ export default function NotFound() {
           disabled={collapsing}
           data-file-bounce
           className={cn(
-            'btn-download relative mt-9 inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-transform duration-200 hover:scale-[1.02] focus-visible:ring-3 focus-visible:ring-sky-300/45 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-95',
-            collapsing && 'scale-105 shadow-sky-400/50',
+            'btn-download relative mt-9 inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-transform duration-200 hover:scale-[1.02] focus-visible:ring-3 focus-visible:ring-primary/45 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-95',
+            collapsing && 'scale-105 shadow-primary/50',
           )}
         >
           {collapsing && (
             <>
-              <span className="absolute inset-[-10px] animate-ping rounded-full border border-sky-200/50" />
-              <span className="absolute inset-[-18px] rounded-full border border-sky-300/20" />
+              <span className="absolute inset-[-10px] animate-ping rounded-full border border-primary/50" />
+              <span className="absolute inset-[-18px] rounded-full border border-primary/20" />
             </>
           )}
           <ArrowLeft
