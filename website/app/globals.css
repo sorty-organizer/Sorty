@@ -211,7 +211,7 @@ dialog:focus, [popover]:focus { outline: none }
 }
 .btn-download:not(.mac-download):hover { background: #403634 }
 .soft-button:hover, .masthead .btn-download:hover { background: #40281d19 }
-.actions a:active, .masthead a:active { transform: scale(.97) }
+.actions a:not(.mac-download):active, .masthead a:not(.mac-download):active { transform: scale(.97) }
 .intro {
   width: min(84%, 840px);
   margin: clamp(54px, 7vw, 88px) auto clamp(56px, 6.5vw, 80px);
@@ -408,30 +408,38 @@ html:has(dialog[open]) { overflow: hidden }
   .masthead nav a:hover, .footer-icon:is(:hover,:focus-visible) { background: #fff1df18 }
   .footer-wordmark { background-image: linear-gradient(#fff1df19, transparent) }
 }
-.mac-download {
-  --shift: calc(1.14em + 10px);
+.mac-download { overflow: hidden; white-space: nowrap }
+/* Anchor both icons to the content so the swap works with any button padding. */
+.download-content {
+  --mark-width: 1.18em;
+  --mark-gap: .6em;
   position: relative;
-  overflow: hidden;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--mark-gap);
 }
-.mac-download > * {
-  transition: transform var(--action-glide);
-}
-.mac-download > svg:last-child {
-  position: absolute;
-  right: 1.16em;
-  transform: translateX(calc(100% + 24px));
-}
+.download-content > svg:first-child { width: var(--mark-width); height: 1.3em }
+.download-content > svg:last-child { position: absolute; right: 0; opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
-  .mac-download:is(:hover, :focus-visible) > svg:first-child {
-    transform: translateX(calc(-100% - 24px));
+  .btn-download.mac-download:active { transform: scale(.97); transition-duration: .12s }
+  .download-content > * {
+    transition: transform .3s var(--page-ease), opacity .3s var(--page-ease), filter .3s var(--page-ease);
   }
-  .mac-download:is(:hover, :focus-visible) span { transform: translateX(calc(-1 * var(--shift))) }
-  .mac-download:is(:hover, :focus-visible) > svg:last-child { transform: none }
-}
-@media (max-width: 540px) {
-  .mac-download { --shift: calc(1.14em + 6px) }
-  .mac-download > svg:last-child { right: 12px }
+  .download-content > svg:last-child {
+    transform: translateX(100%) scaleX(.5);
+    filter: blur(8px);
+  }
+  .mac-download:focus-visible, .mac-download:hover {
+    & .download-content > svg:first-child {
+      transform: translateX(-100%) scaleX(.5);
+      opacity: 0;
+      filter: blur(8px);
+    }
+    & .download-content > span {
+      transform: translateX(calc(-1 * (var(--mark-width) + var(--mark-gap))));
+    }
+    & .download-content > svg:last-child { transform: none; opacity: 1; filter: none }
+  }
 }
 .masthead nav a:not(.btn-download) {
   padding: 12px 10px;
