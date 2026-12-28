@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { useRef, useState } from 'react'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Expand, X } from 'lucide-react'
 import { Reveal } from '@/components/reveal'
@@ -50,7 +49,7 @@ export function PressGallery({ images }: { images: Screenshot[] }) {
                 setSlide({ index: position, direction: 0 })
                 dialog.current?.showModal()
               }}>
-              <Image src={sitePath(image.previewSrc ?? image.src)} alt={image.description} width={image.width} height={image.height} />
+              <img src={sitePath(image.previewSrc ?? image.src)} alt={image.description} width={image.width} height={image.height} loading="lazy" decoding="async" />
               <Expand size={20} aria-hidden />
             </a>
             <div className="gallery-label">
@@ -78,7 +77,7 @@ export function PressGallery({ images }: { images: Screenshot[] }) {
             </button>
           </div>
           <a className="gallery-full" data-direction={direction} href={sitePath(current.src)} target="_blank" rel="noreferrer" aria-label="Open full-size image">
-            <Image key={current.src} src={sitePath(current.previewSrc ?? current.src)} alt={current.description} width={current.width} height={current.height} />
+            <img key={current.src} src={sitePath(current.previewSrc ?? current.src)} alt={current.description} width={current.width} height={current.height} loading="lazy" decoding="async" />
           </a>
           <div className="gallery-controls">
             <button type="button" aria-label="Previous screenshot" onClick={() => move(-1)}><ArrowLeft size={19} /></button>

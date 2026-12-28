@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import { sitePath } from '@/lib/site-paths'
 import { DemoGlass } from './demo-glass'
 import styles from './desktop.module.css'
@@ -27,7 +26,6 @@ export function DemoDock({ active, onOpen }: {
         }}>
           <span className={styles.icon}>
             {name === 'Sorty' ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={sitePath(icon)}
                 srcSet={sortyIconSrcSet}
@@ -40,7 +38,7 @@ export function DemoDock({ active, onOpen }: {
                 decoding="async"
               />
             ) : (
-              <Image src={sitePath(icon)} width={96} height={96} alt="" draggable={false} />
+              <img src={sitePath(icon)} width={96} height={96} alt="" draggable={false} loading="lazy" decoding="async" />
             )}
           </span>
           <span className={styles.tooltip} aria-hidden="true">{name}</span>

@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import {
   ArrowRight,
   Check,
@@ -133,7 +132,7 @@ export function ComparisonPage() {
         <nav aria-label="Jump to an organizer" className="mb-10 grid grid-cols-4 gap-2">
           {COMPARISON_PRODUCTS.map(product => (
             <a key={product.id} href={`#${product.id}`} className="organizer-link flex flex-col items-center gap-3 text-center text-sm font-bold sm:text-xl">
-              <Image src={sitePath(product.logo)} width={96} height={96} alt="" className="size-14 object-contain sm:size-20" />
+              <img src={sitePath(product.logo)} width={96} height={96} alt="" className="size-14 object-contain sm:size-20" loading="lazy" decoding="async" />
               {product.name}
             </a>
           ))}
@@ -165,7 +164,7 @@ export function ComparisonPage() {
               <article key={id} id={id} className="scroll-mt-32">
                 <h3>
                   <a href={product.url} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-3 text-2xl font-bold hover:text-primary">
-                    <Image src={sitePath(product.logo)} alt="" width={40} height={40} />
+                    <img src={sitePath(product.logo)} alt="" width={40} height={40} loading="lazy" decoding="async" />
                     {product.name}
                     <ExternalLink aria-hidden="true" className="action-arrow size-4" />
                   </a>

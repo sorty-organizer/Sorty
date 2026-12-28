@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import { useState } from 'react'
 import {
   ArrowRight, CheckCircle2, ChevronRight, EyeOff, FolderOpen, History, Undo2,
@@ -108,7 +107,7 @@ export function DemoPlan({
   function renderFile(file: Sample) {
     return (
       <button className={styles.change} key={file.name} onClick={() => onPreview(file)}>
-        {file.image ? <Image src={sitePath('/' + file.thumb)} width={28} height={20} alt="" /> :
+        {file.image ? <img src={sitePath('/' + file.thumb)} width={28} height={20} alt="" loading="lazy" decoding="async" /> :
           <small data-type={file.name.split('.')[1]}>{file.name.split('.')[1]}</small>}
         <span>{file.name}</span>
         {mode !== 'Organize Only' && <><ArrowRight /><b>{file.suggested}</b></>}
@@ -119,7 +118,7 @@ export function DemoPlan({
   return (
     <div className={styles.plan}>
       <div className={styles.source}>
-        <Image src={sitePath('/desktop/folder.svg')} width={36} height={36} alt="" />
+        <img src={sitePath('/desktop/folder.svg')} width={36} height={36} alt="" loading="lazy" decoding="async" />
         <strong>Downloads</strong>
         {applied ? <span>{summary}</span> :
           <div className={styles.modes} role="group" aria-label="Organization mode">
@@ -145,7 +144,7 @@ export function DemoPlan({
             <div key={folder}>
               <button className={styles.folder} aria-expanded={!closed}
                 onClick={() => setCollapsed(closed ? collapsed.filter(item => item !== folder) : [...collapsed, folder])}>
-                <ChevronRight /><Image src={sitePath('/desktop/folder.svg')} width={20} height={20} alt="" />
+                <ChevronRight /><img src={sitePath('/desktop/folder.svg')} width={20} height={20} alt="" loading="lazy" decoding="async" />
                 <strong>{folder}</strong><small>({children.length} {children.length === 1 ? 'file' : 'files'})</small>
               </button>
               {!closed && children.map(renderFile)}
