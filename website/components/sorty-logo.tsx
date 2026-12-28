@@ -17,7 +17,8 @@ export function SortyLogo({
         width={40}
         height={40}
         className="size-9 rounded-[11px] border-2 border-primary p-[2px] sm:size-10 sm:rounded-[12px]"
-        preload
+        loading="eager"
+        fetchPriority="low"
       />
       {showWordmark && (
         <span className="text-xl sm:text-2xl font-bold tracking-tight">Sorty</span>
