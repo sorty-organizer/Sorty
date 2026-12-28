@@ -34,11 +34,12 @@ export function DemoDock({ active, onOpen }: {
                 height={96}
                 alt=""
                 draggable={false}
-                loading="lazy"
+                loading="eager"
+                fetchPriority="low"
                 decoding="async"
               />
             ) : (
-              <img src={sitePath(icon)} width={96} height={96} alt="" draggable={false} loading="lazy" decoding="async" />
+              <img src={sitePath(icon)} width={96} height={96} alt="" draggable={false} loading="eager" fetchPriority="low" decoding="async" />
             )}
           </span>
           <span className={styles.tooltip} aria-hidden="true">{name}</span>
