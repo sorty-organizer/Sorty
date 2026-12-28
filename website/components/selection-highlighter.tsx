@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { highlightSelection, type HighlightOptions } from '@highlighters/core'
+import type { HighlightOptions } from '@highlighters/core'
 
 const SORTY_SELECTION_HIGHLIGHT: HighlightOptions = {
   color: '#4f8cff',
@@ -45,10 +45,86 @@ const SORTY_SELECTION_HIGHLIGHT: HighlightOptions = {
   },
 }
 
+function isCoarsePointer(): boolean {
+  if (typeof window.matchMedia !== 'function') return false
+  try {
+    return (
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(hover: none)').matches
+    )
+  } catch {
+    return false
+  }
+}
+
 export function SelectionHighlighter() {
   useEffect(() => {
-    const handle = highlightSelection(SORTY_SELECTION_HIGHLIGHT)
-    return () => handle.remove()
+    if (isCoarsePointer()) return
+
+    let cancelled = false
+    let loading = false
+    let handle: { remove: () => void } | null = null
+    let idleId: number | null = null
+    let timeoutId: number | null = null
+
+    const cancelScheduled = () => {
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+        idleId = null
+      }
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId)
+        timeoutId = null
+      }
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      load()
+    }
+
+    const removeTriggers = () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('selectionchange', load)
+    }
+
+    const load = () => {
+      if (cancelled || loading) return
+      loading = true
+      cancelScheduled()
+      removeTriggers()
+
+      void import('@highlighters/core')
+        .then(({ highlightSelection }) => {
+          if (cancelled || isCoarsePointer()) return
+          handle = highlightSelection(SORTY_SELECTION_HIGHLIGHT)
+          document.documentElement.dataset.highlighterReady = 'true'
+        })
+        .catch(() => {
+          // Leave native selection visible if the lazy chunk fails to load.
+        })
+    }
+
+    if (document.getSelection()?.isCollapsed === false) {
+      load()
+    } else {
+      document.addEventListener('pointerdown', onPointerDown, true)
+      document.addEventListener('selectionchange', load)
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(load, { timeout: 2000 })
+      } else {
+        timeoutId = window.setTimeout(load, 1000)
+      }
+    }
+
+    return () => {
+      cancelled = true
+      cancelScheduled()
+      removeTriggers()
+      handle?.remove()
+      handle = null
+      delete document.documentElement.dataset.highlighterReady
+    }
   }, [])
 
   return null

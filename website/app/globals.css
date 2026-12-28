@@ -108,9 +108,9 @@
   }
 }
 
-/* Fine pointers use the drawn overlay exclusively; touch keeps native selection. */
+/* Fine pointers use the drawn overlay exclusively once loaded; touch keeps native selection. */
 @media (pointer: fine) {
-  ::selection {
+  :where(html[data-highlighter-ready='true']) ::selection {
     color: inherit;
     background: transparent;
   }
