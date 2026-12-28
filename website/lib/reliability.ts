@@ -141,7 +141,15 @@ function safeTransactionName(value: string | undefined): string {
       ? value.slice(basePath.length) || '/'
       : value
   const path = withoutBase?.split(/[?#]/, 1)[0]?.replace(/\/+$/, '') || '/'
-  return ['/', '/changelog', '/privacy-policy', '/terms'].includes(path)
+  return [
+    '/',
+    '/changelog',
+    '/compare',
+    '/faqs',
+    '/press',
+    '/privacy-policy',
+    '/terms',
+  ].includes(path)
     ? path
     : '/not-found'
 }

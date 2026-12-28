@@ -47,6 +47,8 @@ const POSTHOG_EVENT_ALLOWLIST = new Set([
 const PAGE_NAMES: Record<string, string> = {
   '/': 'home',
   '/changelog': 'changelog',
+  '/compare': 'compare',
+  '/faqs': 'faqs',
   '/press': 'press',
   '/privacy-policy': 'privacy_policy',
   '/terms': 'terms',
