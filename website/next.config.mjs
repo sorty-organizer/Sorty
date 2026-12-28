@@ -10,6 +10,10 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // CI sets NEXT_SKIP_TYPECHECK=1 when it runs tsc --noEmit in parallel with next build.
+  typescript: {
+    ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === '1',
+  },
 }
 
 export default nextConfig
