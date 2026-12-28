@@ -254,22 +254,6 @@ export function initializeWebsiteReliability(): void {
     },
   })
   isInitialized = true
-
-  const attributes = {
-    platform_surface: 'website',
-    is_internal: isWebsiteInternalTelemetry(),
-    environment,
-  }
-  Sentry.logger.info('sorty.reliability.started', attributes)
-  Sentry.metrics.count('sorty.website.load', 1, { attributes })
-  Sentry.startSpan(
-    {
-      name: 'website.load',
-      op: 'ui.load',
-      attributes,
-    },
-    () => undefined,
-  )
 }
 
 export function applyWebsiteReliabilityPreference(
