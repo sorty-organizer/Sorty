@@ -10,7 +10,7 @@ import { StructuredData } from '@/components/structured-data'
 
 export default function Page() {
   return (
-    <main className="relative min-h-screen overflow-x-clip">
+    <main id="top" className="relative min-h-screen overflow-x-clip">
       <StructuredData />
       <SiteNav />
       <Hero />

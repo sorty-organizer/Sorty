@@ -5,7 +5,7 @@ import { DesktopDemo } from './desktop-demo'
 
 export function Hero() {
   return (
-    <section id="top">
+    <section>
       <div className="intro">
         <h1>Your <span className="folder" aria-hidden="true"><i /></span> files,<br />
           <mark>finally</mark> organized.</h1>

@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { DiaGradient } from '@/components/dia-gradient'
 import { Reveal } from '@/components/reveal'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteNav } from '@/components/site-nav'
@@ -454,21 +453,11 @@ export default function ChangelogPage() {
       <SiteNav />
 
       <section className="relative isolate overflow-hidden px-4 pb-16 pt-12 sm:pb-24 sm:pt-20">
-        <div className="pointer-events-none absolute inset-x-[-25vw] top-[-18vh] -z-10 h-[68vh] opacity-80 [mask-image:radial-gradient(ellipse_at_top,black_0%,black_42%,transparent_72%)]">
-          <DiaGradient
-            blur={18}
-            peak={0.92}
-            valley={0.5}
-            strength={0.62}
-          />
-        </div>
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_24%,oklch(0.66_0.2_12_/_0.22),transparent_26%),radial-gradient(circle_at_82%_18%,oklch(0.68_0.16_250_/_0.18),transparent_30%),linear-gradient(180deg,transparent_0%,var(--background)_88%)]" />
-
         <div className="mx-auto max-w-5xl">
           <Reveal immediate animateOnEnter className="max-w-3xl">
             <p className="text-sm font-medium text-primary">Changelog</p>
             <h1 className="mt-4 text-balance text-5xl font-semibold tracking-tight sm:text-6xl lg:text-7xl">
-              What changed in Sorty
+              What changed in <mark>Sorty</mark>
             </h1>
             <p className="mt-6 max-w-2xl text-pretty text-lg leading-8 text-muted-foreground">
               Follow Sorty&apos;s latest changes and browse the history of stable

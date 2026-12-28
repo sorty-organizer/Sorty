@@ -47,7 +47,6 @@ export default function NotFound() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-background text-foreground">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_25%,oklch(0.62_0.19_256_/_0.22),transparent_32%),linear-gradient(180deg,oklch(0.16_0.004_260),oklch(0.08_0_0))]" />
       <FileIconField
         collapseTarget={target}
         collapsing={collapsing}
@@ -68,14 +67,14 @@ export default function NotFound() {
         </a>
 
         <div
-          className="mb-8 flex size-16 items-center justify-center rounded-2xl border border-white/12 bg-white/8 shadow-2xl shadow-black/40 backdrop-blur-xl"
+          className="mb-8 flex size-16 items-center justify-center rounded-2xl border border-border bg-secondary"
           data-file-bounce
         >
-          <FolderSearch className="size-8 text-sky-200" strokeWidth={1.7} />
+          <FolderSearch className="size-8 text-primary" strokeWidth={1.7} />
         </div>
 
         <p
-          className="mb-3 font-mono text-sm font-medium tracking-[0.24em] text-sky-200/80 uppercase"
+          className="mb-3 font-mono text-sm font-medium tracking-[0.24em] text-primary/80 uppercase"
           data-file-bounce
         >
           404

@@ -128,37 +128,6 @@
   }
 }
 
-/* The footer keeps its rise effect, but the browser now transforms one cached
-   SVG layer. No scroll listener or per-frame React work is involved. */
-.dia-gradient {
-  height: 100%;
-  width: 100%;
-  transform-origin: bottom;
-}
-@keyframes dia-gradient-rise {
-  from {
-    opacity: 0.72;
-    transform: scaleY(0.82);
-  }
-  to {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-}
-@supports (animation-timeline: view()) {
-  .dia-gradient-scroll {
-    animation: dia-gradient-rise linear both;
-    animation-timeline: view(block);
-    animation-range: entry 0% entry 90%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dia-gradient-scroll {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-}
 .download-modal-backdrop {
   animation: download-modal-backdrop-in 0.2s ease-out;
 }
@@ -740,6 +709,10 @@ mark, .highlight-pill {
   padding-bottom: 1cqw;
   animation: settle .35s ease-out;
 }
+.file-grid:has(button) { align-content: center; grid-auto-rows: auto }
+.file-grid button { padding: 2cqw 0; border-radius: 1.2cqw }
+.file-grid button:hover { background: #007aff0a }
+.file-grid button small { color: #706b76 }
 .file-grid .folder { font-size: 6cqw }
 @keyframes settle { from { opacity: 0; transform: translateY(6px) scale(.9) } }
 .paper {
@@ -770,7 +743,7 @@ mark, .highlight-pill {
   width: 6cqw;
   height: 4.5cqw;
   border: .25cqw solid white;
-  background-size: cover;
+  background-size: 245% auto;
   box-shadow: 0 1px 4px #0005;
 }
 .sort-action {

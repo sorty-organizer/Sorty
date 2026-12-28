@@ -14,11 +14,11 @@ const samples = [
   ['Budget.xlsx', 'Finance'], ['Sunset.jpg', 'Photos'], ['Report.pdf', 'Documents'],
   ['Expenses.xlsx', 'Finance'], ['Notes.txt', 'Documents'], ['Peaks.jpg', 'Photos'],
 ] as const
-const folders = ['Documents', 'Photos', 'Finance']
+const folders = [...new Set(samples.map(([, group]) => group))]
 
 export function DesktopDemo() {
   const [sorted, setSorted] = useState(false)
-  const [folder, setFolder] = useState<string>()
+  const [folder, setFolder] = useState<(typeof folders)[number]>()
   const files = samples.filter(([, group]) => !folder || group === folder)
   const showFolders = sorted && !folder
 
@@ -46,11 +46,12 @@ export function DesktopDemo() {
             {showFolders ? folders.map(name => (
               <button key={name} onClick={() => setFolder(name)}>
                 <span className="folder" aria-hidden="true"><i /></span>{name}
+                <small>{samples.filter(([, group]) => group === name).length} items</small>
               </button>
-            )) : files.map(([name, group], index) => (
+            )) : files.map(([name, group]) => (
               <div key={name}>
                 {group === 'Photos' ? (
-                  <span className="photo" style={{ backgroundImage: `url(${sitePath('/sierra.webp')})`, backgroundPosition: `${index * 12}% center` }} />
+                  <span className="photo" style={{ backgroundImage: `url(${sitePath('/sierra.webp')})`, backgroundPosition: `${name === 'Sierra.jpg' ? 0 : name === 'Sunset.jpg' ? 55 : 100}% center` }} />
                 ) : (
                   <span className="paper" data-type={name.split('.')[1]} />
                 )}
