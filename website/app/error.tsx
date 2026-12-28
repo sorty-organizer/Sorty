@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { trackWebInteraction } from '@/lib/analytics'
+import { loadWebsiteReliability } from '@/lib/reliability-loader'
 
 export default function ErrorPage({
   error,
@@ -11,7 +12,7 @@ export default function ErrorPage({
   reset: () => void
 }) {
   useEffect(() => {
-    void import('@/lib/reliability').then(({ captureWebsiteException }) =>
+    void loadWebsiteReliability().then(({ captureWebsiteException }) =>
       captureWebsiteException(error, {
         surface: 'route_error_boundary',
         handled: true,

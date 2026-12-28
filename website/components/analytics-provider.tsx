@@ -23,6 +23,10 @@ import {
   WEBSITE_ANALYTICS_PREFERENCE_KEY,
   type WebsiteAnalyticsPreference,
 } from '@/lib/analytics'
+import {
+  getLoadedWebsiteReliability,
+  loadWebsiteReliability,
+} from '@/lib/reliability-loader'
 
 type AnalyticsPreferencesContextValue = {
   openPreferences: () => void
@@ -203,10 +207,19 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   function setAnalyticsPreference(next: WebsiteAnalyticsPreference) {
     window.localStorage.setItem(WEBSITE_ANALYTICS_PREFERENCE_KEY, next)
     applyWebsiteAnalyticsPreference(next)
-    void import('@/lib/reliability').then(
-      ({ applyWebsiteReliabilityPreference }) =>
-        applyWebsiteReliabilityPreference(next),
-    )
+    if (next === 'denied') {
+      const loaded = getLoadedWebsiteReliability()
+      if (loaded) {
+        void loaded.then(({ applyWebsiteReliabilityPreference }) =>
+          applyWebsiteReliabilityPreference('denied'),
+        )
+      }
+    } else {
+      void loadWebsiteReliability().then(
+        ({ applyWebsiteReliabilityPreference }) =>
+          applyWebsiteReliabilityPreference(next),
+      )
+    }
     setPreference(next)
     dialog.current?.close()
 
