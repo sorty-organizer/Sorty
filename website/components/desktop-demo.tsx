@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   BatteryFull, ChevronLeft, CircleArrowDown, Clock, Eye, File, FolderCheck, ImageIcon,
-  LayoutGrid, List, Monitor, Search, Wifi, X,
+  LayoutGrid, List, Monitor, PanelLeft, Search, Wifi, X,
 } from 'lucide-react'
 import { AppleMark } from './mac-download'
 import { CURRENT_VERSION } from '@/lib/site-metadata'
@@ -13,6 +13,7 @@ import { sitePath } from '@/lib/site-paths'
 import {
   DemoPlan, PlanNavigation, makePlan, samples, type Mode, type Panel, type Sample,
 } from './demo-plan'
+import { DemoGlass } from './demo-glass'
 import styles from './desktop.module.css'
 
 const stages = [
@@ -50,6 +51,7 @@ export function DesktopDemo() {
   const [app, setApp] = useState<DockItem>('Sorty')
   const [hidden, setHidden] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [sidebarHidden, setSidebarHidden] = useState(false)
   const [list, setList] = useState(false)
   const [panel, setPanel] = useState<Panel>('Organize')
   const [mode, setMode] = useState<Mode>('Organize & Rename')
@@ -135,20 +137,18 @@ export function DesktopDemo() {
       { label: 'Hide ' + appLabel, run: () => setHidden(true) },
     ] },
     { title: 'File', commands: [
-      { label: 'Organize Downloads…', run: () => open('Sorty') },
-      { label: 'Close Window', run: () => setHidden(true) },
+      { label: applied ? 'Review History' : 'Organize Downloads…', run: () => open('Sorty') },
+      { label: 'Show Downloads in Finder', run: () => navigate('Downloads') },
     ] },
     { title: 'View', commands: [
-      { label: 'as Icons', run: () => switchView(false) },
-      { label: 'as List', run: () => switchView(true) },
-    ] },
-    { title: 'Go', commands: sidebar.map(({ label }) => ({ label, run: () => navigate(label) })) },
-    { title: 'Window', commands: [
-      { label: hidden ? 'Restore' : 'Minimize', run: () => setHidden(!hidden) },
-      { label: 'Zoom', run: () => { setHidden(false); setExpanded(!expanded) } },
-    ] },
-    { title: 'Help', commands: [
-      { label: 'Sorty Help', run: () => document.querySelector<HTMLDialogElement>('#faq')?.showModal() },
+      { label: sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar', run: () => setSidebarHidden(!sidebarHidden) },
+      ...(appLabel === 'Finder' ? [
+        { label: 'as Icons', run: () => switchView(false) },
+        { label: 'as List', run: () => switchView(true) },
+      ] : [
+        { label: 'History', run: () => open('Sorty', 'History') },
+        { label: 'Exclusions', run: () => open('Sorty', 'Exclusions') },
+      ]),
     ] },
   ]
   const stage = applied ? 2 : !hidden && !inFinder ? 1 : 0
@@ -207,6 +207,7 @@ export function DesktopDemo() {
                 {name === 'Apple' ? <AppleMark /> : name}
               </button>
               {menu === name && <div className={styles.dropdown}>
+                <DemoGlass />
                 {commands.map(command => (
                   <button key={command.label} onClick={() => { setMenu(undefined); command.run() }}>{command.label}</button>
                 ))}
@@ -218,15 +219,18 @@ export function DesktopDemo() {
           <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="6" rx="3"/><rect x="1" y="9" width="14" height="6" rx="3"/><g fill="#b6a3c4"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/></g></svg>
           {date?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replaceAll(',', '')}
         </div>
-        <div ref={frame} className={styles.window} data-sorty={!inFinder} data-expanded={expanded} data-hidden={hidden}
+        <div ref={frame} className={styles.window} data-sorty={!inFinder} data-collapsed={sidebarHidden} data-expanded={expanded} data-hidden={hidden}
           inert={hidden} style={{ translate: expanded ? '0' : `${position.x}px ${position.y}px` }}>
           <div className={styles.lights}>
             <button aria-label="Close window" onClick={() => { setHidden(true); setExpanded(false); setPosition({ x: 0, y: 0 }) }}><span>×</span></button>
             <button aria-label="Minimize window" onClick={() => setHidden(true)}><span>−</span></button>
             <button aria-label={expanded ? 'Restore window' : 'Zoom window'} onClick={() => setExpanded(!expanded)}><span>+</span></button>
           </div>
+          <button className={styles.sidebarToggle} aria-label={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
+            aria-expanded={!sidebarHidden} onClick={() => setSidebarHidden(!sidebarHidden)}><PanelLeft /></button>
           {!inFinder && <PlanNavigation panel={panel} onSelect={changePanel} />}
           {inFinder && <aside>
+            <DemoGlass />
             <small>Favorites</small>
             {sidebar.map(({ label, Icon }) => (
               <button key={label} data-current={place === label} onClick={() => navigate(label)}><Icon />{label}</button>
@@ -246,8 +250,10 @@ export function DesktopDemo() {
                     <button aria-label="Close search" onClick={() => setQuery(undefined)}><X /></button>
                   </div>
                 ) : <>
-                  <button aria-label="Icon view" aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid /></button>
-                  <button aria-label="List view" aria-pressed={list} onClick={() => setList(true)}><List /></button>
+                  <div className={styles.views}>
+                    <button aria-label="Icon view" aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid /></button>
+                    <button aria-label="List view" aria-pressed={list} onClick={() => setList(true)}><List /></button>
+                  </div>
                   <button aria-label="Search files" onClick={() => setQuery('')}><Search /></button>
                 </>}
                 <button className={styles.sort} onClick={() => open('Sorty')}><Image src={sortyIcon} width={24} height={24} alt="" />{applied ? 'History' : 'Organize'}</button>

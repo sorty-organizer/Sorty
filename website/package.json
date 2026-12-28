@@ -20,6 +20,7 @@
   ],
   "dependencies": {
     "@highlighters/core": "^1.2.0",
+    "@samasante/liquid-glass": "0.1.1",
     "@sentry/nextjs": "10.75.2",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",

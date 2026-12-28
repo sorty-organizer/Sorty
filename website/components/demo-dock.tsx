@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import { sitePath } from '@/lib/site-paths'
+import { DemoGlass } from './demo-glass'
 import styles from './desktop.module.css'
 
 const apps = [
@@ -14,6 +15,7 @@ export function DemoDock({ active, onOpen }: {
 }) {
   return (
     <div className={styles.dock} role="group" aria-label="Demo Dock">
+      <DemoGlass clear />
       {apps.map(({ name, icon }) => (
         <button key={name} aria-label={name} data-active={name === active} onClick={event => {
           if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

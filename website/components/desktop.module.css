@@ -19,22 +19,21 @@
 .menu {
   height: 3cqw;
   color: white;
-  background: #341b4530;
-  backdrop-filter: blur(18px) saturate(160%);
   padding: 0 2.5cqw;
   gap: 0;
   font-size: 1.24cqw;
   font-weight: 500;
-  text-shadow: 0 1px 3px #22152c55;
+  text-shadow: 0 1px 4px #20122e99;
 }
 .menu i { flex: 1 }
-.menu svg { width: 1.22em; height: 1.22em }
+.menu > svg, .menu button svg { width: 1.22em; height: 1.22em }
 .menu > svg:first-of-type { width: 1.7em; height: 1.7em }
 .window {
   position: absolute;
   align-items: stretch;
   inset: 8cqw 16cqw 13cqw;
-  border-radius: 1.18cqw;
+  border-radius: 2.1cqw;
+  background: #ffffff56;
   box-shadow: 0 0 0 1px #0003, 0 2px 5px #0002, 0 2.2cqw 6cqw #140e2947;
   color: #2c2b2d;
   overflow: hidden;
@@ -46,7 +45,7 @@
 @keyframes launch { from { opacity: 0; transform: translateY(6%) scale(.94) } }
 .window[data-expanded=true] { inset: 3.5cqw .6cqw 10.5cqw }
 .window[data-hidden=true] { scale: .13; transform: translateY(46cqw); opacity: 0; pointer-events: none }
-.window svg { width: 1.35em; height: 1.35em; stroke-width: 1.8 }
+.window :not(.glass) > svg { width: 1.35em; height: 1.35em; stroke-width: 1.8 }
 .window button { transition: background .14s, scale .16s }
 .window button:active { scale: .95 }
 .window button:focus-visible, .dock button:focus-visible { outline: 2px solid #2586ee; outline-offset: -2px }
@@ -65,14 +64,14 @@
 .lights button:last-child { background: #28c840 }
 .lights:not(:hover,:focus-within) span { opacity: 0 }
 .window aside {
-  border-radius: inherit;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  background: #f9f6f8b8;
-  backdrop-filter: blur(27px) saturate(165%);
-  box-shadow: inset 0 1px #ffffff91, inset -1px 0 #0002;
+  position: relative;
+  isolation: isolate;
+  border-radius: 1.6cqw;
+  margin: .5cqw 0 .5cqw .5cqw;
+  box-shadow: 0 0 0 1cqw white, inset 0 0 0 1px #0001;
+  --tint: #fafaffac;
   width: 16.4cqw;
-  padding: 5.1cqw .85cqw 1cqw;
+  padding: 4.6cqw .62cqw 1cqw;
   overflow: auto;
   scrollbar-width: none;
 }
@@ -82,7 +81,7 @@
   height: 2.8cqw;
   padding: 0 .74cqw;
   gap: .69cqw;
-  border-radius: .58cqw;
+  border-radius: 2em;
   letter-spacing: -.012em;
 }
 .window aside button:hover, .toolbar button:not(:disabled):hover { background: #0000000c }
@@ -95,19 +94,33 @@
   height: 5cqw;
   padding: 0 1.4cqw;
   gap: .32cqw;
-  border-bottom: 1px solid #00000018;
-  box-shadow: 0 1px 3px #00000006;
   cursor: grab;
   touch-action: none;
 }
 .toolbar:active { cursor: grabbing }
-.lights + .body .toolbar { padding-left: 8.5cqw }
+.window[data-collapsed=true] aside { display: none }
+.window[data-collapsed=true] .toolbar { padding-left: 11.4cqw }
+.sidebarToggle {
+  position: absolute;
+  z-index: 2;
+  left: 13cqw;
+  top: .88cqw;
+  padding: .65cqw;
+  border-radius: 50%;
+  background: #ffffff40;
+  box-shadow: 0 1px 3px #0001, inset 0 1px #ffffff40;
+  transition: left .24s ease-out, background .16s;
+}
+.sidebarToggle:hover { background: #ffffff70 }
+.window[data-collapsed=true] .sidebarToggle { left: 7.5cqw }
+.views { display: flex; border-radius: 2em; background: #00000009; padding: .18em }
+
 .toolbar strong { margin: 0 auto 0 .42cqw; font-size: 1.47cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.toolbar button { justify-content: center; color: #59595e; border-radius: .56cqw; padding: .53cqw .78cqw }
+.toolbar button { justify-content: center; color: #59595e; border-radius: 2em; padding: .53cqw .78cqw }
 .toolbar button:disabled { color: #c6c6c9; cursor: default }
 .toolbar .sort { gap: .48cqw; margin-left: .5cqw; box-shadow: 0 1px 3px #0002, 0 0 0 1px #0001; font-weight: 550; color: #242326 }
 .sort img { width: 1.7cqw }
-.search { border: 2px solid #5aa6ff; border-radius: .55cqw }
+.search { border: 2px solid #5aa6ff; border-radius: 2em }
 .search input { width: 10cqw; padding-left: .6cqw; outline: 0 }
 .files {
   flex: 1;
@@ -204,10 +217,9 @@
   padding: .52em .42em .88em;
   font-size: 1cqw;
   border-radius: 2.35em;
-  background: #f4f0ff42;
-  border: 1px solid #ffffff47;
+  --tint: #eeefff40;
+  isolation: isolate;
   box-shadow: inset 0 1px 2px #ffffff22, 0 4px 18px #0d06192b;
-  backdrop-filter: saturate(165%) blur(22px);
   animation: dockIn .55s .8s cubic-bezier(.15,.9,.26,1.12) backwards;
 }
 @keyframes dockIn { from { transform: translateY(130%) } }
@@ -219,7 +231,6 @@
   place-items: center;
   border-radius: 1.2em;
   -webkit-tap-highlight-color: transparent;
-  transition: width .25s cubic-bezier(.2,.8,.25,1);
 }
 .dock button[data-active=true]::after {
   content: '';
@@ -227,7 +238,7 @@
   bottom: -.53em;
   width: .39em;
   aspect-ratio: 1;
-  background: #1d1220b8;
+  background: #fffe;
   border-radius: 100%;
 }
 .icon {
@@ -243,7 +254,7 @@
 .dock button:active .icon { filter: brightness(.7) }
 .dock button:focus-visible .icon { transform: scale(1.2) }
 .icon img { width: 100%; height: 100%; object-fit: contain }
-.dock button:first-child img { scale: 1.18 }
+.dock button:first-of-type img { scale: 1.18 }
 .dock button:last-child img { scale: .96 }
 .tooltip {
   position: absolute;
@@ -261,18 +272,22 @@
 }
 .tooltip::before { content: ''; position: absolute; bottom: -.29em; left: calc(50% - .34em); width: .68em; height: .68em; transform: rotate(45deg); background: inherit }
 @media (hover: hover) and (min-width: 601px) and (prefers-reduced-motion: no-preference) {
-  .dock button:hover { width: 8.2em }
-  .dock button:hover .icon { transform: scale(1.34) }
+  .dock button:hover { z-index: 1 }
+  .dock button:hover .icon { transform: translateY(-12%) scale(1.22) }
   .dock button:hover .tooltip { opacity: 1; visibility: visible; transition-delay: .12s, 0s }
 }
 .dock button:focus-visible .tooltip { opacity: 1; visibility: visible; transition-delay: 0s }
 @supports (corner-shape: squircle) {
-  .desktop, .dock, .window { corner-shape: superellipse(1.38) }
+  .desktop, .dock, .window, .window aside { corner-shape: superellipse(1.38) }
 }
 @media (max-width: 900px) {
   .demo { width: 94% }
   .desktop { aspect-ratio: 1.5 }
   .window { inset: 9cqw 8cqw 14cqw; font-size: 1.65cqw }
+  .sidebarToggle { left: 15.4cqw; top: 1.4cqw }
+  .window[data-sorty=true] .sidebarToggle { top: .9cqw }
+  .window[data-collapsed=true] .sidebarToggle { left: 9cqw }
+  .window[data-collapsed=true] .toolbar { padding-left: 13cqw }
   .window aside { width: 19cqw; padding-top: 6cqw }
   .window aside button { height: 3.5cqw }
   .menu { font-size: 1.75cqw; height: 4cqw }
@@ -286,12 +301,12 @@
 @media (max-width: 600px) {
   .desktop { aspect-ratio: .78 }
   .menu { height: 7cqw; font-size: 2.72cqw; padding: 0 4cqw; gap: 0 }
-  .menu > div:nth-of-type(n+3), .window aside { display: none }
+  .menu > div:nth-of-type(n+3), .window aside, .window .sidebarToggle { display: none }
   .window { inset: 13cqw 4cqw 23cqw; border-radius: 3cqw; font-size: 2.75cqw }
   .window[data-expanded=true] { inset: 8cqw 1cqw 18cqw }
   .lights { left: 1.95cqw; gap: 1.1cqw; height: 10cqw }
   .lights button { width: 2.6cqw; font-size: 2.5cqw }
-  .toolbar, .lights + .body .toolbar { height: 10cqw; padding-left: 13cqw; padding-right: 2cqw; gap: .5cqw }
+  .toolbar, .window[data-collapsed=true] .toolbar { height: 10cqw; padding-left: 13cqw; padding-right: 2cqw; gap: .5cqw }
   .toolbar strong { font-size: 3.1cqw }
   .toolbar button { padding: 1cqw; border-radius: 1.2cqw }
   .toolbar .sort { gap: 1cqw; padding: 1cqw 1.6cqw }
@@ -327,17 +342,18 @@
   position: absolute;
   top: 100%;
   left: 0;
-  border-radius: .6em;
-  background: #f9f6f9f7;
+  border-radius: 1.15em;
+  isolation: isolate;
+  --tint: #fffefed4;
   color: #222;
-  padding: .32em;
+  padding: .42em;
   min-width: 13em;
   text-shadow: none;
   box-shadow: 0 0 0 1px #0002, 0 .6em 1.8em #170c2440;
   animation: appear .13s ease-out;
   transform-origin: top;
 }
-.dropdown button { display: block; text-align: left; width: 100%; padding: .28em .68em; border-radius: .34em; white-space: nowrap }
+.dropdown button { display: block; text-align: left; width: 100%; padding: .45em .78em; border-radius: .8em; white-space: nowrap }
 .dropdown button:is(:hover,:focus-visible) { background: #007aff; color: white }
 .files[data-folders=true]:not([data-list=true]) button { animation: gather .46s cubic-bezier(.2,.8,.32,1.2) backwards }
 .files[data-folders=true] button:nth-child(2) { animation-delay: 65ms }
@@ -407,11 +423,11 @@
   color-scheme: dark;
   color: #f7f6f8;
   font-size: 1.17cqw;
-  background: #1e1e1f;
+  background: #17171970;
   box-shadow: 0 0 0 1px #0006, 0 2px 5px #0003, 0 2.2cqw 6cqw #140e295c;
 }
 .window[data-sorty=true][data-expanded=false] { inset: 4.9cqw 9cqw 11.1cqw }
-.window[data-sorty=true] aside { background: #262627; box-shadow: inset -1px 0 var(--line); padding-top: 4.6cqw }
+.window[data-sorty=true] aside { --tint: #201e2496; box-shadow: 0 0 0 1cqw #1e1e1f; padding-top: 4.2cqw }
 .window[data-sorty=true] aside svg { color: #fa4869 }
 .window[data-sorty=true] aside [aria-pressed=true], .modes [aria-pressed=true], .primary {
   background: var(--accent);
@@ -419,9 +435,9 @@
   font-weight: 600;
 }
 .window[data-sorty=true] aside [aria-pressed=true] svg { color: inherit }
-.window[data-sorty=true] .body { background: inherit }
+.window[data-sorty=true] .body { background: #1e1e1f }
 .window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 4.2cqw }
-.window[data-sorty=true] .toolbar { border-color: var(--line) }
+.window[data-sorty=true] .sidebarToggle { top: .65cqw; background: #ffffff15 }
 .window[data-sorty=true] .toolbar strong { font-size: 1.22em; margin-left: 0 }
 .window[data-sorty=true] .toolbar button, .actions button:first-child { color: #ddd; background: #39393b }
 .window[data-sorty=true] button:not(:disabled):not([aria-pressed=true]):hover { background-color: #ffffff18 }
@@ -485,4 +501,16 @@
   .change span, .change b { overflow-wrap: anywhere; font-size: .92em }
   .change span, .change svg { flex: none }
   .actions { height: 3.6em }
+}
+
+.glass {
+  z-index: -1;
+  pointer-events: none;
+  background: var(--tint);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass { display: none !important }
+  .window aside, .dropdown, .dock { background: #f3f3f6 }
+  .window[data-sorty=true] aside, .menu { background: #272729 }
+  .dock button[data-active=true]::after { background: #222 }
 }

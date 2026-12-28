@@ -4,6 +4,7 @@ import {
   ArrowRight, CheckCircle2, ChevronRight, EyeOff, FolderOpen, History, Undo2,
 } from 'lucide-react'
 import { sitePath } from '@/lib/site-paths'
+import { DemoGlass } from './demo-glass'
 import styles from './desktop.module.css'
 
 export const samples = [
@@ -49,6 +50,7 @@ export function makePlan(mode: Mode, excluded: string[]) {
 export function PlanNavigation({ panel, onSelect }: { panel: Panel; onSelect: (panel: Panel) => void }) {
   return (
     <aside>
+      <DemoGlass />
       {panels.map(({ label, Icon }) => (
         <button key={label} aria-pressed={panel === label} onClick={() => onSelect(label)}>
           <Icon />{label}
