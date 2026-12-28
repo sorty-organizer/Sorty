@@ -569,7 +569,7 @@ button, summary { cursor: pointer }
   padding: 0 23px;
   height: 60px;
 }
-.btn-download, .sort-action {
+.btn-download {
   color: var(--background);
   background: var(--foreground);
   box-shadow: inset 0 1px 1px #ffffff33, 0 3px 5px #39231a1a, 0 15px 25px -8px #381d195c;
@@ -587,9 +587,9 @@ button, summary { cursor: pointer }
   border-radius: 7px;
   margin-left: 4px;
 }
-.btn-download:hover, .sort-action:hover { background: #403634; transform: translateY(-2px) }
+.btn-download:hover { background: #403634; transform: translateY(-2px) }
 .soft-button:hover, .masthead .btn-download:hover, .btn-support:hover { background: #40281d19 }
-.actions a:active, .masthead a:active, .sort-action:active { transform: scale(.97) }
+.actions a:active, .masthead a:active { transform: scale(.97) }
 .intro {
   width: min(71%, 970px);
   margin: clamp(54px, 6vw, 105px) auto clamp(54px, 5.6vw, 86px);
@@ -642,155 +642,24 @@ mark, .highlight-pill {
 .folder:hover i, button:is(:hover,:focus-visible) .folder i { transform: translateY(-18%) rotate(5deg) }
 .folder:hover::after, button:is(:hover,:focus-visible) .folder::after { transform: perspective(2em) rotateX(-24deg) }
 
-.desktop {
-  width: min(83%, 1140px);
-  margin: auto;
-  background: #ae8cbf center / cover;
-  border-radius: clamp(22px, 3vw, 42px);
-  padding: 2%;
-  container-type: inline-size;
-  user-select: none;
-  box-shadow: inset 0 0 0 1px #3221560d;
-}
-.menu-bar, .menu-bar div, .toolbar, .traffic, .finder aside span, .sort-action {
-  display: flex;
-  align-items: center;
-}
-.menu-bar { justify-content: space-between; color: white; font-size: 1.45cqw; font-weight: 500 }
-.menu-bar div {
-  gap: 1.5cqw;
-  padding: 1cqw 1.6cqw;
-  background: #25172b75;
-  border-radius: 1.45cqw;
-  backdrop-filter: blur(16px);
-  box-shadow: inset 0 1px #ffffff35;
-}
-.menu-bar svg, .toolbar svg, .finder aside svg { width: 1.24em; height: 1.24em }
-.finder {
-  display: flex;
-  width: 72%;
-  margin: 4.8cqw auto 3cqw;
-  border-radius: 1.8cqw;
-  overflow: hidden;
-  box-shadow: 0 22px 60px #24122f61, 0 0 0 1px #22163130, 0 4px 14px #24122f21;
-  color: #343235;
-  font: 500 1.32cqw/1.4 -apple-system, BlinkMacSystemFont, var(--font-geist-sans), sans-serif;
-}
-.finder aside {
-  width: 24%;
-  padding: 0 1cqw;
-  background: #fff8fbd9;
-  backdrop-filter: blur(24px);
-  border-right: 1px solid #0001;
-}
-.traffic { height: 6cqw; padding-left: 1cqw; gap: .75cqw }
-.traffic i { width: 1.28cqw; aspect-ratio: 1; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 1px #0001 }
-.traffic i:nth-child(2) { background: #ffbd2e }
-.traffic i:last-child { background: #28c840 }
-.finder small { display: block; color: #736870; font-weight: 650; margin: 1cqw }
-.finder aside span { padding: .75cqw 1cqw; gap: .7cqw; border-radius: .75cqw }
-.finder aside span:last-child { background: #3c213314 }
-.finder aside svg { color: #007aff }
-.finder-body { background: #fffeff; flex: 1 }
-.toolbar { height: 6cqw; padding: 0 2cqw; gap: 1.6cqw; color: #777479; border-bottom: 1px solid #0001; font-size: 1.6cqw }
-.toolbar strong { color: #333; margin-right: auto }
-.toolbar > svg:nth-child(-n+2) { color: #ccc }
-.toolbar button:hover { color: #007aff }
-.file-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 9.5cqw;
-  min-height: 31cqw;
-  padding: 1.7cqw 1cqw .8cqw;
-  font-size: 1.25cqw;
-}
-.file-grid > * {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: end;
-  gap: .6cqw;
-  padding-bottom: 1cqw;
-  animation: settle .35s ease-out;
-}
-.file-grid:has(button) { align-content: center; grid-auto-rows: auto }
-.file-grid button { padding: 2cqw 0; border-radius: 1.2cqw }
-.file-grid button:hover { background: #007aff0a }
-.file-grid button small { color: #706b76 }
-.file-grid .folder { font-size: 6cqw }
 @keyframes settle { from { opacity: 0; transform: translateY(6px) scale(.9) } }
-.paper {
-  position: relative;
-  width: 4cqw;
-  height: 5.2cqw;
-  border: 1px solid #0002;
-  border-radius: .4cqw;
-  background: repeating-linear-gradient(#cfcfd3 0 1px, transparent 1px .5cqw) center / 70% 70% no-repeat white;
-  box-shadow: 0 2px 3px #0002;
-}
-.paper::after {
-  content: attr(data-type);
-  position: absolute;
-  bottom: .3em;
-  left: -.4em;
-  font-size: 1cqw;
-  font-weight: 700;
-  color: white;
-  background: #758495;
-  text-transform: uppercase;
-  padding: .12em .45em;
-  border-radius: .25em;
-}
-.paper[data-type=pdf]::after { background: #ec4741 }
-.paper[data-type=xlsx]::after { background: #19a270 }
-.photo {
-  width: 6cqw;
-  height: 4.5cqw;
-  border: .25cqw solid white;
-  background-size: 245% auto;
-  box-shadow: 0 1px 4px #0005;
-}
-.sort-action {
-  margin: 0 auto 2cqw;
-  padding: 10px 18px 10px 11px;
-  border-radius: 16px;
-  gap: 10px;
-  font-weight: 650;
-  transition: transform .2s, background .2s;
-}
 @media (max-width: 800px) {
   .masthead { padding: 20px 5% }
   .masthead .btn-download { display: none }
   .masthead nav a { font-size: 14px; gap: 6px }
   .intro { width: 89% }
   .intro h1 { font-size: 9.9vw }
-  .desktop { width: 94%; padding: 3% }
-  .finder { width: 92%; margin: 7cqw auto 5cqw }
-  .file-grid { grid-auto-rows: 13cqw; min-height: 42cqw; font-size: 1.7cqw }
-  .file-grid .folder { font-size: 8cqw }
-  .toolbar, .finder aside, .menu-bar { font-size: 2cqw }
-  .toolbar, .traffic { height: 8cqw }
   .actions { gap: 12px }
   .actions > a { font-size: 15px; height: 50px; padding: 0 16px; border-radius: 13px }
 }
 @media (max-width: 540px) {
-  .masthead nav svg, .finder aside, .menu-bar span { display: none }
+  .masthead nav svg { display: none }
   .masthead nav { gap: 15px }
   .version { font-size: 9px; padding: 1px 3px }
   .actions > a { font-size: 13px; padding: 0 12px; gap: 6px; height: 46px }
   .soft-button span { margin-left: 0; font-size: 10px; padding: 3px 5px }
   .soft-button svg { width: 16px }
   .intro { margin: 49px auto 42px }
-  .file-grid { grid-auto-rows: 18cqw; min-height: 57cqw; font-size: 2.7cqw }
-  .file-grid .folder { font-size: 10cqw }
-  .paper { width: 7cqw; height: 9cqw }
-  .paper::after { font-size: 1.8cqw }
-  .photo { width: 11cqw; height: 8cqw }
-  .toolbar, .menu-bar { font-size: 3cqw }
-  .toolbar { height: 12cqw }
-  .menu-bar div { padding: 1.6cqw 2.6cqw; border-radius: 3cqw }
-  .finder { border-radius: 4cqw }
-  .sort-action { font-size: 14px; padding: 7px 13px 7px 8px; border-radius: 13px }
 }
 @media (max-width: 370px) {
   .version, .soft-button span { display: none }
@@ -905,15 +774,16 @@ html { scroll-padding-top: 118px }
   .masthead nav > a:nth-child(1) { animation-delay: 55ms }
   .masthead nav > a:nth-child(2) { animation-delay: 95ms }
   .masthead nav > a:nth-child(3) { animation-delay: 135ms }
-  .headline { animation-delay: .12s }
-  .headline + .headline { animation-delay: .21s }
+  .headline { animation: title-in .54s .24s ease backwards }
+  .headline + .headline { animation-delay: .41s }
   .headline .folder { animation: file-in .75s .34s cubic-bezier(.2,.85,.2,1.25) backwards }
   .headline mark { animation: underline .48s .57s cubic-bezier(.2,.7,.25,1) backwards }
-  .intro .actions > :first-child { animation-delay: .31s }
-  .intro .actions > :nth-child(2) { animation-delay: .37s }
-  .intro .actions > .mentions { animation-delay: .43s }
+  .intro .actions > :first-child { animation-delay: .41s }
+  .intro .actions > :nth-child(2) { animation-delay: .48s }
+  .intro .actions > .mentions { animation-delay: .53s }
 }
-@keyframes arrive { from { opacity: 0; transform: translateY(18px); filter: blur(5px) } }
+@keyframes title-in { from { opacity: 0; transform: translateY(32px) rotate(2deg) } }
+@keyframes arrive { from { opacity: 0; transform: translateY(20px) } }
 @keyframes file-in { from { opacity: 0; transform: translateY(-28%) rotate(14deg) scale(.65) } }
 @keyframes underline { from { background-size: 0 100% } to { background-size: 100% 100% } }
 @media (min-width: 801px) {
@@ -929,4 +799,9 @@ html { scroll-padding-top: 118px }
   .mentions strong { font-size: 14px }
   .mentions svg { width: 21px }
   html { scroll-padding-top: 88px }
+}
+@supports (corner-shape: squircle) {
+  .masthead nav a, .soft-button, .btn-download, .version, .soft-button span {
+    corner-shape: superellipse(1.4);
+  }
 }
