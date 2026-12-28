@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { SortyLogo } from '@/components/sorty-logo'
 import { MacDownload } from '@/components/mac-download'
+import { sitePath } from '@/lib/site-paths'
 import { CURRENT_VERSION } from '@/lib/site-metadata'
 
 function QuestionsIcon() {
@@ -44,9 +45,9 @@ export function SiteNav() {
           { label: 'FAQs', href: '/#faq', Icon: QuestionsIcon },
           { label: 'Changelog', href: '/changelog/', Icon: ChangelogIcon },
         ].map(({ label, href, Icon }) => (
-          <Link key={href} href={href} data-analytics-action="navigation_opened" data-analytics-component="text_link" data-analytics-location="navigation" data-analytics-target={label}>
+          <a key={href} href={sitePath(href)} data-analytics-action="navigation_opened" data-analytics-component="text_link" data-analytics-location="navigation" data-analytics-target={label}>
             <Icon />{label}
-          </Link>
+          </a>
         ))}
         <MacDownload location="navigation" />
       </nav>

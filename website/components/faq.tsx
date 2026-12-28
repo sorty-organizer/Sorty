@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Reveal } from '@/components/reveal'
 import { FAQS } from '@/components/faq-data'
 import { trackWebInteraction } from '@/lib/analytics'
 
@@ -26,7 +25,7 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
       <button
         type="button"
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-4 py-6 text-left hover:text-primary"
+        className="flex w-full items-center justify-between gap-4 py-4 text-left hover:text-primary"
         aria-expanded={open}
       >
         <span className="text-lg font-semibold">{q}</span>
@@ -57,12 +56,10 @@ function FaqItem({ id, q, a }: { id: string; q: string; a: string }) {
 
 export function Faq() {
   return (
-    <section id="faq" className="mx-auto max-w-3xl px-6 pt-16">
-      <h2 className="display-title mb-6">FAQs</h2>
+    <section>
+      <h2 className="mb-4 text-3xl font-bold">FAQs</h2>
       {FAQS.map(item => (
-        <Reveal key={item.id}>
-          <FaqItem {...item} />
-        </Reveal>
+        <FaqItem key={item.id} {...item} />
       ))}
     </section>
   )

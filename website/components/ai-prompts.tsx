@@ -35,8 +35,8 @@ export function AiPrompts() {
   }
 
   return (
-    <section id="ask-ai" className="px-6 py-10" aria-labelledby="ask-ai-title">
-      <div className="mx-auto max-w-3xl rounded-3xl bg-secondary p-6 sm:p-9">
+    <section aria-labelledby="ask-ai-title">
+      <div className="mx-auto max-w-3xl">
         <h2 id="ask-ai-title" className="text-2xl font-semibold tracking-tight">Ask your AI about Sorty</h2>
         <p className="mt-2 text-base leading-relaxed text-muted-foreground">
           Copy a prompt into ChatGPT, Claude, Codex, or Claude Code for help with Sorty.

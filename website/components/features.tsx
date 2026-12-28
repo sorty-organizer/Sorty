@@ -1,61 +1,113 @@
-'use client'
-
-import { useState } from 'react'
 import Image from 'next/image'
-import { Activity, CopyCheck, Eye, History, PenLine, Settings, WandSparkles } from 'lucide-react'
 import { sitePath } from '@/lib/site-paths'
+import { FeatureDialog } from './feature-dialog'
+import { AiPrompts } from './ai-prompts'
+import { Faq } from './faq'
+import { Privacy } from './privacy'
+import styles from './features.module.css'
 
-const views = [
+const features = [
   {
-    title: 'Preview', icon: Eye, image: 'apply',
-    caption: 'Check each proposed name and destination before you apply the plan.',
-    alt: 'A folder tree with proposed file moves in Sorty.',
+    id: 'sorting', first: 'Smart', second: 'folders',
+    detail: 'Right-click a folder in Finder and tell Sorty how you want it organized. Try “Group my receipts by month.”',
+    icon: <>
+      <path d="M5 23V12q0-4 5-4h14l7 7h22q5 0 5 5v5" />
+      <path className={styles.sheet} d="M15 29V19h31v10" />
+      <path className={styles.cover} fill="var(--background)" d="M4 29q0-4 4-4h48q4 0 4 4l-3 21q-.5 5-6 5H13q-5 0-6-5Z" />
+    </>,
   },
   {
-    title: 'Duplicates', icon: CopyCheck, image: 'duplicates',
-    caption: 'Compare matching files side by side and decide which copies to keep.',
-    alt: 'Sorty showing a group of duplicate files for review.',
+    id: 'preview', first: 'Preview', second: 'every move',
+    detail: 'Review suggested names and destinations side by side. Edit the plan before Sorty moves a single file.',
+    image: 'apply', alt: 'Sorty showing a proposed folder tree and file moves.',
+    icon: <>
+      <path className={styles.eye} d="M3 32Q14 12 32 12T61 32Q50 52 32 52T3 32Z" />
+      <circle className={styles.pupil} cx="32" cy="32" r="10" fill="currentColor" stroke="none" />
+    </>,
   },
   {
-    title: 'Health', icon: Activity, image: 'health',
-    caption: 'See which folders are getting cluttered and check on your automations.',
-    alt: 'Workspace Health showing folder activity and recent changes.',
+    id: 'duplicates', first: 'Find', second: 'duplicates',
+    detail: 'Compare matching files before you choose which copies to keep.',
+    image: 'duplicates', alt: 'Sorty comparing duplicate files.',
+    icon: <>
+      <rect className={styles.back} x="9" y="6" width="34" height="42" rx="6" />
+      <g className={styles.front}>
+        <rect x="21" y="16" width="34" height="42" rx="6" fill="var(--background)" />
+        <path d="M30 32h16M30 41h10" />
+      </g>
+    </>,
   },
   {
-    title: 'AI models', icon: Settings, image: 'settings',
-    caption: 'Connect your preferred AI provider or run a model locally on your Mac.',
-    alt: 'Sorty settings for choosing an AI provider and model.',
+    id: 'undo', first: 'Easy', second: 'undo',
+    detail: 'Open History, choose a previous sort and undo its moves and renames. The files must still be available to restore them.',
+    icon: <>
+      <path d="M7 23A26 26 0 1 1 8 43M6 10v14h14" />
+      <path className={styles.hand} d="M32 16v16l10 6" />
+    </>,
+  },
+  {
+    id: 'watched', first: 'Watched', second: 'folders',
+    detail: 'Keep an eye on Downloads or another busy folder. Choose how Sorty should handle new arrivals and check folder activity in Workspace Health.',
+    image: 'health', alt: 'Workspace Health with folder activity and automation status.',
+    icon: <>
+      <g className={styles.bell}>
+        <path d="M34 9Q14 7 14 30q0 9-6 14-3 4 2 4h44q5 0 2-4-6-5-6-14v-5M24 49a8 8 0 0 0 16 0" />
+      </g>
+      <circle className={styles.dot} cx="50" cy="12" r="9" fill="currentColor" stroke="none" />
+    </>,
+  },
+  {
+    id: 'models', first: 'Choose', second: 'your AI',
+    detail: 'Connect a provider like OpenAI or Anthropic, or run a model locally with Ollama or Apple Foundation Models.',
+    image: 'settings', alt: 'Sorty settings for selecting an AI model.',
+    icon: <>
+      <rect x="5" y="7" width="54" height="50" rx="9" />
+      <path d="M15 23h34M15 41h34" />
+      <circle className={styles.slider} cx="40" cy="23" r="6" fill="currentColor" stroke="none" />
+      <circle className={styles.slider} cx="24" cy="41" r="6" fill="currentColor" stroke="none" />
+    </>,
+  },
+  {
+    id: 'privacy', first: 'Local', second: 'processing',
+    icon: <>
+      <path className={styles.shackle} d="M19 28V18a13 13 0 1 1 26 0v10" />
+      <rect x="10" y="26" width="44" height="32" rx="7" fill="var(--background)" />
+      <path d="M32 40v6" strokeWidth="6" />
+    </>,
+  },
+  {
+    id: 'native', first: 'Native', second: 'Mac app',
+    detail: 'Sorty is built with SwiftUI for macOS 15 or later. It works on Apple silicon and Intel Macs, with shortcuts in Finder and the menu bar.',
+    icon: <path className={styles.bolt} d="M38 3 12 36h17l-4 25 27-35H34Z" fill="currentColor" strokeWidth="3" />,
   },
 ]
 
 export function Features() {
-  const [view, setView] = useState(views[0])
   return (
-    <section id="features" className="tour">
-      <div className="benefits">
-        {[
-          { icon: WandSparkles, title: 'Start in Finder', text: 'Right-click a folder and tell Sorty how to group your files. Try “Sort receipts by month.”' },
-          { icon: PenLine, title: 'Make it yours', text: 'Let AI suggest names and folders. Edit the plan and Sorty learns from your choices.' },
-          { icon: History, title: 'Take it back', text: 'Changed your mind? Open History to undo the moves and renames from a previous sort.' },
-        ].map(({ icon: Icon, title, text }) => (
-          <div key={title}>
-            <Icon size={36} strokeWidth={2.4} />
-            <h2>{title}</h2>
-            <p>{text}</p>
-          </div>
-        ))}
-      </div>
-      <div className="switcher" role="group" aria-label="Explore Sorty">
-        {views.map(item => (
-          <button key={item.image} aria-pressed={item === view} onClick={() => setView(item)}>
-            <item.icon size={18} />{item.title}
-          </button>
-        ))}
-      </div>
-      <figure>
-        <Image key={view.image} src={sitePath(`/sorty-${view.image}.webp`)} alt={view.alt} width={1102} height={754} />
-        <figcaption aria-live="polite">{view.caption}</figcaption>
-      </figure>
+    <section id="features" aria-label="Sorty features" className={styles.grid}>
+      {features.map(({ id, first, second, icon, detail, image, alt }) => (
+        <div key={id}>
+          <a href={'#' + id} aria-haspopup="dialog" className={styles.feature}>
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
+            <h2>{first}<br />{second}</h2>
+            {id === 'native' && (
+              <svg className={styles.loop} viewBox="0 0 162 58" fill="none" aria-hidden="true">
+                <path pathLength="1" d="M5 11C62 -4 157 2 157 29Q157 47 63 55" />
+              </svg>
+            )}
+          </a>
+          <FeatureDialog id={id} label={first + ' ' + second}>
+            {id === 'privacy' ? <Privacy /> : <>
+              <h2>{first} {second}</h2>
+              <p>{detail}</p>
+              {image && <Image src={sitePath('/sorty-' + image + '.webp')} alt={alt} width={1102} height={754} />}
+            </>}
+          </FeatureDialog>
+        </div>
+      ))}
+      <FeatureDialog id="faq" label="FAQs"><Faq /></FeatureDialog>
+      <FeatureDialog id="ask-ai" label="Ask your AI about Sorty"><AiPrompts /></FeatureDialog>
     </section>
   )
 }

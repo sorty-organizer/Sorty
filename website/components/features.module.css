@@ -1,0 +1,109 @@
+.grid {
+  scroll-margin-top: 36px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: min(92%, 1040px);
+  margin: clamp(44px, 5vw, 72px) auto 0;
+  row-gap: 52px;
+}
+.feature {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  margin: auto;
+  padding: 0 .2em;
+  text-align: center;
+  font-size: clamp(20px, 2.7vw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.feature > svg:first-child { width: 2.4em; height: 2.4em; margin-bottom: .65em; overflow: visible }
+.feature h2 { transition: transform .2s }
+.feature:active h2 { transform: scale(.96) }
+.feature .loop {
+  position: absolute;
+  width: 5.1em;
+  bottom: -.46em;
+  pointer-events: none;
+  stroke: #c96bfa;
+  stroke-width: 3;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.loop path { stroke-dasharray: 1; stroke-dashoffset: 0 }
+.feature :is(path, g, circle, rect) {
+  transition: transform .38s cubic-bezier(.18,.84,.32,1.28);
+  transform-origin: center;
+}
+.feature .cover { transform-origin: 32px 55px }
+.feature .hand { transition-duration: .6s }
+.feature .bell { transform-origin: 32px 8px }
+.feature .dot { transform-origin: 50px 12px }
+.feature .shackle { transform-origin: 19px 28px }
+.feature:is(:hover,:focus-visible,:active) .sheet { transform: translateY(-10px) rotate(-7deg) }
+.feature:is(:hover,:focus-visible,:active) .cover { transform: scale(1.06,.78) }
+.feature:is(:hover,:focus-visible,:active) .eye { animation: blink .52s ease }
+.feature:is(:hover,:focus-visible,:active) .pupil { animation: blink .52s ease; transform: translateX(7px) }
+.feature:is(:hover,:focus-visible,:active) .back { transform: translateX(-6px) rotate(-8deg) }
+.feature:is(:hover,:focus-visible,:active) .front { transform: translateX(6px) rotate(8deg) }
+.feature:is(:hover,:focus-visible,:active) .hand { transform: rotate(-270deg) }
+.feature:is(:hover,:focus-visible,:active) .bell { animation: ring .64s ease-in-out }
+.feature:is(:hover,:focus-visible,:active) .dot { transform: scale(1.2) translateY(-2px) }
+.feature:is(:hover,:focus-visible,:active) .slider { transform: translateX(-16px) }
+.feature:is(:hover,:focus-visible,:active) .slider:last-child { transform: translateX(16px); transition-delay: 55ms }
+.feature:is(:hover,:focus-visible,:active) .shackle { transform: translateY(-3px) rotate(-18deg) }
+.feature:is(:hover,:focus-visible,:active) .bolt { animation: flash .56s ease-out }
+.feature:is(:hover,:focus-visible,:active) .loop path { animation: draw .62s ease-out }
+@keyframes blink { 25% { scale: 1 .07 } 55% { scale: 1 1.08 } }
+@keyframes ring { 20% { transform: rotate(18deg) } 43% { transform: rotate(-13deg) } 65% { transform: rotate(8deg) } 84% { transform: rotate(-4deg) } }
+@keyframes flash {
+  30% { transform: translate(4px,-6px) scale(.83); opacity: .35 }
+  52% { transform: translate(-2px,3px) scale(1.14); color: #bb55ee }
+}
+@keyframes draw { from { stroke-dashoffset: 1 } }
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 620px);
+  max-height: 84dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 24px 90px #26180833;
+  overscroll-behavior: contain;
+}
+.dialog:has(img) { width: min(92vw, 820px) }
+.dialog[open] { animation: enter .25s ease-out }
+@keyframes enter { from { opacity: 0; transform: translateY(10px) scale(.98) } }
+.dialog::backdrop { background: #24181055 }
+.content { padding: clamp(22px, 4vw, 40px) }
+.content h2 { padding-right: 36px; letter-spacing: -.035em }
+.content > h2 { font-size: clamp(24px, 4vw, 36px); font-weight: 700; line-height: 1.15 }
+.content > p { margin-top: 16px; color: var(--muted-foreground); font-size: 17px; line-height: 1.55 }
+.content > img { width: 100%; margin-top: 24px; border-radius: 14px }
+.close {
+  float: right;
+  position: sticky;
+  top: 12px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--secondary);
+  transition: transform .25s;
+}
+.close:hover { transform: rotate(90deg) }
+@media (max-width: 700px) {
+  .grid { grid-template-columns: repeat(2, 1fr); row-gap: 36px }
+  .feature { font-size: clamp(18px, 5.5vw, 24px) }
+}

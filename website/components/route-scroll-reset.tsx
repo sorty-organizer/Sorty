@@ -7,6 +7,8 @@ export function RouteScrollReset() {
   const pathname = usePathname()
 
   useLayoutEffect(() => {
+    if (window.location.hash && document.getElementById(window.location.hash.slice(1))) return
+
     const root = document.documentElement
     const previousScrollBehavior = root.style.scrollBehavior
 

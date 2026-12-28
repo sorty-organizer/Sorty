@@ -135,7 +135,7 @@ export function DesktopDemo() {
       { label: 'Zoom', run: () => { setHidden(false); setExpanded(!expanded) } },
     ] },
     { title: 'Help', commands: [
-      { label: 'Sorty Help', run: () => document.getElementById('faq')?.scrollIntoView() },
+      { label: 'Sorty Help', run: () => document.querySelector<HTMLDialogElement>('#faq')?.showModal() },
     ] },
   ]
   const count = showFolders ? folders.length : files.length

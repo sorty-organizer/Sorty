@@ -593,7 +593,7 @@ button, summary { cursor: pointer }
   width: min(71%, 970px);
   margin: clamp(54px, 6vw, 105px) auto clamp(54px, 5.6vw, 86px);
 }
-.intro h1, .display-title {
+.intro h1 {
   font-weight: 700;
   font-size: min(7.4vw, 96px);
   letter-spacing: -.025em;
@@ -667,55 +667,7 @@ mark, .highlight-pill {
   *, *::before, *::after { transition: none !important; animation: none !important }
 }
 
-.tour, .privacy-block {
-  width: min(86%, 970px);
-  margin: clamp(70px, 9vw, 136px) auto;
-}
-.benefits {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5%;
-  margin-bottom: clamp(54px, 7vw, 96px);
-}
-.benefits h2 { font-size: 26px; letter-spacing: -.045em; font-weight: 700; margin: 16px 0 6px }
-.benefits p, .privacy-block p, .tour figcaption {
-  color: var(--muted-foreground);
-  line-height: 1.55;
-  font-size: 17px;
-  letter-spacing: -.015em;
-}
-.switcher {
-  display: flex;
-  gap: 6px;
-  width: fit-content;
-  margin: 0 auto 32px;
-  padding: 6px;
-  background: var(--secondary);
-  border-radius: 18px;
-}
-.switcher button {
-  padding: 11px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-weight: 650;
-  border-radius: 13px;
-  transition: background .2s, box-shadow .2s;
-}
-.switcher button:hover { background: #ffffff70 }
-.switcher button[aria-pressed=true] { background: white; box-shadow: 0 2px 6px #35262220 }
-.tour figure { max-width: 840px; margin: auto }
-.tour figure img {
-  width: 100%;
-  border-radius: 2.3% / 3.4%;
-  box-shadow: 0 22px 50px -14px #37182047;
-  animation: settle .28s ease-out;
-}
-.tour figcaption { margin-top: 36px; text-align: center; text-wrap: balance }
-.privacy-block { display: grid; grid-template-columns: 2fr 3fr; gap: 6%; align-items: center; margin-bottom: 50px }
-.display-title { font-size: clamp(42px, 5vw, 72px) }
-.privacy-block p { margin-bottom: 18px }
+.privacy-block p { margin: 16px 0; color: var(--muted-foreground); line-height: 1.6 }
 .privacy-block a { display: inline-flex; align-items: center; gap: 4px; font-weight: 650 }
 .privacy-block a:hover { color: var(--primary) }
 .closing {
@@ -803,17 +755,8 @@ mark, .highlight-pill {
   .site-footer { padding-bottom: 80px }
   .footer-wordmark { display: none }
 }
-@media (max-width: 740px) {
-  .benefits, .privacy-block { grid-template-columns: 1fr; gap: 30px }
-  .benefits h2 { margin: 8px 0 2px }
-  .switcher { display: grid; grid-template-columns: 1fr 1fr; width: 100% }
-  .switcher button { font-size: 14px; padding: 10px 0 }
-  .tour figcaption { min-height: 5em; font-size: 15px; margin-top: 24px }
-  .privacy-block br { display: none }
-  .privacy-block mark { margin-left: .2em }
-}
-
 html { scroll-padding-top: 118px }
+html:has(dialog[open]) { overflow: hidden }
 .masthead[data-pinned=true] { box-shadow: 0 1px #3828200a, 0 10px 32px #3828200d }
 .masthead > a img, .masthead nav a:not(.btn-download) svg, .soft-button svg {
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
