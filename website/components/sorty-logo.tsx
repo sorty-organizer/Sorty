@@ -12,7 +12,7 @@ export function SortyLogo({
   return (
     <span className={cn('flex items-center gap-2.5 sm:gap-3', className)}>
       <Image
-        src={sitePath('/sorty-icon.webp')}
+        src={sitePath('/sorty-icon-128.webp')}
         alt=""
         width={40}
         height={40}
