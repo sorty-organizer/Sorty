@@ -25,6 +25,7 @@ env:
   NEXT_PUBLIC_SENTRY_DSN: https://1a279fd4e1ae3b869fa0f5ba78ccf173@o4511816291844096.ingest.us.sentry.io/4511816327954432
   NEXT_PUBLIC_SENTRY_RELEASE: sorty-website@${{ github.sha }}
   NEXT_PUBLIC_SENTRY_DIST: ${{ github.run_id }}
+  NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
   build-and-deploy:
@@ -42,10 +43,38 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
+      - name: Restore pnpm
+        id: pnpm_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/setup-pnpm
+          key: pnpm-tool-${{ runner.os }}-${{ runner.arch }}-10.6.5
+
+      - name: Use cached pnpm
+        if: steps.pnpm_cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          PNPM_HOME="$HOME/setup-pnpm/node_modules/.bin"
+          echo "PNPM_HOME=${PNPM_HOME}" >> "$GITHUB_ENV"
+          if [[ -d "${PNPM_HOME}/bin" ]]; then
+            echo "${PNPM_HOME}/bin" >> "$GITHUB_PATH"
+          fi
+          echo "${PNPM_HOME}" >> "$GITHUB_PATH"
+
       - name: Setup pnpm
+        if: steps.pnpm_cache.outputs.cache-hit != 'true'
         uses: pnpm/action-setup@v6
         with:
           version: 10.6.5
+
+      # Save before Setup Node.js / pnpm install so ~/setup-pnpm/node_modules/.bin/store
+      # is never bundled into the tool cache.
+      - name: Save pnpm
+        if: github.event_name == 'push' && steps.pnpm_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/setup-pnpm
+          key: ${{ steps.pnpm_cache.outputs.cache-primary-key }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -74,11 +103,27 @@ jobs:
               ;;
           esac
 
+      - name: Restore Next.js build cache
+        id: next_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: website/.next/cache
+          key: nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-${{ hashFiles('website/app/**', 'website/components/**', 'website/lib/**', 'website/public/**', 'website/tsconfig.json') }}
+          restore-keys: |
+            nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-
+
       - name: Build static site
         working-directory: website
         env:
           NEXT_PUBLIC_BASE_PATH: /Sorty
         run: pnpm build
+
+      - name: Save Next.js build cache
+        if: github.event_name == 'push' && steps.next_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: website/.next/cache
+          key: ${{ steps.next_cache.outputs.cache-primary-key }}
 
       - name: Audit crawler-visible website output
         working-directory: website
