@@ -15,7 +15,6 @@ const COLUMNS = [
     links: [
       { label: 'Features', href: sitePath('/#features') },
       { label: 'Compare organizers', href: sitePath('/compare/') },
-      { label: 'Pricing', href: sitePath('/#pricing') },
     ],
   },
   {
