@@ -1,15 +1,11 @@
 import type { Metadata } from 'next'
-import {
-  ArrowUpRight,
-  FolderGit2,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react'
-import { Reveal } from '@/components/reveal'
+import { ArrowUpRight, Bug, FolderGit2, ShieldCheck, Sparkles } from 'lucide-react'
+import { ChangelogIcon } from '@/components/changelog-icon'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteNav } from '@/components/site-nav'
 import { PageStructuredData } from '@/components/page-structured-data'
-import { OG_IMAGE_PATH, SITE_URL } from '@/lib/site-metadata'
+import { GITHUB_URL, OG_IMAGE_PATH, SITE_URL } from '@/lib/site-metadata'
+import { ReleaseLink } from './release-link'
 
 export const metadata: Metadata = {
   title: 'Changelog',
@@ -44,9 +40,8 @@ export const metadata: Metadata = {
 
 const RELEASES = [
   {
-    version: 'Sorty 1.3.1',
-    status: 'Released',
-    date: 'November 5, 2026',
+    version: '1.3.1',
+    date: '2026-11-05',
     title: 'UI cleanup and bug fixes',
     summary:
       'A broad pass of UI cleanup across previews, Settings, onboarding, and completion screens, alongside fixes for providers, feedback, and file handling.',
@@ -74,9 +69,8 @@ const RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.3.0',
-    status: 'Released',
-    date: 'October 5, 2026',
+    version: '1.3.0',
+    date: '2026-10-05',
     title: 'Meet the Sorty skill',
     summary:
       'Organize files through a conversation in your agent. Import selected Sorty preferences and Learnings, or continue with the native app. This release also adds OpenCode providers, icon styles, and a DMG installer.',
@@ -104,9 +98,8 @@ const RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.2.1',
-    status: 'Released',
-    date: 'September 23, 2026',
+    version: '1.2.1',
+    date: '2026-09-23',
     title: 'Bug fixes and less work in the background',
     summary:
       'This maintenance update brings a refreshed app icon, faster launch, lower idle CPU use, more efficient large-folder planning, and fixes across organization, Finder, permissions, and AI providers.',
@@ -136,23 +129,23 @@ const RELEASES = [
 ]
 
 const RELEASE_METRICS = [
-  { name: 'Time to first window', before: 2262, after: 1127, unit: 'ms', improvement: '50% faster', color: 'sky' },
-  { name: 'Settled idle CPU', before: 51.4, after: 0, unit: '%', improvement: 'Near zero', color: 'emerald' },
-  { name: 'Idle CPU when minimized', before: 55, after: 0, unit: '%', improvement: 'Timers pause', color: 'emerald' },
-  { name: 'Idle CPU with animated HUD', before: 51.4, after: 16.5, unit: '%', improvement: 'About 3× lower', color: 'emerald' },
-  { name: '1,000-file prompt size', before: 132059, after: 11961, unit: 'tokens', improvement: '91% fewer', color: 'sky' },
-  { name: '1,000-file prompt preparation', before: 12.1, after: 5.0, unit: 'ms', improvement: '59% faster', color: 'sky' },
-  { name: 'Repeated batch manifest', before: 13686, after: 2627, unit: 'tokens', improvement: '81% fewer', color: 'sky' },
-  { name: 'Duplicate text-feature work', before: 100, after: 14, unit: '% of old work', improvement: '86% less work', color: 'violet' },
-  { name: 'Progress-line parsing work', before: 100, after: 55, unit: '% of old work', improvement: '45% less work', color: 'sky' },
-  { name: 'Flight queue work over 120 frames', before: 100, after: 0, unit: '% of old work', improvement: 'O(1) per frame', color: 'violet' },
-  { name: 'Unicode stream counting, 100 runs', before: 40.6, after: 0, unit: 's', improvement: 'About 40.6 s saved', color: 'sky' },
+  { name: 'Time to first window', before: 2262, after: 1127, unit: 'ms', improvement: '50% faster' },
+  { name: 'Settled idle CPU', before: 51.4, after: 0, unit: '%', improvement: 'Near zero' },
+  { name: 'Idle CPU when minimized', before: 55, after: 0, unit: '%', improvement: 'Timers pause' },
+  { name: 'Idle CPU with animated HUD', before: 51.4, after: 16.5, unit: '%', improvement: 'About 3× lower' },
+  { name: '1,000-file prompt size', before: 132059, after: 11961, unit: 'tokens', improvement: '91% fewer' },
+  { name: '1,000-file prompt preparation', before: 12.1, after: 5.0, unit: 'ms', improvement: '59% faster' },
+  { name: 'Repeated batch manifest', before: 13686, after: 2627, unit: 'tokens', improvement: '81% fewer' },
+  { name: 'Duplicate text-feature work', before: 100, after: 14, unit: '% of old work', improvement: '86% less work' },
+  { name: 'Progress-line parsing work', before: 100, after: 55, unit: '% of old work', improvement: '45% less work' },
+  { name: 'Flight queue work over 120 frames', before: 100, after: 0, unit: '% of old work', improvement: 'O(1) per frame' },
+  { name: 'Unicode stream counting, 100 runs', before: 40.6, after: 0, unit: 's', improvement: 'About 40.6 s saved' },
 ]
 
 const PREVIOUS_RELEASES = [
   {
-    version: 'Sorty 1.2.0',
-    date: 'July 11, 2026',
+    version: '1.2.0',
+    date: '2026-07-11',
     sections: [
       {
         title: 'New',
@@ -175,8 +168,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.1.2',
-    date: 'March 1, 2026',
+    version: '1.1.2',
+    date: '2026-03-01',
     sections: [
       {
         title: 'Added',
@@ -227,8 +220,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.1.1',
-    date: 'February 13, 2026',
+    version: '1.1.1',
+    date: '2026-02-13',
     sections: [
       {
         title: 'Added',
@@ -254,8 +247,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.1.0',
-    date: 'February 11, 2026',
+    version: '1.1.0',
+    date: '2026-02-11',
     sections: [
       {
         title: 'Added',
@@ -288,8 +281,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.6',
-    date: 'February 1, 2026',
+    version: '1.0.6',
+    date: '2026-02-01',
     sections: [
       {
         title: 'Added',
@@ -316,8 +309,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.5',
-    date: 'January 31, 2026',
+    version: '1.0.5',
+    date: '2026-01-31',
     sections: [
       {
         title: 'Added',
@@ -344,8 +337,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.4',
-    date: 'January 29, 2026',
+    version: '1.0.4',
+    date: '2026-01-29',
     sections: [
       {
         title: 'Added',
@@ -363,8 +356,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.3',
-    date: 'January 29, 2026',
+    version: '1.0.3',
+    date: '2026-01-29',
     sections: [
       {
         title: 'Fixed',
@@ -375,8 +368,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.2',
-    date: 'January 28, 2026',
+    version: '1.0.2',
+    date: '2026-01-28',
     sections: [
       {
         title: 'Fixed',
@@ -387,8 +380,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.1',
-    date: 'January 28, 2026',
+    version: '1.0.1',
+    date: '2026-01-28',
     sections: [
       {
         title: 'Fixed',
@@ -399,8 +392,8 @@ const PREVIOUS_RELEASES = [
     ],
   },
   {
-    version: 'Sorty 1.0.0',
-    date: 'January 27, 2026',
+    version: '1.0.0',
+    date: '2026-01-27',
     sections: [
       {
         title: 'Features',
@@ -429,233 +422,122 @@ const PREVIOUS_RELEASES = [
   },
 ]
 
-function versionAnchor(version: string) {
-  const versionNumber = version.replace(/^Sorty\s+/i, '')
-  const versionSlug = versionNumber
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .join('-')
+const SERIES = [
+  { version: '1.3', summary: 'Organize files in your agent with the Sorty skill, edit names in preview, and review old files before sending them to Trash.' },
+  { version: '1.2', summary: 'Organize cloud and external drives, get clearer progress updates, and spend less time waiting for large folders to scan.' },
+  { version: '1.1', summary: 'Save naming presets, resolve conflicts, and teach Sorty how you like your files organized by editing the preview.' },
+  { version: '1.0', summary: 'The first release of Sorty for Mac, with AI folder organization, previews, undo, watched folders, and Finder integration.' },
+]
 
-  return `version-${versionSlug}`
+const releases = [...RELEASES, ...PREVIOUS_RELEASES]
+const month = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+function Benchmarks() {
+  return (
+    <div>
+      <h3 className="font-bold">Performance compared with 1.2.0</h3>
+      <dl className="my-3 divide-y text-base">
+        {RELEASE_METRICS.map(metric => (
+          <div key={metric.name} className="py-3">
+            <dt className="font-medium">{metric.name}</dt>
+            <dd className="flex flex-wrap justify-between gap-x-4 text-muted-foreground tabular-nums">
+              <span>{metric.before.toLocaleString('en-US')} → {metric.after.toLocaleString('en-US')} {metric.unit}</span>
+              <span>{metric.improvement}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <a href={`${GITHUB_URL}/blob/main/docs/performance.md`} className="underline underline-offset-4 hover:text-primary">Full benchmark notes</a>
+    </div>
+  )
+}
+
+function Release({ release }: { release: typeof releases[number] }) {
+  const sections = 'highlights' in release
+    ? release.highlights.map(({ icon, title, body }) => ({ icon, title, items: [body] }))
+    : release.sections.map(({ title, items }) => ({
+        icon: title === 'Fixed' ? Bug : Sparkles,
+        title: `${title} (${items.length})`,
+        items,
+      }))
+
+  return (
+    <details id={`version-${release.version.replaceAll('.', '-')}`} className="group border-b-2 border-border">
+      <summary className="flex list-none items-center gap-4 py-[17px] text-muted-foreground transition-colors hover:text-foreground group-open:text-foreground">
+        <span aria-hidden="true" className="relative grid size-[22px] place-items-center opacity-75">
+          <span className="absolute h-0.5 w-4 bg-current" />
+          <span className="absolute h-4 w-0.5 bg-current transition-transform duration-300 group-open:rotate-90" />
+        </span>
+        <span className="text-2xl font-bold">{release.version}</span>
+        <time className="ml-auto text-base text-muted-foreground sm:text-lg" dateTime={release.date}>{day.format(new Date(release.date))}</time>
+      </summary>
+      <div className="space-y-6 pb-6 pl-[38px] text-lg leading-7 sm:text-xl">
+        {'summary' in release && (
+          <div>
+            <h3 className="mb-2 font-bold">{release.title}</h3>
+            <p className="text-muted-foreground">{release.summary}</p>
+          </div>
+        )}
+        {sections.map(({ icon: Icon, title, items }) => (
+          <section key={title}>
+            <h3 className="mb-2 flex items-center gap-2 font-bold">
+              <Icon aria-hidden="true" className="size-[18px] shrink-0" />{title}
+            </h3>
+            <ul className="space-y-3 text-muted-foreground">
+              {items.map(item => <li key={item}>{item}</li>)}
+            </ul>
+          </section>
+        ))}
+        {release.version === '1.2.1' && <Benchmarks />}
+      </div>
+    </details>
+  )
 }
 
 export default function ChangelogPage() {
+  const latest = releases[0].date
   return (
     <main className="changelog-page relative min-h-screen overflow-x-clip">
       <PageStructuredData
         name="Sorty changelog"
         description="Latest Sorty releases, improvements, and fixes."
         path="/changelog"
-        dateModified="2026-07-11"
+        dateModified={latest}
         breadcrumbs={[{ name: 'Sorty', path: '/' }, { name: 'Changelog', path: '/changelog' }]}
       />
       <SiteNav />
-
-      <section className="relative isolate overflow-hidden px-4 pb-16 pt-12 sm:pb-24 sm:pt-20">
-        <div className="mx-auto max-w-5xl">
-          <div className="max-w-3xl">
-            <p className="text-sm font-medium text-primary">Changelog</p>
-            <h1 className="mt-4 text-balance text-5xl font-semibold tracking-tight sm:text-6xl lg:text-7xl">
-              What changed in <mark>Sorty</mark>
-            </h1>
-            <p className="mt-6 max-w-2xl text-pretty text-lg leading-8 text-muted-foreground">
-              Follow Sorty&apos;s latest changes and browse the history of stable
-              releases for the Mac folder organizer.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="px-4 pb-24">
-        <div className="mx-auto max-w-5xl">
-          <div className="relative space-y-8 before:absolute before:left-4 before:top-5 before:h-[calc(100%-2.5rem)] before:w-px before:bg-gradient-to-b before:from-primary/70 before:via-border before:to-transparent md:before:left-6">
-            {RELEASES.map((release) => (
-              <Reveal
-                key={release.version}
-                immediate
-                animateOnEnter
-                className="relative pl-12 md:pl-16"
-              >
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-3 flex size-8 items-center justify-center rounded-full border border-primary/40 bg-background shadow-[0_0_30px_-8px_oklch(0.62_0.19_256_/_0.8)] md:size-12"
-                >
-                  <Sparkles className="size-4 text-primary md:size-5" />
-                </span>
-
-                <article
-                  id={versionAnchor(release.version)}
-                  className="release-feature-card scroll-mt-28 overflow-hidden rounded-3xl border border-border bg-card/40 shadow-2xl shadow-black/30 backdrop-blur-xl"
-                >
-                  <div className="grid gap-0 lg:grid-cols-[0.88fr_1.12fr]">
-                    <div className="flex flex-col justify-between border-b border-border p-6 sm:p-8 lg:border-b-0 lg:border-r">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary">
-                            {release.status}
-                          </span>
-                          <span className="text-sm text-muted-foreground">
-                            {release.date}
-                          </span>
-                        </div>
-                        <h2 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
-                          {release.version}
-                        </h2>
-                        <p className="mt-3 text-xl font-medium text-foreground/90">
-                          {release.title}
-                        </p>
-                        <p className="mt-4 text-sm leading-7 text-muted-foreground">
-                          {release.summary}
-                        </p>
-                      </div>
-
-                      <a
-                        href="https://github.com/sorty-organizer/Sorty/releases"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-8 inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-background/65 px-4 py-2 text-sm font-medium text-foreground/85 transition-colors hover:border-primary/40 hover:text-foreground"
-                        data-analytics-action="release_history_opened"
-                        data-analytics-component="cta"
-                        data-analytics-location="changelog"
-                        data-analytics-target="github_releases"
-                      >
-                        GitHub releases
-                        <ArrowUpRight className="size-4" />
-                      </a>
-                    </div>
-
-                    <div className="relative p-3 sm:p-4">
-                      {release.version === 'Sorty 1.2.1' ? (
-                        <div className="release-metrics-card flex h-full flex-col justify-center rounded-[1.35rem] border border-white/10 p-5 sm:p-7">
-                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                            Measured against 1.2.0
-                          </p>
-                          <div className="mt-6 grid gap-5 sm:grid-cols-2" role="group" aria-label="Sorty 1.2.1 performance comparison">
-                            {RELEASE_METRICS.map((metric) => {
-                              const ratio = Math.max(0, Math.min(100, metric.after / metric.before * 100))
-                              const tone = metric.color === 'emerald' ? 'emerald' : metric.color === 'violet' ? 'violet' : 'sky'
-                              const afterTone = tone === 'emerald' ? 'bg-emerald-400 text-emerald-800' : tone === 'violet' ? 'bg-violet-400 text-violet-800' : 'bg-sky-400 text-sky-800'
-                              const glow = tone === 'emerald' ? 'release-chart-fill-emerald' : tone === 'violet' ? 'release-chart-fill-violet' : 'release-chart-fill-sky'
-                              return (
-                                <div key={metric.name} className="rounded-xl border border-white/10 bg-background/30 p-4">
-                                  <div className="flex items-baseline justify-between gap-3">
-                                    <h3 className="text-sm font-medium">{metric.name}</h3>
-                                    <span className={`shrink-0 text-xs font-semibold ${afterTone.split(' ')[1]}`}>{metric.improvement}</span>
-                                  </div>
-                                  <div className="mt-3 space-y-2 text-xs">
-                                    {[
-                                      ['1.2.0', metric.before, 'bg-slate-400', 100],
-                                      ['1.2.1', metric.after, afterTone.split(' ')[0], ratio],
-                                    ].map(([version, value, color, width]) => (
-                                      <div key={String(version)} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-2">
-                                        <span className="text-muted-foreground">{version}</span>
-                                        <span className="h-2.5 rounded-full bg-white/10">
-                                          <span className={`block h-full rounded-full ${color} ${version === '1.2.1' && Number(width) > 0 ? `release-chart-fill ${glow}` : ''}`} style={{ width: `${width}%` }} />
-                                        </span>
-                                        <span className={`text-right tabular-nums ${version === '1.2.1' ? afterTone.split(' ')[1] : ''}`}>{Number(value).toLocaleString()} {metric.unit}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                          <a href="https://github.com/sorty-organizer/Sorty/blob/main/docs/performance.md" target="_blank" rel="noreferrer" className="mt-7 inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-background/65 px-4 py-2 text-sm font-medium text-foreground/85 transition-colors hover:border-primary/40 hover:text-foreground">See full benchmark notes<ArrowUpRight className="size-4" /></a>
-                        </div>
-                      ) : (
-                        <div className="flex h-full flex-col justify-center gap-5 rounded-[1.35rem] border border-white/10 bg-background/30 p-7">
-                          <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">In this update</p>
-                          <p className="text-xl font-medium">More ways to connect Sorty to an AI provider.</p>
-                          <p className="text-sm leading-7 text-muted-foreground">File operations and concurrent AI requests have additional safeguards. The new bug report form is available when you choose Sentry sharing.</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-px border-t border-border bg-border md:grid-cols-2 xl:grid-cols-4">
-                    {release.highlights.map((highlight) => (
-                      <div
-                        key={highlight.title}
-                        className="bg-card/70 p-6 sm:p-7"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-                            <highlight.icon className="size-5" />
-                          </span>
-                          <h3 className="text-base font-medium">
-                            {highlight.title}
-                          </h3>
-                        </div>
-                        <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                          {highlight.body}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              </Reveal>
-            ))}
-          </div>
-
-          <div className="mt-20 border-t border-border pt-14 sm:mt-24 sm:pt-16">
-            <Reveal>
-              <p className="text-sm font-medium text-primary">Release history</p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                Previous stable releases
-              </h2>
-            </Reveal>
-
-            <div className="mt-8 space-y-5">
-              {PREVIOUS_RELEASES.map((release, index) => (
-                <Reveal key={release.version} delay={Math.min(index * 45, 180)}>
-                  <article
-                    id={versionAnchor(release.version)}
-                    className="scroll-mt-28 rounded-3xl border border-border bg-card/40 p-6 shadow-lg shadow-black/10 backdrop-blur-xl sm:p-8"
-                  >
-                    <header className="flex flex-col gap-1 border-b border-border pb-5 sm:flex-row sm:items-baseline sm:justify-between">
-                      <h3 className="text-2xl font-semibold tracking-tight">
-                        {release.version}
-                      </h3>
-                      <time className="text-sm text-muted-foreground">
-                        {release.date}
-                      </time>
-                    </header>
-
-                    {release.sections.length > 0 ? (
-                      <div className="mt-6 grid gap-8 lg:grid-cols-2">
-                        {release.sections.map((section) => (
-                          <section key={section.title}>
-                            <h4 className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">
-                              {section.title}
-                            </h4>
-                            <ul className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">
-                              {section.items.map((item) => (
-                                <li key={item} className="flex gap-3">
-                                  <span
-                                    aria-hidden
-                                    className="mt-[0.65rem] size-1.5 shrink-0 rounded-full bg-primary/70"
-                                  />
-                                  <span>{item}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </section>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-5 text-sm text-muted-foreground">
-                        No detailed release notes were published for this maintenance update.
-                      </p>
-                    )}
-                  </article>
-                </Reveal>
+      <ReleaseLink />
+      <div className="mx-auto max-w-[832px] px-6 pt-12 pb-24 sm:px-8 sm:pt-20">
+        <header className="mb-12">
+          <h1 className="mb-3 text-[min(15vw,3.75rem)] leading-none font-bold sm:text-8xl">Changelog</h1>
+          <p className="changelog-update flex w-fit items-center gap-2 text-xl text-muted-foreground">
+            <ChangelogIcon />
+            <time dateTime={latest}>Updated {month.format(new Date(latest))}</time>
+          </p>
+        </header>
+        <div className="space-y-16">
+          {SERIES.map(({ version, summary }) => (
+            <section key={version}>
+              <h2 className="mb-6 text-4xl font-bold">{version}</h2>
+              <p className="mb-8 text-xl leading-7">{summary}</p>
+              {releases.filter(release => release.version.startsWith(version + '.')).map(release => (
+                <Release key={release.version} release={release} />
               ))}
-            </div>
-          </div>
+            </section>
+          ))}
         </div>
-      </section>
-
+        <a
+          href={`${GITHUB_URL}/releases`}
+          className="mt-10 inline-flex items-center gap-1 text-lg font-semibold hover:text-primary"
+          data-analytics-action="release_history_opened"
+          data-analytics-component="cta"
+          data-analytics-location="changelog"
+          data-analytics-target="github_releases"
+        >
+          GitHub releases <ArrowUpRight aria-hidden="true" className="size-5" />
+        </a>
+      </div>
       <SiteFooter />
     </main>
   )

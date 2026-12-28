@@ -378,56 +378,6 @@
   opacity: 0.92;
   transform: translateX(-50%) scale(1.22, 1.3);
 }
-.release-feature-card {
-  box-shadow:
-    0 1px 0 oklch(1 0 0 / 8%) inset,
-    0 28px 70px -38px oklch(0.62 0.19 256 / 42%),
-    0 24px 64px -46px oklch(0.68 0.16 155 / 35%);
-  transition: box-shadow 0.4s ease, border-color 0.4s ease;
-}
-.release-feature-card:hover {
-  border-color: oklch(0.68 0.16 250 / 42%);
-  box-shadow:
-    0 1px 0 oklch(1 0 0 / 12%) inset,
-    0 30px 76px -34px oklch(0.62 0.19 256 / 55%),
-    0 24px 68px -40px oklch(0.68 0.16 155 / 40%);
-}
-.release-metrics-card {
-  background:
-    radial-gradient(circle at 15% 10%, oklch(0.68 0.16 250 / 18%), transparent 48%),
-    radial-gradient(circle at 85% 90%, oklch(0.7 0.15 155 / 16%), transparent 50%),
-    oklch(1 0 0 / 3%);
-  box-shadow:
-    0 1px 0 oklch(1 0 0 / 10%) inset,
-    0 0 36px -20px oklch(0.64 0.18 245 / 75%);
-}
-.release-chart-fill {
-  animation: release-chart-grow 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
-}
-.release-chart-fill-sky {
-  box-shadow: 0 0 12px 2px oklch(0.72 0.16 235 / 45%);
-}
-.release-chart-fill-emerald {
-  box-shadow: 0 0 12px 2px oklch(0.76 0.16 155 / 50%);
-}
-.release-chart-fill-violet {
-  box-shadow: 0 0 12px 2px oklch(0.68 0.19 300 / 50%);
-}
-.release-chart-zero-track {
-  box-shadow: 0 0 10px 1px oklch(0.76 0.16 155 / 35%);
-}
-@keyframes release-chart-grow {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .release-feature-card {
-    transition: none;
-  }
-  .release-chart-fill {
-    animation: none;
-  }
-}
 @keyframes download-modal-backdrop-in {
   0% {
     opacity: 0;
@@ -762,11 +712,45 @@ html:has(dialog[open]) { overflow: hidden }
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
 }
 .masthead > a:hover img { transform: rotate(-9deg) scale(1.1) }
-.masthead nav a:not(.btn-download) svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
+.masthead nav a[data-page=faq] svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
 .masthead nav a[data-page=faq]:hover svg { transform: rotate(6deg) }
 .masthead nav a[data-page=faq]:hover svg path:last-child { transform: translateX(1px) rotate(-9deg) }
-.masthead nav a[data-page=changelog]:hover svg { transform: rotate(-5deg) }
-.masthead nav a[data-page=changelog]:hover svg path { transform: translateY(-1px) }
+@media (prefers-reduced-motion: no-preference) {
+  .changelog-icon g path { transition: transform .3s ease, opacity .3s ease }
+  .changelog-icon g path:last-child { transition: opacity .15s, stroke-dashoffset .5s ease }
+  :is([data-page=changelog], .changelog-update):is(:hover, :focus-visible, :active) .changelog-icon g {
+    & path:first-child { opacity: 0 }
+    & path:not(:last-child) { transform: translateY(-4px) }
+    & path:last-child { opacity: 1; stroke-dashoffset: 0; transition-delay: 75ms }
+  }
+  .changelog-page h1 { animation: arrive .55s .15s ease-out backwards }
+  .changelog-update { animation: arrive .55s .3s ease-out backwards }
+  .changelog-page details::details-content {
+    interpolate-size: allow-keywords;
+    height: 0;
+    overflow: clip;
+    transition: height .3s ease, content-visibility .3s allow-discrete;
+  }
+  .changelog-page details[open]::details-content { height: auto }
+}
+.changelog-page summary::-webkit-details-marker { display: none }
+@media (prefers-color-scheme: dark) {
+  .changelog-page {
+    color-scheme: dark;
+    --background: #1c1917;
+    --foreground: #fff1df;
+    --muted-foreground: #bbae9f;
+    --border: #fff1df1a;
+    --primary: #ffafbf;
+    --secondary: #302b28;
+    --ring: var(--primary);
+    background: var(--background);
+    color: var(--foreground);
+  }
+  .changelog-page .masthead .btn-download { background: #fff1df0d }
+  .changelog-page .masthead nav a:hover { background: #fff1df18 }
+  .changelog-page .footer-wordmark { background-image: linear-gradient(#fff1df19, transparent) }
+}
 .mac-download {
   --shift: calc(1.14em + 10px);
   position: relative;
