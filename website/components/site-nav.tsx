@@ -5,7 +5,6 @@ import { ChangelogIcon } from '@/components/changelog-icon'
 import { SortyLogo } from '@/components/sorty-logo'
 import { MacDownload } from '@/components/mac-download'
 import { sitePath } from '@/lib/site-paths'
-import { CURRENT_VERSION } from '@/lib/site-metadata'
 
 function QuestionsIcon() {
   return (
@@ -22,13 +21,9 @@ export function SiteNav() {
   return (
     <header className="masthead">
       <span className="masthead-blur" aria-hidden="true" />
-      <div className="site-brand">
-        <a href={sitePath('/')} data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
-          <SortyLogo />
-        </a>
-        <a className="version" href={sitePath('/changelog/#version-' + CURRENT_VERSION.replaceAll('.', '-'))}
-          aria-label={`What's new in Sorty ${CURRENT_VERSION}`}>v{CURRENT_VERSION}</a>
-      </div>
+      <a className="site-brand" href={sitePath('/')} data-analytics-action="navigation_opened" data-analytics-component="logo" data-analytics-location="navigation" data-analytics-target="home">
+        <SortyLogo />
+      </a>
       <nav aria-label="Main">
         {[
           { label: 'FAQs', href: '/faqs/', name: 'faq', Icon: QuestionsIcon },

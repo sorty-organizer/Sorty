@@ -10,13 +10,13 @@ export function SortyLogo({
   showWordmark?: boolean
 }) {
   return (
-    <span className={cn('flex items-center gap-2', className)}>
+    <span className={cn('flex items-center gap-2.5 sm:gap-3', className)}>
       <Image
         src={sitePath('/sorty-icon.webp')}
         alt=""
-        width={28}
-        height={28}
-        className="size-9 sm:size-11"
+        width={40}
+        height={40}
+        className="size-9 rounded-[11px] border-2 border-primary p-[2px] sm:size-10 sm:rounded-[12px]"
         preload
       />
       {showWordmark && (

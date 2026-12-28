@@ -175,17 +175,7 @@ dialog:focus, [popover]:focus { outline: none }
     .masthead::before, .masthead-blur, .masthead::after { display: none }
   }
 }
-.site-brand { display: flex; align-items: flex-start; gap: 8px }
-.site-brand a:first-child { border-radius: 10px }
-.version {
-  border: 1px solid var(--border);
-  padding: 1px 5px;
-  border-radius: 6px;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 650;
-}
-.version:is(:hover,:focus-visible) { background: var(--secondary); color: var(--foreground) }
+.site-brand { border-radius: 12px }
 .masthead nav { gap: clamp(20px, 3.4vw, 54px) }
 .masthead nav a, .soft-button, .btn-download {
   gap: 10px;
@@ -299,14 +289,13 @@ mark, .highlight-pill {
 @media (max-width: 540px) {
   .masthead nav > a svg { display: none }
   .masthead nav { gap: 15px }
-  .version { font-size: 9px; padding: 1px 3px }
   .actions > a { font-size: 13px; padding: 0 12px; gap: 6px; height: 46px }
   .soft-button span { margin-left: 0; font-size: 10px; padding: 3px 5px }
   .soft-button svg { width: 16px }
   .intro { margin: 49px auto 42px }
 }
 @media (max-width: 370px) {
-  .version, .soft-button span { display: none }
+  .soft-button span { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }
@@ -524,7 +513,7 @@ html:has(dialog[open]) { overflow: hidden }
   html { scroll-padding-top: 88px }
 }
 @supports (corner-shape: squircle) {
-  .masthead nav a, .soft-button, .btn-download, .version, .soft-button span {
+  .masthead nav a, .soft-button, .btn-download, .soft-button span {
     corner-shape: superellipse(1.4);
   }
 }
