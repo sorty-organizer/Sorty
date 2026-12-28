@@ -794,10 +794,46 @@ html { scroll-padding-top: 118px }
   font-size: 13px;
   line-height: 1.15;
   font-weight: 650;
-  transition: color .2s, transform .2s;
+  transition: color .25s;
 }
-.mentions a:hover { color: var(--foreground); transform: translateY(-2px) }
-.mentions svg { width: 26px; fill: currentColor }
+.mentions a:is(:hover, :focus-visible) { color: var(--foreground) }
+.mentions svg { width: 26px; fill: currentColor; transition: color .3s }
+.review-mac { overflow: visible }
+.review-screen { transform-origin: 12px 21px }
+.review-spark { opacity: 0; transform-origin: 22px 1px; fill: #ef8051 }
+.review-wink { opacity: 0 }
+.alternative-arrows { overflow: hidden }
+.mentions a:is(:hover, :focus-visible) .review-mac { color: #cc5539 }
+.mentions a:is(:hover, :focus-visible) .alternative-arrows { color: #287bb8 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mentions a:is(:hover, :focus-visible) .review-screen {
+    animation: mac-nod .68s ease-in-out;
+  }
+  .mentions a:is(:hover, :focus-visible) .review-eye { animation: close-eye .68s step-end }
+  .mentions a:is(:hover, :focus-visible) .review-wink { animation: wink .68s step-end }
+  .mentions a:is(:hover, :focus-visible) .review-spark { animation: twinkle .58s .12s ease-out }
+  .mentions a:is(:hover, :focus-visible) .alternative-arrows g {
+    animation: swap-arrows .5s cubic-bezier(.5,0,.18,1);
+  }
+  .mentions a:is(:hover, :focus-visible) .alternative-arrows .arrow-left {
+    animation-delay: .08s;
+    --travel: -100%;
+  }
+}
+@keyframes mac-nod {
+  25% { transform: translateY(-2px) rotate(-9deg) }
+  62% { transform: translateY(-1px) rotate(-5deg) }
+  82% { transform: rotate(3deg) }
+}
+@keyframes close-eye { 23% { opacity: 0 } 66% { opacity: 1 } }
+@keyframes wink { 23% { opacity: 1 } 66% { opacity: 0 } }
+@keyframes twinkle {
+  0% { opacity: 0; transform: scale(0) rotate(-45deg) }
+  38% { opacity: 1; transform: scale(1.16) }
+  100% { opacity: 0; transform: scale(.2) rotate(45deg) }
+}
+@keyframes swap-arrows { to { transform: translateX(var(--travel, 100%)) } }
 .mentions strong { display: block; font-size: 16px; margin-top: 3px; letter-spacing: -.04em }
 @media (prefers-reduced-motion: no-preference) {
   .masthead > a, .masthead nav > a, .headline, .intro .actions > * {
