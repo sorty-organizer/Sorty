@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import './globals.css'
 import './navigation.css'
 import { trackWebInteraction } from '@/lib/analytics'
+import { loadWebsiteReliability } from '@/lib/reliability-loader'
 
 export default function GlobalError({
   error,
@@ -13,7 +14,7 @@ export default function GlobalError({
   reset: () => void
 }) {
   useEffect(() => {
-    void import('@/lib/reliability').then(({ captureWebsiteException }) =>
+    void loadWebsiteReliability().then(({ captureWebsiteException }) =>
       captureWebsiteException(error, {
         surface: 'global_error_boundary',
         handled: true,

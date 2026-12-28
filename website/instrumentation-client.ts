@@ -2,6 +2,7 @@ import {
   initializeWebsiteAnalytics,
   isWebsiteAnalyticsEnabled,
 } from './lib/analytics'
+import { loadWebsiteReliability } from './lib/reliability-loader'
 
 const initializeAnalyticsAfterInteraction = () => initializeWebsiteAnalytics()
 
@@ -14,15 +15,12 @@ window.addEventListener('keydown', initializeAnalyticsAfterInteraction, {
 })
 window.setTimeout(initializeWebsiteAnalytics, 10_000)
 
-let reliabilityModule: Promise<typeof import('./lib/reliability')> | undefined
-
-const loadWebsiteReliability = () => {
+const initializeReliability = () => {
   if (!isWebsiteAnalyticsEnabled()) {
     return
   }
 
-  reliabilityModule ??= import('./lib/reliability')
-  void reliabilityModule.then(({ initializeWebsiteReliability }) =>
+  void loadWebsiteReliability().then(({ initializeWebsiteReliability }) =>
     initializeWebsiteReliability(),
   )
 }
@@ -36,9 +34,9 @@ const initializeReliabilityAfterInteraction = () => {
   }
 
   if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(loadWebsiteReliability, { timeout: 2_000 })
+    window.requestIdleCallback(initializeReliability, { timeout: 2_000 })
   } else {
-    window.setTimeout(loadWebsiteReliability, 1_000)
+    window.setTimeout(initializeReliability, 1_000)
   }
 }
 
