@@ -27,13 +27,3 @@ window.addEventListener('pointerdown', initializeReliabilityAfterInteraction, {
 window.addEventListener('keydown', initializeReliabilityAfterInteraction, {
   once: true,
 })
-
-type RouterTransitionStart = (typeof import('./lib/reliability'))['onRouterTransitionStart']
-
-export function onRouterTransitionStart(
-  ...args: Parameters<RouterTransitionStart>
-): void {
-  void reliabilityModule?.then(({ onRouterTransitionStart }) =>
-    onRouterTransitionStart(...args),
-  )
-}

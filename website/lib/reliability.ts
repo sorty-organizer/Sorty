@@ -315,5 +315,3 @@ export function captureWebsiteException(
     Sentry.captureException(classified.error)
   })
 }
-
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart
