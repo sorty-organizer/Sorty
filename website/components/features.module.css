@@ -44,28 +44,28 @@
   .loop[data-visible="true"] { animation: draw-loop .8s ease-in both }
   @keyframes draw-loop { from { stroke-dashoffset: 500 } to { stroke-dashoffset: 0 } }
 
-  .feature {
+  :is(.feature, .emblem) {
     --ease: cubic-bezier(.4,0,.2,1);
     --spring: cubic-bezier(.34,1.2,.64,1);
   }
-  .feature :is(.sheet,.cover,.pupil,.back,.front,.minute,.hour,.bell,.clapper,.dot,.slider,.bolt) {
+  :is(.feature, .emblem) :is(.sheet,.cover,.pupil,.back,.front,.minute,.hour,.bell,.clapper,.dot,.slider,.bolt) {
     transform-origin: 32px 32px;
     transition: transform .3s var(--ease);
   }
-  .feature :is(.sheet,.cover,.back,.front) {
+  :is(.feature, .emblem) :is(.sheet,.cover,.back,.front) {
     transition: transform .5s var(--spring);
     transform-origin: 32px 50px;
   }
-  .feature .cover { transform-origin: 32px 55px }
-  .feature .minute { transition-duration: 350ms }
-  .feature .hour { transition-duration: 300ms; transition-delay: 25ms }
-  .feature .bell { transform-origin: 32px 8px }
-  .feature .clapper { transform-origin: 32px 48px; transition-delay: 65ms }
-  .feature .dot { transition-delay: 25ms; transition-duration: 350ms }
-  .feature .slider:last-child { transition-delay: 45ms }
-  .feature .keyhole { transition: opacity .14s .16s }
-  .feature .check { transition: stroke-dashoffset .18s ease-in }
-  .feature .echo {
+  :is(.feature, .emblem) .cover { transform-origin: 32px 55px }
+  :is(.feature, .emblem) .minute { transition-duration: 350ms }
+  :is(.feature, .emblem) .hour { transition-duration: 300ms; transition-delay: 25ms }
+  :is(.feature, .emblem) .bell { transform-origin: 32px 8px }
+  :is(.feature, .emblem) .clapper { transform-origin: 32px 48px; transition-delay: 65ms }
+  :is(.feature, .emblem) .dot { transition-delay: 25ms; transition-duration: 350ms }
+  :is(.feature, .emblem) .slider:last-child { transition-delay: 45ms }
+  :is(.feature, .emblem) .keyhole { transition: opacity .14s .16s }
+  :is(.feature, .emblem) .check { transition: stroke-dashoffset .18s ease-in }
+  :is(.feature, .emblem) .echo {
     transform-origin: 32px 26px;
     transform: scale(.25);
     opacity: 0;
@@ -73,7 +73,7 @@
     transition: transform .3s var(--ease), opacity .3s var(--ease), filter .3s var(--ease);
   }
 
-  .feature:is(:hover,:focus-visible,:active) {
+  :is(.feature, .emblem):is(:hover,:focus-visible,:active) {
     .sheet { transform: translateY(-7px) rotate(-3deg) }
     .cover { transform: scale(1.025,.87) }
     .pupil { transform: translate(6px,-1px) }
@@ -105,6 +105,14 @@
 }
 .content > img { width: 100%; margin-top: 26px; border-radius: 16px }
 .emblem { width: 54px; margin-bottom: 20px; overflow: visible }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] .emblem { animation: lift .5s var(--nav-spring) .05s backwards }
+  .dialog[open] .content > :is(h2,section,p,img) { animation: rise .4s var(--page-ease) .08s backwards }
+  .dialog[open] .content > p { animation-delay: .14s }
+  .dialog[open] .content > img { animation-delay: .2s }
+  @keyframes lift { from { opacity: 0; rotate: -12deg; scale: .7 } }
+  @keyframes rise { from { opacity: 0; translate: 0 12px } }
+}
 @media (max-width: 700px) {
   .grid { grid-template-columns: repeat(2, 1fr); row-gap: 36px }
   .feature { font-size: clamp(18px, 5.5vw, 24px) }

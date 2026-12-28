@@ -406,6 +406,9 @@
   .stages > span { transition: translate .42s var(--nav-spring) }
   .stages button { transition: color .22s }
   .caption p { animation: describe .35s var(--page-ease) backwards }
+  .plan > div { animation: describe .35s var(--page-ease) .06s backwards }
+  .plan > div + div { animation-delay: .12s }
+  .plan > div + div + div { animation-delay: .18s }
   @keyframes describe { from { opacity: 0; translate: 0 7px } }
 }
 @media (max-width: 480px) {

@@ -2,20 +2,22 @@
   /* Keep the native top layer until the closing motion finishes. */
   :is(dialog, .footer-links), :is(dialog, .footer-links)::backdrop {
     opacity: 0;
-    transition: opacity .16s ease, translate .16s ease, display .16s, overlay .16s;
+    transition: opacity .2s var(--page-ease), translate .2s var(--page-ease), scale .2s var(--page-ease);
+    transition-property: opacity, translate, scale, display, overlay;
     transition-behavior: allow-discrete;
   }
-  :is(dialog, .footer-links) { translate: 0 5px }
+  :is(dialog, .footer-links) { translate: 0 12px; scale: .96 }
   :is(dialog[open], .footer-links:popover-open),
   :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 1 }
   :is(dialog[open], .footer-links:popover-open) {
     translate: none;
-    transition: opacity .18s ease, translate .22s ease-out;
+    scale: none;
+    transition: opacity .25s var(--page-ease), translate .4s var(--nav-spring), scale .4s var(--nav-spring);
   }
   @starting-style {
     :is(dialog[open], .footer-links:popover-open),
     :is(dialog[open], .footer-links:popover-open)::backdrop { opacity: 0 }
-    :is(dialog[open], .footer-links:popover-open) { translate: 0 8px }
+    :is(dialog[open], .footer-links:popover-open) { translate: 0 20px; scale: .94 }
   }
 }
 
@@ -149,6 +151,15 @@ dialog ::selection { background: var(--accent); color: #272120 }
   .install-folder svg { width: 32px; left: 20px; top: 27px }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .panel-close svg { transition: rotate .35s var(--nav-spring) }
+  .panel-close:is(:hover,:focus-visible) svg { rotate: 90deg }
+  [open] .install-arrow path:first-child { stroke-dasharray: 1; animation: trace .38s .2s var(--page-ease) backwards }
+  [open] .install-arrow path + path { transform-origin: 82px 24px; animation: ink .25s .45s var(--nav-spring) backwards }
+  [open] .install > :is(h2,p,.panel-action,.install-help) { animation: panel-rise .4s .1s var(--page-ease) backwards }
+  [open] .install > p { animation-delay: .15s }
+  [open] .install .panel-action { animation-delay: .2s }
+  [open] .install .install-help { animation-delay: .25s }
+  .download-done:is(:hover,:focus-visible) path { stroke-dasharray: 24; animation: tick .4s var(--page-ease) }
   .install-help svg { transition: rotate var(--help-transition) }
   .install-details { transition: grid-template-rows var(--help-transition), opacity .22s ease .05s }
   .install-details[inert] { transition-delay: 0s }
@@ -162,8 +173,11 @@ dialog ::selection { background: var(--accent); color: #272120 }
   .download-code [data-state=idle] { translate: 0 -4px }
   .download-code [data-feedback=copied] .lucide-check path { animation: confirm-copy .23s .09s ease-out backwards }
   @keyframes confirm-copy { from { stroke-dasharray: 24; stroke-dashoffset: 24 } to { stroke-dasharray: 24; stroke-dashoffset: 0 } }
-  .prompt-list button[data-copied=true] span { animation: fade-in .16s ease }
 }
+@keyframes trace { from { stroke-dashoffset: 1 } }
+@keyframes tick { from { stroke-dashoffset: 24 } }
+@keyframes ink { from { opacity: 0; transform: scale(.3) } }
+@keyframes panel-rise { from { opacity: 0; translate: 0 10px } }
 
 .footer-links, .privacy-notice > section { padding: clamp(22px, 5vw, 38px) }
 .footer-links h2 { margin-right: 32px }
@@ -200,6 +214,16 @@ dialog ::selection { background: var(--accent); color: #272120 }
 .prompt-list span { display: flex; gap: 6px; align-items: center; margin-left: auto; color: var(--muted-foreground); font-size: 14px }
 .prompt-list button[data-copied=true] span { color: var(--primary) }
 .prompt-list button:is(:hover,:focus-visible) span { color: var(--foreground) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .link-columns > div, .privacy-notice[open] section > :not(button), .prompt-list button { animation: panel-rise .42s var(--page-ease) .08s backwards }
+  .link-columns > div:nth-child(2), .prompt-list button:nth-child(2) { animation-delay: .13s }
+  .link-columns > div:nth-child(3), .prompt-list button:nth-child(3), .privacy-notice[open] .privacy-actions { animation-delay: .18s }
+  .link-columns > div:nth-child(4) { animation-delay: .23s }
+  .prompt-list button[data-copied=true] span { animation: panel-rise .25s var(--nav-spring) }
+  .footer-item svg { translate: -4px; transition: translate .3s var(--nav-spring), opacity .2s }
+  .footer-item:is(:hover,:focus-visible) svg { translate: 0 }
+}
 
 /* Give the expanded instructions room on short displays. */
 @media (max-height: 740px) {
@@ -267,7 +291,13 @@ dialog ::selection { background: var(--accent); color: #272120 }
 }
 .gallery-thumbnail:is(:hover,:focus-visible) svg { opacity: 1 }
 @media (prefers-reduced-motion: no-preference) {
-  .gallery-thumbnail svg { transition: opacity .18s }
+  .gallery-thumbnail img, .gallery-thumbnail svg, .gallery-controls :is(button,a) {
+    transition: scale .4s var(--nav-spring), opacity .22s, translate .36s var(--nav-spring);
+  }
+  .gallery-thumbnail:is(:hover,:focus-visible) img { scale: 1.035 }
+  .gallery-thumbnail:active img, .gallery-controls :is(button,a):active { scale: .94 }
+  .gallery-controls button:first-child:is(:hover,:focus-visible) { translate: -2px }
+  .gallery-controls button:nth-of-type(2):is(:hover,:focus-visible) { translate: 2px }
   .gallery-controls button:is(:hover,:focus-visible) { color: var(--primary) }
   .gallery-full[data-direction="1"] { --slide-start: 24px }
   .gallery-full[data-direction="-1"] { --slide-start: -24px }
