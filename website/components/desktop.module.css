@@ -7,10 +7,17 @@
   aspect-ratio: 1.84;
   overflow: hidden;
   border-radius: clamp(24px, 3.45vw, 48px);
-  background: #947da7 center / cover;
+  background: #766454;
   font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   user-select: none;
   box-shadow: inset 0 0 0 1px #23132712;
+}
+.wallpaper { position: absolute; inset: 0; z-index: -1; pointer-events: none }
+.wallpaper img { object-fit: cover }
+.wallpaper::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 6cqw 5cqw -3cqw #170e0899 }
+@media (prefers-color-scheme: dark) {
+  .desktop { background: #191a2d }
+  .wallpaper::after { display: none }
 }
 .menu, .toolbar, .lights, .window, .dock, .window button, .search {
   display: flex;
@@ -300,6 +307,7 @@
 }
 @media (max-width: 600px) {
   .desktop { aspect-ratio: .78 }
+  .wallpaper::after { box-shadow: inset 0 10cqw 7cqw -4cqw #170e0899 }
   .menu { height: 7cqw; font-size: 2.72cqw; padding: 0 4cqw; gap: 0 }
   .menu > div:nth-of-type(n+3), .window aside, .window .sidebarToggle { display: none }
   .window { inset: 13cqw 4cqw 23cqw; border-radius: 3cqw; font-size: 2.75cqw }

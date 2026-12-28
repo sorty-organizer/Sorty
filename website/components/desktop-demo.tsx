@@ -186,7 +186,6 @@ export function DesktopDemo() {
   return (
     <div id="how-it-works" className={styles.demo}>
       <div className={styles.desktop} role="group" aria-label="Interactive Mac desktop with sample files"
-        style={{ backgroundImage: `url(${sitePath('/sierra.webp')})` }}
         onKeyDown={event => {
           if (event.key !== 'Escape') return
           if (menu) setMenu(undefined)
@@ -195,6 +194,10 @@ export function DesktopDemo() {
           else if (expanded) setExpanded(false)
           else navigate('Downloads')
         }}>
+        <picture className={styles.wallpaper}>
+          <source media="(prefers-color-scheme: dark)" srcSet={sitePath('/desktop/golden-gate-dark.webp')} />
+          <Image src={sitePath('/desktop/golden-gate.webp')} alt="" fill loading="eager" />
+        </picture>
         <div className={styles.menu} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setMenu(undefined)
         }}>

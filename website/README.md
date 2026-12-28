@@ -24,6 +24,11 @@ has neither `firstPhasePreProcess` nor `optimizationLevel`, the affected code
 described in [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
 Retain its callable API rather than forcing the incompatible v11 export onto ESLint.
 
+## Demo wallpapers
+
+The desktop uses web-sized versions of Apple’s macOS 27 Golden Gate
+[light and dark wallpapers from 512 Pixels](https://512pixels.net/2026/06/wwdc26-macos-27-golden-gate-wallpaper/).
+
 ## Local Preview
 
 ```bash
