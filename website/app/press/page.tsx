@@ -110,6 +110,17 @@ const artwork = [
   { name: 'Mascot', preview: '/SortyMascot.png', files: ['SortyMascot.png'] },
 ]
 
+function PressArrow() {
+  return (
+    <svg aria-hidden="true" className="press-arrow size-3.5 overflow-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <g>
+        <path d="M5 19 19 5M5 5h14v14" />
+        <path d="M5 19 19 5M5 5h14v14" transform="translate(-21 21)" />
+      </g>
+    </svg>
+  )
+}
+
 export default function PressPage() {
   return (
     <GuidePage title="Press kit" lead="Icons, screenshots, and facts for stories about Sorty.">
@@ -251,7 +262,7 @@ export default function PressPage() {
             >
               <MessageCircle className="size-4" />
               Contact the developer
-              <ArrowUpRight className="size-3.5" />
+              <PressArrow />
             </a>
             <a
               href={GITHUB_URL}
@@ -261,7 +272,7 @@ export default function PressPage() {
             >
               <GithubIcon className="size-4" />
               View source
-              <ArrowUpRight className="size-3.5" />
+              <PressArrow />
             </a>
           </div>
           <p className="mt-6 text-base text-muted-foreground">

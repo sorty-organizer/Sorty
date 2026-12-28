@@ -951,17 +951,13 @@ html:has(dialog[open]) { overflow: hidden }
   .guide-page:has(:target) .guide-body { animation: none }
 }
 
-/* Use the same transform on both links so a quick pointer exit reverses smoothly. */
+/* Move both arrows together so reversing midway keeps their spacing intact. */
 @media (prefers-reduced-motion: no-preference) {
   .press-actions a {
-    --press-ease: cubic-bezier(.22, .68, .28, 1);
-    transition: background-color .32s var(--press-ease), transform .2s var(--press-ease);
+    transition: background-color .36s ease-in-out, transform .2s ease-out;
   }
-  .press-actions a > svg { transition: transform .36s var(--press-ease) }
-  .press-actions a:is(:hover, :focus-visible) > svg:first-child {
-    transform: rotate(-6deg) scale(1.08);
-  }
-  .press-actions a:is(:hover, :focus-visible) > svg:last-child {
-    transform: translate(3px, -3px);
+  .press-arrow g { transition: transform .44s cubic-bezier(.42, 0, .24, 1) }
+  .press-actions a:is(:hover, :focus-visible) .press-arrow g {
+    transform: translate(21px, -21px);
   }
 }
