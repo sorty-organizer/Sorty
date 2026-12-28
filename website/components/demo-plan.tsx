@@ -11,13 +11,13 @@ export const samples = [
   { name: 'IMG_0842.jpg', suggested: 'Sierra Ridge.jpg', group: 'Images', image: 'sierra.webp', thumb: 'sierra-thumb.webp', position: 'left' },
   { name: 'Invoice.pdf', suggested: 'Design Invoice 0842.pdf', group: 'Finance', text: 'Invoice 0842\n\nDesign services     $950\nPhotography        $450\n\nTotal due          $1,400' },
   { name: 'Trip notes.txt', suggested: 'Sierra Packing List.txt', group: 'Documents', text: 'Sierra trip\n\nPack the tripod and extra batteries. Meet at the trailhead before sunrise.' },
-  { name: 'Screen Shot.png', suggested: 'Sorty Window.png', group: 'Images', image: 'sorty-app-768.webp' },
+  { name: 'Screen Shot.png', suggested: 'Sorty Window.png', group: 'Images', image: 'sorty-app-768.webp', thumb: 'sorty-app-thumb.webp' },
   { name: 'Budget.xlsx', suggested: 'Sierra Trip Budget.xlsx', group: 'Finance', text: 'Trip budget\n\nTrain tickets    $145\nHotel            $320\nMeals            $120' },
   { name: 'Brief.pdf', suggested: 'Photography Brief.pdf', group: 'Documents', text: 'Project brief\n\nA collection of photographs of the Sierra Nevada at first light. Deliver six landscape images for print.' },
   { name: 'Sunrise.jpg', suggested: 'Sierra Sunrise.jpg', group: 'Images', image: 'sierra.webp', thumb: 'sierra-thumb.webp', position: 'right' },
   { name: 'Expenses.xlsx', suggested: 'Print Expenses.xlsx', group: 'Finance', text: 'Expenses\n\nFilm       $44\nPrints     $65\nFrames     $90' },
   { name: 'Ideas.txt', suggested: 'Exhibition Ideas.txt', group: 'Documents', text: 'Exhibition ideas\n\nFirst light\nAbove the clouds\nMountain shadows' },
-  { name: 'Wallpaper.jpg', suggested: 'Mountain Wallpaper.jpg', group: 'Images', image: 'hero-local-background.webp' },
+  { name: 'Wallpaper.jpg', suggested: 'Mountain Wallpaper.jpg', group: 'Images', image: 'hero-local-background.webp', thumb: 'hero-local-background-thumb.webp' },
 ]
 export type Sample = typeof samples[number]
 const folders = [...new Set(samples.map(file => file.group))]
@@ -108,7 +108,7 @@ export function DemoPlan({
   function renderFile(file: Sample) {
     return (
       <button className={styles.change} key={file.name} onClick={() => onPreview(file)}>
-        {file.image ? <Image src={sitePath('/' + (file.thumb ?? file.image))} width={28} height={20} alt="" /> :
+        {file.image ? <Image src={sitePath('/' + file.thumb)} width={28} height={20} alt="" /> :
           <small data-type={file.name.split('.')[1]}>{file.name.split('.')[1]}</small>}
         <span>{file.name}</span>
         {mode !== 'Organize Only' && <><ArrowRight /><b>{file.suggested}</b></>}
