@@ -2,7 +2,10 @@
  <defs>
   <linearGradient id="back" x2="0" y2="1"><stop stop-color="#41bafb"/><stop offset=".28" stop-color="#0085d4"/></linearGradient>
   <linearGradient id="cover" x2="0" y2="1"><stop stop-color="#afe6ff"/><stop offset=".045" stop-color="#8bd9ff"/><stop offset=".85" stop-color="#51b8fa"/><stop offset=".985" stop-color="#45a9f2"/><stop offset="1" stop-color="#238ad5"/></linearGradient>
-  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".96" numOctaves="3" stitchTiles="stitch"/></filter>
+  <filter id="grain">
+   <feTurbulence type="fractalNoise" baseFrequency=".96" numOctaves="3" stitchTiles="stitch"/>
+   <feComposite in2="SourceAlpha" operator="in"/>
+  </filter>
  </defs>
  <path d="M4 24q0-9 9-9h29c7 0 11 10 18 10h55q9 0 9 9v65H4Z" fill="url(#back)" stroke="#209fe6"/>
  <rect x="9" y="33" width="110" height="69" rx="5" fill="#cdf0ff"/>
