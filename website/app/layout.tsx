@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
 import { sitePath } from '@/lib/site-paths'
 import {
   GITHUB_URL,
@@ -14,12 +13,6 @@ import { RevealObserver } from '@/components/reveal-observer'
 import { AnalyticsProvider } from '@/components/analytics-provider'
 import { WebMCPTools } from '@/components/webmcp-tools'
 import './globals.css'
-
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-})
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -110,7 +103,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`light ${geistSans.variable} ${geistMono.variable} bg-background`}
+      className="light bg-background"
     >
       <body className="font-sans antialiased">
         <AnalyticsProvider>

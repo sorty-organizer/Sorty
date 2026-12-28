@@ -2,10 +2,27 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { MessageSquareText, NotebookText } from 'lucide-react'
 import { SortyLogo } from '@/components/sorty-logo'
 import { MacDownload } from '@/components/mac-download'
 import { CURRENT_VERSION } from '@/lib/site-metadata'
+
+function QuestionsIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M6 2.5h12a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h-8l-4.1 2.6c-.7.4-1.4 0-1.4-.8v-2.1A5 5 0 0 1 1 15.5v-8a5 5 0 0 1 5-5Z" />
+      <path d="M6.5 9h11M6.5 13.5h7" stroke="var(--background)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChangelogIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <rect x="3" y="1" width="18" height="22" rx="4" />
+      <path d="M7 7h10M7 12h10M7 17h6" stroke="var(--background)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
 
 export function SiteNav() {
   const [pinned, setPinned] = useState(false)
@@ -24,11 +41,11 @@ export function SiteNav() {
       </Link>
       <nav aria-label="Main">
         {[
-          { label: 'FAQs', href: '/#faq', Icon: MessageSquareText },
-          { label: 'Changelog', href: '/changelog/', Icon: NotebookText },
+          { label: 'FAQs', href: '/#faq', Icon: QuestionsIcon },
+          { label: 'Changelog', href: '/changelog/', Icon: ChangelogIcon },
         ].map(({ label, href, Icon }) => (
           <Link key={href} href={href} data-analytics-action="navigation_opened" data-analytics-component="text_link" data-analytics-location="navigation" data-analytics-target={label}>
-            <Icon size={20} strokeWidth={2.5} />{label}
+            <Icon />{label}
           </Link>
         ))}
         <MacDownload location="navigation" />

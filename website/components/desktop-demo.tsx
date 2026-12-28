@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   BatteryFull, ChevronLeft, ChevronRight, CircleArrowDown, Clock, File, ImageIcon,
-  LayoutGrid, List, Monitor, MousePointer2, Search, Trash2, Wifi, X,
+  LayoutGrid, List, Monitor, MousePointer2, Search, Wifi, X,
 } from 'lucide-react'
 import { AppleMark } from './mac-download'
 import { CURRENT_VERSION } from '@/lib/site-metadata'
@@ -13,16 +13,16 @@ import { sitePath } from '@/lib/site-paths'
 import styles from './desktop.module.css'
 
 const samples = [
-  { name: 'IMG_0842.jpg', group: 'Photos', image: 'sierra.webp', position: 'left' },
+  { name: 'IMG_0842.jpg', group: 'Images', image: 'sierra.webp', position: 'left' },
   { name: 'Invoice.pdf', group: 'Finance', text: 'Invoice 0842\n\nDesign services     $950\nPhotography        $450\n\nTotal due          $1,400' },
   { name: 'Trip notes.txt', group: 'Documents', text: 'Sierra trip\n\nPack the tripod and extra batteries. Meet at the trailhead before sunrise.' },
-  { name: 'Screen Shot.png', group: 'Photos', image: 'sorty-app-768.webp' },
+  { name: 'Screen Shot.png', group: 'Images', image: 'sorty-app-768.webp' },
   { name: 'Budget.xlsx', group: 'Finance', text: 'Trip budget\n\nTrain tickets    $145\nHotel            $320\nMeals            $120' },
   { name: 'Brief.pdf', group: 'Documents', text: 'Project brief\n\nA collection of photographs of the Sierra Nevada at first light. Deliver six landscape images for print.' },
-  { name: 'Sunrise.jpg', group: 'Photos', image: 'sierra.webp', position: 'right' },
+  { name: 'Sunrise.jpg', group: 'Images', image: 'sierra.webp', position: 'right' },
   { name: 'Expenses.xlsx', group: 'Finance', text: 'Expenses\n\nFilm       $44\nPrints     $65\nFrames     $90' },
   { name: 'Ideas.txt', group: 'Documents', text: 'Exhibition ideas\n\nFirst light\nAbove the clouds\nMountain shadows' },
-  { name: 'Wallpaper.jpg', group: 'Photos', image: 'hero-local-background.webp' },
+  { name: 'Wallpaper.jpg', group: 'Images', image: 'hero-local-background.webp' },
 ]
 type Sample = typeof samples[number]
 const folders = [...new Set(samples.map(file => file.group))]
@@ -45,19 +45,6 @@ function Thumbnail({ file }: { file: Sample }) {
   return <span className={styles.paper} data-ext={file.name.split('.')[1]} />
 }
 
-function CalendarView({ date }: { date: Date }) {
-  const year = date.getFullYear()
-  const month = date.getMonth()
-  return <div className={styles.month}>
-    <b>{date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b>
-    {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day => <strong key={day}>{day}</strong>)}
-    {Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, index) => (
-      <span key={index} style={index ? undefined : { gridColumnStart: new Date(year, month, 1).getDay() + 1 }}
-        data-today={date.getDate() === index + 1}>{index + 1}</span>
-    ))}
-  </div>
-}
-
 export function DesktopDemo() {
   const [date, setDate] = useState<Date | null>(null)
   const [menu, setMenu] = useState<string>()
@@ -69,7 +56,6 @@ export function DesktopDemo() {
   const [place, setPlace] = useState('Downloads')
   const [preview, setPreview] = useState<Sample>()
   const [query, setQuery] = useState<string>()
-  const [note, setNote] = useState('Try Sorty\n\nOpen Downloads, click Sorty in the Dock and review the suggested folders. You can undo the changes at any time.')
   const [position, setPosition] = useState({ x: 0, y: 0 })
   const drag = useRef<{ x: number; y: number } | null>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -86,8 +72,7 @@ export function DesktopDemo() {
     setHidden(false)
     setPreview(undefined)
     setQuery(undefined)
-    if (target === 'Downloads') setPlace('Downloads')
-    setApp(target === 'Downloads' ? 'Finder' : target)
+    setApp(target)
   }
 
   function navigate(destination: string) {
@@ -116,8 +101,7 @@ export function DesktopDemo() {
   const showFolders = inFinder && place === 'Downloads' && sorted && !query
   const files = samples.filter(file => {
     if (query && !file.name.toLowerCase().includes(query.toLowerCase())) return false
-    if (app === 'Trash') return false
-    if (app === 'Photos' || place === 'Pictures') return !!file.image
+    if (place === 'Pictures') return !!file.image
     if (place === 'Desktop') return file.name === 'Screen Shot.png'
     return !isFolder || file.group === place
   })
@@ -127,7 +111,7 @@ export function DesktopDemo() {
     setList(asList)
   }
 
-  const appLabel = hidden || app === 'Trash' ? 'Finder' : app
+  const appLabel = hidden ? 'Finder' : app
   const menus = [
     { title: 'Apple', commands: [
       { label: 'About Sorty ' + CURRENT_VERSION, run: () => document.getElementById('features')?.scrollIntoView() },
@@ -152,7 +136,6 @@ export function DesktopDemo() {
     ] },
     { title: 'Help', commands: [
       { label: 'Sorty Help', run: () => document.getElementById('faq')?.scrollIntoView() },
-      { label: 'Demo instructions', run: () => open('Notes') },
     ] },
   ]
   const count = showFolders ? folders.length : files.length
@@ -192,10 +175,6 @@ export function DesktopDemo() {
           <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="6" rx="3"/><rect x="1" y="9" width="14" height="6" rx="3"/><g fill="#b6a3c4"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/></g></svg>
           {date?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replaceAll(',', '')}
         </div>
-        <div className={styles.shortcuts}>
-          <button onClick={() => navigate('Downloads')}><Image src={folderIcon} loading="eager" alt="" width={80} height={80} />Downloads</button>
-          <button onClick={() => { open('Finder'); setPreview(samples[3]) }}><Thumbnail file={samples[3]} />Screen Shot.png</button>
-        </div>
         <div ref={frame} className={styles.window} data-expanded={expanded} data-hidden={hidden}
           inert={hidden} style={{ translate: expanded ? '0' : `${position.x}px ${position.y}px` }}>
           <div className={styles.lights}>
@@ -208,10 +187,8 @@ export function DesktopDemo() {
             {sidebar.map(({ label, Icon }) => (
               <button key={label} data-current={place === label} onClick={() => navigate(label)}><Icon />{label}</button>
             ))}
-            <small>Tags</small>
-            {folders.map(name => <button key={name} data-current={place === name && name !== 'Documents'} onClick={() => navigate(name)}><i />{name}</button>)}
           </aside>}
-          <div className={styles.body}>
+          <div key={app} className={styles.body}>
             <div className={styles.toolbar} onPointerDown={startDrag} onPointerMove={move}
               onLostPointerCapture={() => { drag.current = null }}
               onDoubleClick={e => { if (!(e.target as Element).closest('button,input')) setExpanded(!expanded) }}>
@@ -247,8 +224,7 @@ export function DesktopDemo() {
                 ))}
                 <button onClick={() => { setSorted(!sorted); navigate('Downloads') }}>{sorted ? 'Undo changes' : 'Apply changes'}</button>
               </div>
-            ) : app === 'Calendar' && date ? <CalendarView date={date} /> :
-              app === 'Notes' ? <textarea className={styles.memo} aria-label="Demo note" value={note} onChange={e => setNote(e.target.value)} /> :
+            ) : (
               <>
                 <div className={styles.files} key={app + place + sorted} data-list={list && inFinder} data-folders={showFolders}>
                   {showFolders ? folders.map(name => (
@@ -259,16 +235,16 @@ export function DesktopDemo() {
                   )) : files.map(file => (
                     <button key={file.name} onClick={() => setPreview(file)}><Thumbnail file={file} />{file.name}</button>
                   ))}
-                  {!count && <p>{app === 'Trash' ? <><Trash2 />Trash is empty</> : 'No matching files'}</p>}
+                  {!count && <p>No matching files</p>}
                 </div>
                 <div className={styles.status} role="status">{count} {count === 1 ? 'item' : 'items'}</div>
-              </>}
+              </>)}
           </div>
         </div>
-        <DemoDock active={hidden ? undefined : app} date={date} onOpen={open} />
+        <DemoDock active={hidden ? undefined : app} onOpen={open} />
       </div>
       <button className={styles.hint} onClick={() => open('Sorty')}>
-        <MousePointer2 size={16} fill="currentColor" />{sorted ? 'Try undoing the sort' : 'Click Sorty in the Dock to organize Downloads'} <ChevronRight size={15} />
+        <MousePointer2 size={16} fill="currentColor" />{sorted ? 'Undo with Sorty' : 'Try Sorty in the Dock'} <ChevronRight size={15} />
       </button>
     </div>
   )

@@ -6,8 +6,8 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-geist-sans), 'Geist Fallback';
-  --font-mono: var(--font-geist-mono), 'Geist Mono Fallback';
+  --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -558,10 +558,9 @@ button, summary { cursor: pointer }
   gap: 10px;
   font-weight: 700;
   font-size: 17px;
-  letter-spacing: -.025em;
-  transition: background .2s, transform .2s, box-shadow .2s, color .2s;
+  letter-spacing: normal;
+  transition: background .3s ease-out, transform .2s, box-shadow .2s, color .2s;
 }
-.masthead nav a:not(.btn-download):hover { color: var(--primary) }
 .btn-download, .soft-button {
   width: fit-content;
   justify-content: center;
@@ -587,7 +586,7 @@ button, summary { cursor: pointer }
   border-radius: 7px;
   margin-left: 4px;
 }
-.btn-download:hover { background: #403634; transform: translateY(-2px) }
+.btn-download:not(.mac-download):hover { background: #403634 }
 .soft-button:hover, .masthead .btn-download:hover, .btn-support:hover { background: #40281d19 }
 .actions a:active, .masthead a:active { transform: scale(.97) }
 .intro {
@@ -597,14 +596,14 @@ button, summary { cursor: pointer }
 .intro h1, .display-title {
   font-weight: 700;
   font-size: min(7.4vw, 96px);
-  letter-spacing: -.038em;
+  letter-spacing: -.025em;
   line-height: 1.02;
 }
 mark, .highlight-pill {
   color: inherit;
   background: linear-gradient(transparent 55%, var(--accent) 55%, var(--accent) 95%, transparent 95%);
 }
-.actions { gap: 24px; margin-top: clamp(34px, 3.6vw, 54px) }
+.actions { flex-wrap: wrap; gap: 24px; margin-top: clamp(34px, 3.6vw, 54px) }
 
 /* The paper sits between the back tab and the hinged front cover. */
 .folder {
@@ -648,7 +647,7 @@ mark, .highlight-pill {
   .masthead .btn-download { display: none }
   .masthead nav a { font-size: 14px; gap: 6px }
   .intro { width: 89% }
-  .intro h1 { font-size: 9.9vw }
+  .intro h1 { font-size: 9.7vw }
   .actions { gap: 12px }
   .actions > a { font-size: 15px; height: 50px; padding: 0 16px; border-radius: 13px }
 }
@@ -739,18 +738,51 @@ mark, .highlight-pill {
 
 html { scroll-padding-top: 118px }
 .masthead[data-pinned=true] { box-shadow: 0 1px #3828200a, 0 10px 32px #3828200d }
-.masthead > a img, .masthead nav svg, .actions svg {
+.masthead > a img, .masthead nav a:not(.btn-download) svg, .soft-button svg {
   transition: transform .35s cubic-bezier(.2,.85,.3,1.7);
 }
 .masthead > a:hover img { transform: rotate(-9deg) scale(1.1) }
-.masthead nav a:hover svg, .actions a:hover svg { transform: translateY(-1px) scale(1.1) }
+.masthead nav a:not(.btn-download) svg path:last-child { transform-origin: center; transition: transform .3s ease-out }
+.masthead nav a:first-child:hover svg { transform: rotate(6deg) }
+.masthead nav a:first-child:hover svg path:last-child { transform: translateX(1px) rotate(-9deg) }
+.masthead nav a:nth-child(2):hover svg { transform: rotate(-5deg) }
+.masthead nav a:nth-child(2):hover svg path { transform: translateY(-1px) }
+.mac-download {
+  --shift: calc(1.14em + 10px);
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.mac-download > * {
+  transition: transform .3s cubic-bezier(.4,0,.2,1), opacity .3s, filter .3s;
+}
+.mac-download > svg:last-child {
+  position: absolute;
+  right: 1.16em;
+  transform: translateX(110%) scaleX(.5);
+  opacity: 0;
+  filter: blur(3px);
+}
+@media (hover: hover) {
+  .mac-download:hover > svg:first-child {
+    transform: translateX(-110%) scaleX(.5);
+    opacity: 0;
+    filter: blur(3px);
+  }
+  .mac-download:hover span { transform: translateX(calc(-1 * var(--shift))) }
+  .mac-download:hover > svg:last-child { transform: none; opacity: 1; filter: none }
+  .intro .soft-button:hover svg { transform: rotate(-10deg) }
+}
+@media (max-width: 540px) {
+  .mac-download { --shift: calc(1.14em + 6px) }
+  .mac-download > svg:last-child { right: 12px }
+}
 .masthead nav a:not(.btn-download) {
   padding: 12px 10px;
   margin: 0 -10px;
   border-radius: 16px;
 }
 .masthead nav a:not(.btn-download):hover { background: #40281d0b }
-.masthead, .intro { font-family: system-ui, sans-serif }
 .headline { display: block }
 .intro h1 { line-height: 1.06 }
 .headline mark { background-repeat: no-repeat }
@@ -787,10 +819,10 @@ html { scroll-padding-top: 118px }
 @keyframes file-in { from { opacity: 0; transform: translateY(-28%) rotate(14deg) scale(.65) } }
 @keyframes underline { from { background-size: 0 100% } to { background-size: 100% 100% } }
 @media (min-width: 801px) {
-  .masthead nav a, .intro .actions > a { font-size: 18px; letter-spacing: -.015em }
+  .masthead nav a, .intro .actions > a { font-size: 18px; letter-spacing: normal }
 }
 @media (max-width: 1230px) {
-  .intro .actions { flex-wrap: wrap; row-gap: 26px }
+  .intro .actions { row-gap: 26px }
   .mentions { margin-left: 0 }
 }
 @media (max-width: 800px) {

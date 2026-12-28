@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { DownloadButton } from '@/components/download-button'
 import { DOWNLOAD_URL } from '@/lib/site-metadata'
 
@@ -11,8 +12,10 @@ export function AppleMark() {
 
 export function MacDownload({ location }: { location: string }) {
   return (
-    <DownloadButton id={location === 'hero' ? 'download' : undefined} href={DOWNLOAD_URL} analyticsLocation={location}>
-      <AppleMark /> Download for Mac
+    <DownloadButton className="mac-download" id={location === 'hero' ? 'download' : undefined} href={DOWNLOAD_URL} analyticsLocation={location}>
+      <AppleMark />
+      <span>Download for Mac</span>
+      <Download aria-hidden="true" size="1.14em" strokeWidth={2.6} />
     </DownloadButton>
   )
 }

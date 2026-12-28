@@ -3,17 +3,17 @@
   container-type: inline-size;
   position: relative;
   isolation: isolate;
-  aspect-ratio: 1.75;
+  aspect-ratio: 1.84;
   overflow: hidden;
   border-radius: clamp(24px, 3.45vw, 48px);
   background: #947da7 center / cover;
-  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   user-select: none;
   box-shadow: inset 0 0 0 1px #23132712;
   animation: desktopIn .8s .42s cubic-bezier(.18,.75,.15,1) backwards;
 }
 @keyframes desktopIn { from { opacity: 0; transform: translateY(42px) scale(.97) } }
-.menu, .toolbar, .lights, .window, .dock, .hint, .plan > div, .window button, .shortcuts button, .search {
+.menu, .toolbar, .lights, .window, .dock, .hint, .plan > div, .window button, .search {
   display: flex;
   align-items: center;
 }
@@ -31,28 +31,10 @@
 .menu i { flex: 1 }
 .menu svg { width: 1.22em; height: 1.22em }
 .menu > svg:first-of-type { width: 1.7em; height: 1.7em }
-.shortcuts {
-  position: absolute;
-  right: 1.15cqw;
-  top: 5.2cqw;
-  width: 10cqw;
-  display: grid;
-  gap: 1.9cqw;
-}
-.shortcuts button {
-  flex-direction: column;
-  gap: .3cqw;
-  color: white;
-  font-size: 1.1cqw;
-  font-weight: 600;
-  text-shadow: 0 1px 3px #000c, 0 0 6px #0007;
-}
-.shortcuts img { width: 5.9cqw; filter: drop-shadow(0 2px 2px #0004) }
-.shortcuts button:hover { background: #30244338; border-radius: .8cqw }
 .window {
   position: absolute;
   align-items: stretch;
-  inset: 8.2cqw 15cqw 12.3cqw;
+  inset: 8cqw 16cqw 13cqw;
   border-radius: 1.18cqw;
   box-shadow: 0 0 0 1px #0003, 0 2px 5px #0002, 0 2.2cqw 6cqw #140e2947;
   color: #2c2b2d;
@@ -66,8 +48,8 @@
 .window[data-expanded=true] { inset: 3.5cqw .6cqw 10.5cqw }
 .window[data-hidden=true] { scale: .13; transform: translateY(46cqw); opacity: 0; pointer-events: none }
 .window svg { width: 1.35em; height: 1.35em; stroke-width: 1.8 }
-.window button, .shortcuts button { transition: background .14s, scale .16s }
-.window button:active, .shortcuts button:active { scale: .95 }
+.window button { transition: background .14s, scale .16s }
+.window button:active { scale: .95 }
 .window button:focus-visible, .dock button:focus-visible { outline: 2px solid #2586ee; outline-offset: -2px }
 .lights { position: absolute; left: 1.72cqw; height: 5cqw; gap: .72cqw; z-index: 2 }
 .lights button {
@@ -107,10 +89,8 @@
 .window aside button:hover, .toolbar button:not(:disabled):hover { background: #0000000c }
 .window aside [data-current=true], .toolbar [aria-pressed=true] { background: #25102616 }
 .window aside svg { color: #007aff }
-.window aside i { width: .98cqw; height: .98cqw; border-radius: 50%; margin: 0 .34cqw; background: #ff6259 }
-.window aside button:nth-last-child(2) i { background: #ffbd34 }
-.window aside button:last-child i { background: #33c759 }
-.body { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff }
+.body { animation: switchWindow .26s ease-out; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff }
+@keyframes switchWindow { from { opacity: .45; transform: scale(.985) } }
 .toolbar {
   flex: none;
   height: 5cqw;
@@ -138,7 +118,7 @@
   padding: 1.7cqw .85cqw;
   gap: 1.8cqw 0;
   overflow: auto;
-  font-size: 1.15cqw;
+  font-size: 1.09cqw;
 }
 .files button {
   flex-direction: column;
@@ -213,14 +193,10 @@
 .files[data-list=true] :is(.paper,.photo,img) { width: 1.6em; height: 1.6em; margin: 0; border: 0 }
 .files[data-list=true] .paper::after { display: none }
 .status { text-align: center; border-top: 1px solid #0001; padding: .43cqw; font-size: 1.05cqw; color: #6a676a; background: #fafafa }
-.preview, .plan, .memo, .month { flex: 1; overflow: auto; animation: appear .2s ease-out }
+.preview, .plan { flex: 1; overflow: auto; animation: appear .2s ease-out }
 .preview { display: grid; place-items: center; padding: 1.5cqw; background: #fafafa }
 .preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain }
 .preview pre { white-space: pre-wrap; max-width: 78%; font-size: 1.5cqw }
-.memo { resize: none; padding: 3cqw; background: #fffbe7; font-size: 1.6cqw }
-.month { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; padding: 1.2cqw; align-items: center }
-.month b { grid-column: span 7; color: #e43932; font-size: 1.8cqw }
-.month [data-today=true] { background: #e43932; color: white; border-radius: 2em; justify-self: center; padding: .4em .55em }
 .plan { padding: 1.4cqw 5cqw; text-align: center }
 .plan > img { margin: auto; width: 4.1cqw }
 .plan h3 { font-size: 1.85cqw; font-weight: 700; margin: .5cqw 0 }
@@ -235,10 +211,10 @@
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  bottom: .88cqw;
+  bottom: 1.5cqw;
   padding: .52em .42em .88em;
   font-size: 1cqw;
-  border-radius: 2.2em;
+  border-radius: 2.35em;
   background: #f4f0ff42;
   border: 1px solid #ffffff47;
   box-shadow: inset 0 1px 2px #ffffff22, 0 4px 18px #0d06192b;
@@ -247,23 +223,14 @@
 }
 @keyframes dockIn { from { transform: translateY(130%) } }
 .dock button {
-  width: calc(6.55em * var(--scale, 1));
+  width: 6.55em;
   height: 5.96em;
   position: relative;
   display: grid;
   place-items: center;
   border-radius: 1.2em;
   -webkit-tap-highlight-color: transparent;
-  transition: width .22s cubic-bezier(.19,.89,.33,1);
-}
-.dock button:nth-last-child(2) { margin-left: 1.05em }
-.dock button:nth-last-child(2)::before {
-  position: absolute;
-  left: -.56em;
-  content: '';
-  height: 94%;
-  width: 1px;
-  background: #33243955;
+  transition: width .25s cubic-bezier(.2,.8,.25,1);
 }
 .dock button[data-active=true]::after {
   content: '';
@@ -281,7 +248,7 @@
   height: 5.65em;
   filter: drop-shadow(0 .17em .17em #100e1647);
   transform-origin: bottom;
-  transform: scale(var(--scale,1));
+  transform: scale(1);
   transition: transform .23s cubic-bezier(.19,.89,.33,1), filter .15s;
 }
 .dock button:active .icon { filter: brightness(.7) }
@@ -291,7 +258,7 @@
 .dock button:last-child img { scale: .96 }
 .tooltip {
   position: absolute;
-  bottom: 170%;
+  bottom: 151%;
   visibility: hidden;
   opacity: 0;
   padding: .34em .73em;
@@ -303,35 +270,18 @@
   box-shadow: 0 1px 5px #10072330;
 }
 .tooltip::before { content: ''; position: absolute; bottom: -.29em; left: calc(50% - .34em); width: .68em; height: .68em; transform: rotate(45deg); background: inherit }
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 601px) and (prefers-reduced-motion: no-preference) {
+  .dock button:hover { width: 8.2em }
+  .dock button:hover .icon { transform: scale(1.34) }
   .dock button:hover .tooltip { opacity: 1; visibility: visible; transition: opacity .13s .12s }
 }
 .dock button:focus-visible .tooltip { opacity: 1; visibility: visible }
-.calendar, .notes, .photos {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 23%;
-  overflow: hidden;
-  box-shadow: inset 0 0 .18em #0002, inset 0 -.25em .4em #0001;
-  background: linear-gradient(white,#f4f4f4);
-}
-.calendar { display: grid; align-content: center; color: #181819; font-size: 3.7em; line-height: 1; font-weight: 300; letter-spacing: -.065em }
-.calendar span { text-transform: uppercase; font-size: .325em; font-weight: bold; color: #ff3735; letter-spacing: .035em }
-.photos i { position: absolute; inset: 6% 39% 53%; border-radius: 50% / 29%; transform-origin: 50% 107.3%; opacity: .91; mix-blend-mode: multiply }
-.notes {
-  background:
-    linear-gradient(#ffe276,#ffbd1d) top / 100% 29% no-repeat,
-    repeating-linear-gradient(#fff 0 21%,#ccc 21% 22%);
-}
-.notes::before { content: ''; position: absolute; inset: 33% 0 0; border-top: .08em dashed #9999 }
 .hint { gap: 6px; margin: 24px auto 0; font-size: 14px; font-weight: 600; color: var(--muted-foreground); transition: color .2s }
 .hint:hover { color: var(--primary) }
 .hint svg:last-child { transition: transform .25s }
 .hint:hover svg:last-child { transform: translateX(3px) }
 @supports (corner-shape: squircle) {
   .desktop, .dock, .window { corner-shape: superellipse(1.38) }
-  .calendar, .photos, .notes { corner-shape: superellipse(1.5); border-radius: 28% }
 }
 @media (max-width: 900px) {
   .demo { width: 94% }
@@ -346,7 +296,6 @@
   .toolbar strong { font-size: 1.8cqw }
   .dock { font-size: 1.29cqw }
   .window[data-expanded=true] { inset: 4.5cqw .7cqw 12cqw }
-  .shortcuts { display: none }
 }
 @media (max-width: 600px) {
   .desktop { aspect-ratio: .94 }
@@ -374,13 +323,13 @@
   .dock button { width: 6.25em }
   .window .plan { padding: 2cqw 4cqw }
   .plan > img { width: 8cqw }
-  .plan h3, .month b { font-size: 3.7cqw }
+  .plan h3 { font-size: 3.7cqw }
   .plan p { margin-bottom: 2cqw }
   .plan > div { min-height: 7.9cqw; gap: 1.1cqw; font-size: 2.3cqw }
   .plan b { min-width: 15cqw }
   .plan > div img { width: 4cqw }
   .plan button { padding: 1.6cqw 5cqw; margin-top: 2cqw; border-radius: 1.6cqw }
-  .memo, .preview pre, .files p { font-size: 3.4cqw }
+  .preview pre, .files p { font-size: 3.4cqw }
   .hint { font-size: 12px; margin-top: 18px }
 }
 
