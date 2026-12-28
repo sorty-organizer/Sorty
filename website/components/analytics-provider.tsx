@@ -96,6 +96,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
     const reached = new Set<number>()
     const thresholds = [25, 50, 75, 90, 100]
     let frame: number | null = null
+    let resizeObserver: ResizeObserver | undefined
 
     const measureScrollDepth = () => {
       const scrollableHeight =
@@ -133,16 +134,26 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
 
     function stopTracking() {
       document.removeEventListener('scroll', handleScroll)
-      window.clearInterval(fallbackInterval)
+      window.removeEventListener('resize', handleScroll)
+      if (resizeObserver) {
+        resizeObserver.disconnect()
+        resizeObserver = undefined
+      }
       if (frame !== null) {
         window.cancelAnimationFrame(frame)
         frame = null
       }
     }
 
-    document.addEventListener('scroll', handleScroll, { passive: true })
-    const fallbackInterval = window.setInterval(measureScrollDepth, 1_000)
     measureScrollDepth()
+    if (reached.size < thresholds.length) {
+      document.addEventListener('scroll', handleScroll, { passive: true })
+      window.addEventListener('resize', handleScroll, { passive: true })
+      if (typeof ResizeObserver === 'function') {
+        resizeObserver = new ResizeObserver(handleScroll)
+        resizeObserver.observe(document.documentElement)
+      }
+    }
     return stopTracking
   }, [pathname])
 
