@@ -10,22 +10,11 @@ import { AppleMark } from './mac-download'
 import { CURRENT_VERSION } from '@/lib/site-metadata'
 import { DemoDock, type DockItem } from './demo-dock'
 import { sitePath } from '@/lib/site-paths'
+import {
+  DemoPlan, PlanNavigation, makePlan, samples, type Mode, type Panel, type Sample,
+} from './demo-plan'
 import styles from './desktop.module.css'
 
-const samples = [
-  { name: 'IMG_0842.jpg', group: 'Images', image: 'sierra.webp', position: 'left' },
-  { name: 'Invoice.pdf', group: 'Finance', text: 'Invoice 0842\n\nDesign services     $950\nPhotography        $450\n\nTotal due          $1,400' },
-  { name: 'Trip notes.txt', group: 'Documents', text: 'Sierra trip\n\nPack the tripod and extra batteries. Meet at the trailhead before sunrise.' },
-  { name: 'Screen Shot.png', group: 'Images', image: 'sorty-app-768.webp' },
-  { name: 'Budget.xlsx', group: 'Finance', text: 'Trip budget\n\nTrain tickets    $145\nHotel            $320\nMeals            $120' },
-  { name: 'Brief.pdf', group: 'Documents', text: 'Project brief\n\nA collection of photographs of the Sierra Nevada at first light. Deliver six landscape images for print.' },
-  { name: 'Sunrise.jpg', group: 'Images', image: 'sierra.webp', position: 'right' },
-  { name: 'Expenses.xlsx', group: 'Finance', text: 'Expenses\n\nFilm       $44\nPrints     $65\nFrames     $90' },
-  { name: 'Ideas.txt', group: 'Documents', text: 'Exhibition ideas\n\nFirst light\nAbove the clouds\nMountain shadows' },
-  { name: 'Wallpaper.jpg', group: 'Images', image: 'hero-local-background.webp' },
-]
-type Sample = typeof samples[number]
-const folders = [...new Set(samples.map(file => file.group))]
 const stages = [
   { label: 'Downloads', Icon: CircleArrowDown },
   { label: 'Preview', Icon: Eye },
@@ -39,6 +28,10 @@ const sidebar = [
 ]
 const folderIcon = sitePath('/desktop/folder.svg')
 const sortyIcon = sitePath('/sorty-icon.webp')
+
+function focusPreview(node: HTMLDivElement | null) {
+  node?.focus({ preventScroll: true })
+}
 
 function Thumbnail({ file }: { file: Sample }) {
   if (file.image) return (
@@ -54,11 +47,16 @@ function Thumbnail({ file }: { file: Sample }) {
 export function DesktopDemo() {
   const [date, setDate] = useState<Date | null>(null)
   const [menu, setMenu] = useState<string>()
-  const [app, setApp] = useState<DockItem>('Finder')
+  const [app, setApp] = useState<DockItem>('Sorty')
   const [hidden, setHidden] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [list, setList] = useState(false)
-  const [sorted, setSorted] = useState(false)
+  const [panel, setPanel] = useState<Panel>('Organize')
+  const [mode, setMode] = useState<Mode>('Organize & Rename')
+  const [excluded, setExcluded] = useState<string[]>([])
+  const [applied, setApplied] = useState(false)
+  const plan = makePlan(mode, excluded)
+  const organized = applied && mode !== 'Rename Only'
   const [place, setPlace] = useState('Downloads')
   const [preview, setPreview] = useState<Sample>()
   const [query, setQuery] = useState<string>()
@@ -73,11 +71,13 @@ export function DesktopDemo() {
     return () => window.clearInterval(timer)
   }, [])
 
-  function open(target: DockItem) {
+  function open(target: DockItem, nextPanel: Panel = applied ? 'History' : 'Organize') {
+    if (target !== app) setPosition({ x: 0, y: 0 })
     setMenu(undefined)
     setHidden(false)
     setPreview(undefined)
     setQuery(undefined)
+    if (target === 'Sorty') setPanel(nextPanel)
     setApp(target)
   }
 
@@ -87,7 +87,7 @@ export function DesktopDemo() {
   }
 
   function startDrag(event: PointerEvent) {
-    if (expanded || (event.target as Element).closest('button, input')) return
+    if (expanded || (event.target as Element).closest('button, input, select')) return
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { x: event.clientX - position.x, y: event.clientY - position.y }
   }
@@ -103,15 +103,22 @@ export function DesktopDemo() {
   }
 
   const inFinder = app === 'Finder'
-  const isFolder = folders.includes(place)
-  const showFolders = inFinder && place === 'Downloads' && sorted && !query
-  const files = samples.filter(file => {
+  const isFolder = organized && plan.folders.includes(place)
+  const showFolders = place === 'Downloads' && organized && !query
+  const files = (applied ? plan.results : samples).filter(file => {
     if (query && !file.name.toLowerCase().includes(query.toLowerCase())) return false
     if (place === 'Pictures') return !!file.image
-    if (place === 'Desktop') return file.name === 'Screen Shot.png'
-    return !isFolder || file.group === place
+    if (place === 'Desktop') return file.image === 'sorty-app-768.webp'
+    if (showFolders) return !file.group
+    if (isFolder) return file.group === place
+    return place !== 'Documents' || file.group === 'Documents'
   })
-  const title = preview?.name ?? (inFinder ? place : app)
+  const title = preview?.name ?? (inFinder ? place : panel === 'Organize' ? 'Organize Files' : panel)
+  function changePanel(next: Panel) {
+    setPanel(next)
+    setPreview(undefined)
+  }
+
   function switchView(asList: boolean) {
     open('Finder')
     setList(asList)
@@ -144,14 +151,16 @@ export function DesktopDemo() {
       { label: 'Sorty Help', run: () => document.querySelector<HTMLDialogElement>('#faq')?.showModal() },
     ] },
   ]
-  const stage = !hidden && app === 'Sorty' ? 1 : sorted ? 2 : 0
+  const stage = applied ? 2 : !hidden && !inFinder ? 1 : 0
   function showStage(index: number) {
-    setSorted(index === 2)
+    setApplied(index === 2)
+    if (index === 0) setExcluded([])
+    if (index === 0) setMode('Organize & Rename')
     setList(false)
     setExpanded(false)
     setPosition({ x: 0, y: 0 })
     setPlace('Downloads')
-    open(index === 1 ? 'Sorty' : 'Finder')
+    open(index === 1 ? 'Sorty' : 'Finder', 'Organize')
     const desktop = frame.current?.parentElement
     if (desktop && desktop.getBoundingClientRect().top < 0) {
       desktop.scrollIntoView({ block: 'start' })
@@ -161,17 +170,18 @@ export function DesktopDemo() {
   function describeStage() {
     if (hidden) return <>The window is hidden. <strong>Pick an app in the Dock to bring it back.</strong></>
     if (preview) return <><strong>{preview.name}</strong> Press Escape or use the back arrow to close this preview.</>
-    if (app === 'Sorty') {
-      return sorted
-        ? <><strong>Undo the sort.</strong> Return all {samples.length} sample files to Downloads.</>
-        : <><strong>Review the plan.</strong> Apply changes to see where the files land.</>
+    if (!inFinder) {
+      if (panel === 'Exclusions' && !applied) return <>Choose which sample files to leave untouched in Downloads.</>
+      if (applied) return <><strong>Changes saved in History.</strong> Undo to restore the original names and locations.</>
+      if (panel === 'History') return <>Apply a plan to see the changes here.</>
+      return <><strong>Preview sample files.</strong> Try a different mode or open a file before you apply.</>
     }
-    if (isFolder && sorted) return <><strong>{place}.</strong> Use the back arrow to see the other folders.</>
-    if (sorted) return <><strong>Three folders, ten files.</strong> Open a folder or try Undo to go back.</>
+    if (isFolder) return <><strong>{place}.</strong> Use the back arrow to return to Downloads.</>
+    if (applied) return <><strong>{plan.summary}.</strong> Open History to undo the changes.</>
     return <><strong>Try it with sample files.</strong> Click Organize to see Sorty’s plan for Downloads.</>
   }
 
-  const count = showFolders ? folders.length : files.length
+  const count = files.length + (showFolders ? plan.folders.length : 0)
 
   return (
     <div id="how-it-works" className={styles.demo}>
@@ -208,13 +218,14 @@ export function DesktopDemo() {
           <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="6" rx="3"/><rect x="1" y="9" width="14" height="6" rx="3"/><g fill="#b6a3c4"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/></g></svg>
           {date?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replaceAll(',', '')}
         </div>
-        <div ref={frame} className={styles.window} data-expanded={expanded} data-hidden={hidden}
+        <div ref={frame} className={styles.window} data-sorty={!inFinder} data-expanded={expanded} data-hidden={hidden}
           inert={hidden} style={{ translate: expanded ? '0' : `${position.x}px ${position.y}px` }}>
           <div className={styles.lights}>
             <button aria-label="Close window" onClick={() => { setHidden(true); setExpanded(false); setPosition({ x: 0, y: 0 }) }}><span>×</span></button>
             <button aria-label="Minimize window" onClick={() => setHidden(true)}><span>−</span></button>
             <button aria-label={expanded ? 'Restore window' : 'Zoom window'} onClick={() => setExpanded(!expanded)}><span>+</span></button>
           </div>
+          {!inFinder && <PlanNavigation panel={panel} onSelect={changePanel} />}
           {inFinder && <aside>
             <small>Favorites</small>
             {sidebar.map(({ label, Icon }) => (
@@ -224,7 +235,7 @@ export function DesktopDemo() {
           <div key={app} className={styles.body}>
             <div className={styles.toolbar} onPointerDown={startDrag} onPointerMove={move}
               onLostPointerCapture={() => { drag.current = null }}
-              onDoubleClick={e => { if (!(e.target as Element).closest('button,input')) setExpanded(!expanded) }}>
+              onDoubleClick={e => { if (!(e.target as Element).closest('button,input,select')) setExpanded(!expanded) }}>
               {(inFinder || preview) && <button aria-label={preview ? 'Close preview' : 'Back to Downloads'}
                 disabled={!preview && place === 'Downloads'} onClick={() => preview ? setPreview(undefined) : navigate('Downloads')}><ChevronLeft /></button>}
               <strong>{title}</strong>
@@ -239,33 +250,37 @@ export function DesktopDemo() {
                   <button aria-label="List view" aria-pressed={list} onClick={() => setList(true)}><List /></button>
                   <button aria-label="Search files" onClick={() => setQuery('')}><Search /></button>
                 </>}
-                <button className={styles.sort} onClick={() => open('Sorty')}><Image src={sortyIcon} width={24} height={24} alt="" />{sorted ? 'Undo' : 'Organize'}</button>
+                <button className={styles.sort} onClick={() => open('Sorty')}><Image src={sortyIcon} width={24} height={24} alt="" />{applied ? 'History' : 'Organize'}</button>
               </>}
-              {app === 'Sorty' && <button onClick={() => navigate('Downloads')}>Cancel</button>}
+              {!inFinder && !preview && <>
+                <select className={styles.panelPicker} aria-label="Sorty view" value={panel}
+                  onChange={event => changePanel(event.target.value as Panel)}>
+                  <option>Organize</option><option>History</option><option>Exclusions</option>
+                </select>
+                <button onClick={() => navigate('Downloads')}>Finder</button>
+              </>}
             </div>
-            {preview ? <div className={styles.preview}>
+            {preview && <div className={styles.preview} tabIndex={-1} ref={focusPreview}>
               {preview.image ? <Image src={sitePath('/' + preview.image)} alt={preview.name} width={768} height={500} /> : <pre>{preview.text}</pre>}
-            </div> : app === 'Sorty' ? (
-              <div className={styles.plan}>
-                <Image src={sortyIcon} alt="" width={64} height={64} />
-                <h3>{sorted ? 'Undo organization?' : 'Organize Downloads'}</h3>
-                <p>{sorted ? `Return all ${samples.length} files to Downloads.` : `Preview where your ${samples.length} files will go.`}</p>
-                {folders.map(name => (
-                  <div key={name}><Image src={folderIcon} alt="" width={32} height={32} /><b>{name}</b>
-                    <span>{samples.filter(file => file.group === name).map(file => file.name).join(', ')}</span>
-                  </div>
-                ))}
-                <button onClick={() => { setSorted(!sorted); navigate('Downloads') }}>{sorted ? 'Undo changes' : 'Apply changes'}</button>
-              </div>
-            ) : (
+            </div>}
+            {!inFinder ? (
+              <DemoPlan panel={panel} mode={mode} excluded={excluded} applied={applied} plan={plan}
+                onMode={setMode} onExclude={setExcluded} onPreview={setPreview} onPanel={changePanel}
+                onApply={value => { setApplied(value); navigate('Downloads') }}
+                onFinder={() => navigate('Downloads')} />
+            ) : !preview && (
               <>
-                <div className={styles.files} key={app + place + sorted} data-list={list && inFinder} data-folders={showFolders}>
-                  {showFolders ? folders.map(name => (
-                    <button key={name} onClick={() => navigate(name)}>
-                      <Image src={folderIcon} width={80} height={80} alt="" />{name}
-                      <small>{samples.filter(file => file.group === name).length} items</small>
-                    </button>
-                  )) : files.map(file => (
+                <div className={styles.files} key={app + place + applied} data-list={list && inFinder} data-folders={showFolders}>
+                  {showFolders && plan.folders.map(name => {
+                    const size = plan.results.filter(file => file.group === name).length
+                    return (
+                      <button key={name} onClick={() => navigate(name)}>
+                        <Image src={folderIcon} width={80} height={80} alt="" />{name}
+                        <small>{size} {size === 1 ? 'item' : 'items'}</small>
+                      </button>
+                    )
+                  })}
+                  {files.map(file => (
                     <button key={file.name} onClick={() => setPreview(file)}><Thumbnail file={file} />{file.name}</button>
                   ))}
                   {!count && <p>No matching files</p>}
@@ -279,13 +294,13 @@ export function DesktopDemo() {
       <div className={styles.stages} role="group" aria-label="Try organizing sample files">
         <span aria-hidden style={{ translate: `${stage * 100}% 0` }} />
         {stages.map(({ label, Icon }, index) => (
-          <button key={label} type="button" aria-pressed={stage === index} onClick={() => showStage(index)}>
+          <button key={label} type="button" disabled={index === 2 && !plan.changes.length} aria-pressed={stage === index} onClick={() => showStage(index)}>
             <Icon size={17} strokeWidth={2.4} aria-hidden />{label}
           </button>
         ))}
       </div>
       <div className={styles.caption} aria-live="polite">
-        <p key={hidden ? 'hidden' : preview?.name ?? app + place + sorted}>{describeStage()}</p>
+        <p key={hidden ? 'hidden' : preview?.name ?? app + place + applied}>{describeStage()}</p>
       </div>
     </div>
   )

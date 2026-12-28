@@ -12,7 +12,7 @@
   user-select: none;
   box-shadow: inset 0 0 0 1px #23132712;
 }
-.menu, .toolbar, .lights, .window, .dock, .plan > div, .window button, .search {
+.menu, .toolbar, .lights, .window, .dock, .window button, .search {
   display: flex;
   align-items: center;
 }
@@ -192,20 +192,10 @@
 .files[data-list=true] :is(.paper,.photo,img) { width: 1.6em; height: 1.6em; margin: 0; border: 0 }
 .files[data-list=true] .paper::after { display: none }
 .status { text-align: center; border-top: 1px solid #0001; padding: .43cqw; font-size: 1.05cqw; color: #6a676a; background: #fafafa }
-.preview, .plan { flex: 1; overflow: auto; animation: appear .2s ease-out }
+.preview { flex: 1; overflow: auto; animation: appear .2s ease-out }
 .preview { display: grid; place-items: center; padding: 1.5cqw; background: #fafafa }
 .preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain }
 .preview pre { white-space: pre-wrap; max-width: 78%; font-size: 1.5cqw }
-.plan { padding: 1.4cqw 5cqw; text-align: center }
-.plan > img { margin: auto; width: 4.1cqw }
-.plan h3 { font-size: 1.85cqw; font-weight: 700; margin: .5cqw 0 }
-.plan p { color: #6c666b; margin-bottom: 1cqw }
-.plan > div { text-align: left; border-top: 1px solid #0001; gap: .7cqw; min-height: 3.7cqw; font-size: 1.13cqw }
-.plan > div img { width: 2.35cqw }
-.plan b { width: 8cqw }
-.plan button { margin: 1.2cqw auto 0; padding: .65cqw 2.1cqw; background: #d3264c; color: white; border-radius: .7cqw; font-weight: 600 }
-.plan button:hover { background: #b32243 }
-
 .dock {
   position: absolute;
   left: 50%;
@@ -294,7 +284,7 @@
   .window[data-expanded=true] { inset: 4.5cqw .7cqw 12cqw }
 }
 @media (max-width: 600px) {
-  .desktop { aspect-ratio: .94 }
+  .desktop { aspect-ratio: .78 }
   .menu { height: 7cqw; font-size: 2.72cqw; padding: 0 4cqw; gap: 0 }
   .menu > div:nth-of-type(n+3), .window aside { display: none }
   .window { inset: 13cqw 4cqw 23cqw; border-radius: 3cqw; font-size: 2.75cqw }
@@ -317,14 +307,6 @@
   .status { font-size: 2.4cqw; padding: 1cqw }
   .dock { font-size: 2cqw; bottom: 2.25cqw }
   .dock button { width: 6.25em }
-  .window .plan { padding: 2cqw 4cqw }
-  .plan > img { width: 8cqw }
-  .plan h3 { font-size: 3.7cqw }
-  .plan p { margin-bottom: 2cqw }
-  .plan > div { min-height: 7.9cqw; gap: 1.1cqw; font-size: 2.3cqw }
-  .plan b { min-width: 15cqw }
-  .plan > div img { width: 4cqw }
-  .plan button { padding: 1.6cqw 5cqw; margin-top: 2cqw; border-radius: 1.6cqw }
   .preview pre, .files p { font-size: 3.4cqw }
 }
 
@@ -406,9 +388,6 @@
   .stages > span { transition: translate .42s var(--nav-spring) }
   .stages button { transition: color .22s }
   .caption p { animation: describe .35s var(--page-ease) backwards }
-  .plan > div { animation: describe .35s var(--page-ease) .06s backwards }
-  .plan > div + div { animation-delay: .12s }
-  .plan > div + div + div { animation-delay: .18s }
   @keyframes describe { from { opacity: 0; translate: 0 7px } }
 }
 @media (max-width: 480px) {
@@ -419,4 +398,91 @@
 }
 @media (max-width: 359px) {
   .stages svg { display: none }
+}
+
+.window[data-sorty=true] {
+  --accent: #d93252;
+  --line: #ffffff16;
+  --muted: #b6b4ba;
+  color-scheme: dark;
+  color: #f7f6f8;
+  font-size: 1.17cqw;
+  background: #1e1e1f;
+  box-shadow: 0 0 0 1px #0006, 0 2px 5px #0003, 0 2.2cqw 6cqw #140e295c;
+}
+.window[data-sorty=true][data-expanded=false] { inset: 4.9cqw 9cqw 11.1cqw }
+.window[data-sorty=true] aside { background: #262627; box-shadow: inset -1px 0 var(--line); padding-top: 4.6cqw }
+.window[data-sorty=true] aside svg { color: #fa4869 }
+.window[data-sorty=true] aside [aria-pressed=true], .modes [aria-pressed=true], .primary {
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+.window[data-sorty=true] aside [aria-pressed=true] svg { color: inherit }
+.window[data-sorty=true] .body { background: inherit }
+.window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 4.2cqw }
+.window[data-sorty=true] .toolbar { border-color: var(--line) }
+.window[data-sorty=true] .toolbar strong { font-size: 1.22em; margin-left: 0 }
+.window[data-sorty=true] .toolbar button, .actions button:first-child { color: #ddd; background: #39393b }
+.window[data-sorty=true] button:not(:disabled):not([aria-pressed=true]):hover { background-color: #ffffff18 }
+.window[data-sorty=true] .primary:not(:disabled):hover { background: #ed395e }
+.window[data-sorty=true] .preview { background: #19191a }
+.panelPicker, .preview + .plan { display: none }
+.stages button:disabled { opacity: .45; cursor: default }
+.plan { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.source, .totals, .actions, .modes, .rules label { display: flex; align-items: center }
+.source, .totals, .actions { padding: 0 1.35em; gap: .7em; flex: none }
+.source { height: 3.9em }
+.source > img { width: 2.2em }
+.source > span, .totals span, .tree small, .rules small, .rules p { color: var(--muted); font-size: .88em }
+.modes { margin-left: auto; background: #383839; border-radius: 2em; padding: .22em; font-size: .86em }
+.modes button { padding: .42em .94em; border-radius: inherit; white-space: nowrap }
+.totals { height: 2.6em; justify-content: space-between; border-bottom: 1px solid var(--line) }
+.tree { overflow: auto; flex: 1; padding: .38em .8em; scrollbar-width: thin }
+.tree button { width: 100%; height: 2.33em; padding: 0 .62em; gap: .66em; border-radius: .5em; text-align: left }
+.tree .folder svg { width: 1em; color: #b6b4ba; transition: rotate .18s }
+.folder[aria-expanded=true] svg { rotate: 90deg }
+.folder img { width: 1.4em }
+.tree > div .change { padding-left: 4.35em }
+.change img, .change small { width: 2em; height: 1.35em; border-radius: .17em; object-fit: cover; flex: none }
+.change small { background: #71747f; color: white; text-align: center; font-size: .67em; width: 3em; height: 2em; line-height: 2em; text-transform: uppercase; font-weight: 650 }
+.change [data-type=pdf] { background: #be3c43 }
+.change [data-type=xlsx] { background: #208054 }
+.change span { width: 30%; color: var(--muted) }
+.change span:last-child { color: inherit; width: auto }
+.change b { font-weight: 500 }
+.change svg { color: #fa5671; width: 1.1em }
+.actions { border-top: 1px solid var(--line); height: 4em; justify-content: space-between }
+.actions button, .primary { padding: .55em 1.35em; gap: .45em; border-radius: 2em; font-weight: 600 }
+.primary:disabled { opacity: .45; cursor: default }
+.rules, .empty { flex: 1; overflow: auto; padding: 1.6em }
+.rules p { margin: .45em 0 1em }
+.rules label { gap: .7em; border-top: 1px solid var(--line); padding: .65em 0; cursor: pointer }
+.rules input { accent-color: var(--accent); width: 1.15em; height: 1.15em }
+.rules small { margin-left: auto }
+.rules button { margin: 1em 0 0 auto }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1em }
+.empty > svg { width: 3em; height: 3em; color: #fa4869 }
+@media (max-width: 900px) {
+  .window[data-sorty=true] { font-size: 1.45cqw }
+  .window[data-sorty=true][data-expanded=false] { inset: 6cqw 3cqw 13cqw }
+  .window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 5cqw }
+  .window[data-sorty=true] aside { padding-top: 5.5cqw }
+}
+@media (max-width: 600px) {
+  .window[data-sorty=true] { font-size: 3cqw }
+  .window[data-sorty=true][data-expanded=false] { inset: 10cqw 3cqw 20cqw }
+  .window[data-sorty=true] .toolbar, .window[data-sorty=true] .lights { height: 10cqw }
+  .window[data-sorty=true] .toolbar strong { font-size: 1.06em }
+  .panelPicker { display: block; border-radius: .5em; background: #39393b; padding: .35em }
+  .source { flex-wrap: wrap; height: auto; padding-top: .65em }
+  .source > img { width: 1.6em }
+  .modes { width: 100%; font-size: .84em; justify-content: space-between }
+  .modes button { padding: .58em .65em }
+  .tree { padding-inline: .45em }
+  .tree button { gap: .4em; min-height: 2.42em; height: auto; padding-block: .23em }
+  .tree > div .change { padding-left: 1.5em }
+  .change span, .change b { overflow-wrap: anywhere; font-size: .92em }
+  .change span, .change svg { flex: none }
+  .actions { height: 3.6em }
 }
