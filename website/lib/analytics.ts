@@ -362,7 +362,7 @@ function startWebsiteAnalytics(): Promise<void> | undefined {
         disable_session_recording: true,
         enable_heatmaps: false,
         disable_surveys: true,
-        advanced_disable_feature_flags: false,
+        advanced_disable_flags: true,
         disable_external_dependency_loading: true,
         respect_dnt: true,
         request_batching: false,
@@ -389,7 +389,6 @@ export function applyWebsiteAnalyticsPreference(
     pendingCaptures.length = 0
     if (isInitialized) {
       posthogClient?.opt_out_capturing()
-      posthogClient?.featureFlags?.reset()
     }
     return
   }
