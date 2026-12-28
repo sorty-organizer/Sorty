@@ -31,6 +31,13 @@ type AnalyticsPreferencesContextValue = {
 const AnalyticsPreferencesContext =
   createContext<AnalyticsPreferencesContextValue | null>(null)
 
+function hideFooterLinksPopover() {
+  const popover = document.getElementById('footer-links')
+  if (popover instanceof HTMLElement && popover.matches(':popover-open')) {
+    popover.hidePopover()
+  }
+}
+
 export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -150,6 +157,10 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      if (target.closest('#footer-links a[href]')) {
+        hideFooterLinksPopover()
+      }
+
       const trackedElement = target.closest<HTMLElement>(
         '[data-analytics-action]',
       )
@@ -210,6 +221,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   }
 
   function openAnalyticsPreferences() {
+    hideFooterLinksPopover()
     const enabled = isWebsiteAnalyticsEnabled()
     setIsEnabled(enabled)
     dialog.current?.showModal()

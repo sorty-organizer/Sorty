@@ -1,6 +1,3 @@
-'use client'
-
-import { useRef } from 'react'
 import { ArrowRight, ArrowUpRight, Ellipsis, Heart, ShieldCheck, X } from 'lucide-react'
 import { GITHUB_URL } from '@/lib/site-metadata'
 import { GithubIcon } from '@/components/github-icon'
@@ -51,8 +48,6 @@ const shortcuts = [
 ]
 
 export function SiteFooter({ creditDemo = false }: { creditDemo?: boolean }) {
-  const menu = useRef<HTMLDivElement>(null)
-
   return (
     <footer id="footer" data-analytics-section="footer" className="site-footer reveal">
       <nav aria-label="Footer" className="footer-icons">
@@ -69,11 +64,8 @@ export function SiteFooter({ creditDemo = false }: { creditDemo?: boolean }) {
           <Ellipsis className="size-6" aria-hidden="true" />
           <span aria-hidden="true">More links</span>
         </button>
-        <div popover="auto" ref={menu} id="footer-links" className="footer-links"
-          onClick={event => {
-            if ((event.target as Element).closest('a,button')) menu.current?.hidePopover()
-          }}>
-          <button className="panel-close" aria-label="Close links"><X size={17} /></button>
+        <div popover="auto" id="footer-links" className="footer-links">
+          <button type="button" popoverTarget="footer-links" popoverTargetAction="hide" className="panel-close" aria-label="Close links"><X size={17} /></button>
           <h2>Explore Sorty</h2>
           <div className="link-columns">
             {COLUMNS.map(({ title, links }) => (
