@@ -38,13 +38,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # Keep full commit history for sentry-cli set-commits while skipping blobs outside
-          # these paths (actions/checkout automatically sets --filter=blob:none).
-          # Assets/Screenshots is required by symlinks in website/public/.
+          # Sentry reads historical blobs when computing release diffs. Its Git
+          # library cannot fetch missing objects from a blobless checkout.
           fetch-depth: 0
-          sparse-checkout: |
-            website
-            Assets/Screenshots
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
