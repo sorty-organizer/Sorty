@@ -15,7 +15,7 @@
   }
   .masthead .mac-download { view-transition-name: download-link }
   .masthead nav > a { animation: fade-in .7s ease-in .075s backwards }
-  .masthead [data-page=faq] { view-transition-name: faq-link }
+  .masthead [data-page=github] { view-transition-name: github-link }
   .masthead [data-page=changelog] { view-transition-name: changelog-link }
 
   html:active-view-transition .site-brand,
@@ -29,24 +29,22 @@
     z-index: 2;
     animation-duration: .3s;
   }
-  ::view-transition-group(faq-link), ::view-transition-group(changelog-link) {
+  ::view-transition-group(github-link), ::view-transition-group(changelog-link) {
     z-index: 3;
     animation-duration: .4s;
     animation-delay: .3s;
     animation-timing-function: var(--nav-spring);
     animation-fill-mode: both;
   }
-  ::view-transition-old(faq-link):only-child,
   ::view-transition-old(changelog-link):only-child {
     animation: link-out .3s var(--nav-spring) both;
   }
-  ::view-transition-new(faq-link):only-child,
   ::view-transition-new(changelog-link):only-child {
     animation: link-in .5s var(--nav-spring) .3s both;
   }
 
-  /* On return from Changelog, let FAQs slide out of the incoming link's slot. */
-  :root:has(.masthead [data-page=faq])::view-transition-new(changelog-link):only-child {
+  /* On return from Changelog, let GitHub slide out of the incoming link's slot. */
+  :root:has(.masthead [data-page=github])::view-transition-new(changelog-link):only-child {
     animation-delay: .6s;
   }
 
