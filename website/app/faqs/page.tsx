@@ -21,14 +21,12 @@ export default function FaqPage() {
     })),
   }
   return (
-    <main className="document-page relative min-h-screen overflow-x-clip">
+    <main className="relative min-h-screen overflow-x-clip">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       <SiteNav />
-      <section className="mx-auto max-w-[832px] px-6 pt-12 pb-24 sm:px-8 sm:pt-20">
-        <h1 className="mb-12 text-6xl leading-none font-bold sm:text-8xl">FAQs</h1>
-        <div className="document-lead">
-          <Faq showTitle={false} />
-        </div>
+      <section className="faq-page mx-auto max-w-3xl px-6 pt-12 pb-24 sm:pt-20">
+        <h1 className="mb-10 text-5xl font-bold tracking-tight sm:text-7xl">FAQs</h1>
+        <Faq showTitle={false} />
       </section>
       <SiteFooter />
     </main>
