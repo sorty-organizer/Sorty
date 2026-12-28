@@ -118,11 +118,21 @@ jobs:
           restore-keys: |
             nextjs-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/next.config.mjs') }}-
 
-      - name: Build static site and register Sentry release
+      - name: Restore TypeScript build info
+        id: tsc_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: website/tsconfig.tsbuildinfo
+          key: tsc-buildinfo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/tsconfig.json') }}-${{ hashFiles('website/app/**', 'website/components/**', 'website/lib/**') }}
+          restore-keys: |
+            tsc-buildinfo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/pnpm-lock.yaml', 'website/tsconfig.json') }}-
+
+      - name: Build static site, typecheck, and register Sentry release
         working-directory: website
         shell: bash
         env:
           NEXT_PUBLIC_BASE_PATH: /Sorty
+          NEXT_SKIP_TYPECHECK: '1'
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: sorty-z1
           SENTRY_PROJECT: sorty-website
@@ -132,8 +142,10 @@ jobs:
             exit 1
           fi
 
-          # Release creation and commit attachment only need GITHUB_SHA, so overlap them
-          # with the Next.js static build instead of running them serially afterward.
+          trap 'rm -rf .ci-types' EXIT
+
+          # Release creation and commit attachment only need GITHUB_SHA, so start them first
+          # while route typegen, tsc --noEmit, and the Next.js build run in parallel.
           sentry_log="${RUNNER_TEMP}/sentry-prepare.log"
           (
             set -euo pipefail
@@ -145,24 +157,68 @@ jobs:
           ) >"${sentry_log}" 2>&1 &
           sentry_pid=$!
 
+          ./node_modules/.bin/next typegen
+          rm -rf .ci-types
+          mkdir -p .ci-types
+          cp -R .next/types .ci-types/types
+          cat > .ci-types/tsconfig.json <<'EOF'
+          {
+            "extends": "../tsconfig.json",
+            "compilerOptions": {
+              "tsBuildInfoFile": "../tsconfig.tsbuildinfo",
+              "paths": {
+                "@/*": ["../*"]
+              }
+            },
+            "include": [
+              "../next-env.d.ts",
+              "../**/*.ts",
+              "../**/*.tsx",
+              "./types/**/*.ts"
+            ],
+            "exclude": [
+              "../node_modules",
+              "../.next",
+              "../out"
+            ]
+          }
+          EOF
+
+          # Snapshot route types into .ci-types so tsc cannot race with next build rewriting .next/types.
+          tsc_log="${RUNNER_TEMP}/tsc.log"
+          ./node_modules/.bin/tsc --noEmit -p .ci-types/tsconfig.json >"${tsc_log}" 2>&1 &
+          tsc_pid=$!
+
           build_status=0
           ./node_modules/.bin/next build || build_status=$?
 
+          tsc_status=0
+          wait "${tsc_pid}" || tsc_status=$?
+
           sentry_status=0
           wait "${sentry_pid}" || sentry_status=$?
+
+          echo "::group::TypeScript check"
+          cat "${tsc_log}"
+          echo "::endgroup::"
 
           echo "::group::Sentry release registration"
           cat "${sentry_log}"
           echo "::endgroup::"
 
-          if [[ "${build_status}" -ne 0 ]]; then
+          if [[ "${build_status}" -ne 0 || "${tsc_status}" -ne 0 || "${sentry_status}" -ne 0 ]]; then
             find out/_next/static -type f -name '*.map' -delete 2>/dev/null || true
-            exit "${build_status}"
-          fi
-          if [[ "${sentry_status}" -ne 0 ]]; then
-            find out/_next/static -type f -name '*.map' -delete 2>/dev/null || true
+            if [[ "${build_status}" -ne 0 ]]; then exit "${build_status}"; fi
+            if [[ "${tsc_status}" -ne 0 ]]; then exit "${tsc_status}"; fi
             exit "${sentry_status}"
           fi
+
+      - name: Save TypeScript build info
+        if: github.event_name == 'push' && steps.tsc_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: website/tsconfig.tsbuildinfo
+          key: ${{ steps.tsc_cache.outputs.cache-primary-key }}
 
       - name: Save Next.js build cache
         if: github.event_name == 'push' && steps.next_cache.outputs.cache-hit != 'true'
