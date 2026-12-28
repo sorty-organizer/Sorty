@@ -24,7 +24,7 @@ const features = [
   {
     id: 'preview', first: 'Preview', second: 'every move',
     detail: 'Review suggested names and destinations side by side. Edit the plan before Sorty moves a single file.',
-    image: 'apply', alt: 'Sorty showing a proposed folder tree and file moves.',
+    image: '/sorty-apply-preview.webp', alt: 'Sorty showing a proposed folder tree and file moves.',
     icon: <>
       <path d="M3 32Q14 12 32 12T61 32Q50 52 32 52T3 32Z" />
       <g className={styles.pupil} stroke="none">
@@ -36,7 +36,8 @@ const features = [
   {
     id: 'duplicates', first: 'Find', second: 'duplicates',
     detail: 'Compare matching files before you choose which copies to keep.',
-    image: 'duplicates', alt: 'Sorty comparing duplicate files.',
+    // Keep lossless VP8L: 4:2:0 chroma subsampling smears green "329 KB" text on the red card.
+    image: '/sorty-duplicates.webp', alt: 'Sorty comparing duplicate files.',
     icon: <>
       <rect className={styles.back} x="9" y="6" width="34" height="42" rx="6" />
       <g className={styles.front}>
@@ -57,7 +58,7 @@ const features = [
   {
     id: 'watched', first: 'Watched', second: 'folders',
     detail: 'Keep an eye on Downloads or another busy folder. Choose how Sorty should handle new arrivals and check folder activity in Workspace Health.',
-    image: 'health', alt: 'Workspace Health with folder activity and automation status.',
+    image: '/sorty-health-preview.webp', alt: 'Workspace Health with folder activity and automation status.',
     icon: <>
       <g className={styles.bell}>
         <path d="M34 9Q14 7 14 30q0 9-6 14-3 4 2 4h44q5 0 2-4-6-5-6-14v-5" />
@@ -69,7 +70,7 @@ const features = [
   {
     id: 'models', first: 'Choose', second: 'your AI',
     detail: 'Connect a provider like OpenAI or Anthropic, or run a model locally with Ollama or Apple Foundation Models.',
-    image: 'settings', alt: 'Sorty settings for selecting an AI model.',
+    image: '/sorty-settings-preview.webp', alt: 'Sorty settings for selecting an AI model.',
     icon: <>
       <rect x="5" y="7" width="54" height="50" rx="9" />
       <path d="M15 23h34M15 41h34" />
@@ -115,7 +116,7 @@ export function Features() {
             {id === 'privacy' ? <Privacy /> : <>
               <h2>{first} {second}</h2>
               <p>{detail}</p>
-              {image && <Image src={sitePath('/sorty-' + image + '.webp')} alt={alt} width={1102} height={754} />}
+              {image && <Image src={sitePath(image)} alt={alt} width={1102} height={754} />}
             </>}
           </FeatureDialog>
         </Reveal>

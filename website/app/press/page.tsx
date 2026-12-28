@@ -25,6 +25,7 @@ const PAGE_DESCRIPTION =
 const SCREENSHOTS = [
   {
     src: '/sorty-app.webp',
+    previewSrc: '/sorty-app-preview.webp',
     width: 1102,
     height: 754,
     title: 'Organization workspace',
@@ -32,6 +33,7 @@ const SCREENSHOTS = [
   },
   {
     src: '/sorty-apply.webp',
+    previewSrc: '/sorty-apply-preview.webp',
     width: 1102,
     height: 754,
     title: 'Move preview',
@@ -46,6 +48,7 @@ const SCREENSHOTS = [
   },
   {
     src: '/sorty-health.webp',
+    previewSrc: '/sorty-health-preview.webp',
     width: 1102,
     height: 754,
     title: 'Folder health',
@@ -53,6 +56,7 @@ const SCREENSHOTS = [
   },
   {
     src: '/sorty-settings.webp',
+    previewSrc: '/sorty-settings-preview.webp',
     width: 1102,
     height: 754,
     title: 'AI provider settings',
