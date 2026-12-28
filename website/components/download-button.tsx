@@ -200,7 +200,7 @@ export function DownloadButton({
             <X size={19} />
           </button>
           <div className="install-art" aria-hidden="true">
-            <Image className="install-app" src={sitePath('/desktop/sorty.png')} alt="" width={96} height={96} />
+            <Image className="install-app" src={sitePath('/sorty-icon-288.webp')} alt="" width={96} height={96} />
             <svg className="install-arrow" viewBox="0 0 88 42" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
               <path pathLength="1" d="M5 30Q36 -3 81 24" />
               <path d="m69 28 13-4-5-13" />
