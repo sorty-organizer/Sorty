@@ -334,7 +334,14 @@
 }
 
 .menu { position: relative; z-index: 4 }
-.menu > div { position: relative; height: 100% }
+.menu > div {
+  position: relative;
+  height: 100%;
+  isolation: isolate;
+  border-radius: .55em;
+  --tint: #ffffff26;
+}
+.menu > div:has([aria-expanded=true]) { z-index: 1 }
 .menu > div > button, .menu > button {
   display: flex;
   align-items: center;
@@ -343,7 +350,7 @@
   border-radius: .4em;
 }
 .menu > div:nth-child(2) > button { font-weight: bold }
-.menu button[aria-expanded=true], .menu > button:hover { background: #ffffff35 }
+.menu > button:hover { background: #ffffff35 }
 .menu > svg { margin: 0 .72cqw }
 .menu > svg:last-of-type { margin-right: 1.4cqw }
 .dropdown {
@@ -352,14 +359,17 @@
   left: 0;
   border-radius: 1.15em;
   isolation: isolate;
-  --tint: #fffefed4;
-  color: #222;
+  --tint: #fffdf89c;
+  color: #141416;
   padding: .42em;
   min-width: 13em;
   text-shadow: none;
   box-shadow: 0 0 0 1px #0002, 0 .6em 1.8em #170c2440;
-  animation: appear .13s ease-out;
-  transform-origin: top;
+  animation: menuIn .13s ease-out;
+}
+@keyframes menuIn { from { opacity: 0; translate: 0 -.28em } }
+@media (prefers-color-scheme: dark) {
+  .dropdown { --tint: #30303985; color: white }
 }
 .dropdown button { display: block; text-align: left; width: 100%; padding: .45em .78em; border-radius: .8em; white-space: nowrap }
 .dropdown button:is(:hover,:focus-visible) { background: #007aff; color: white }
@@ -518,7 +528,8 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass { display: none !important }
-  .window aside, .dropdown, .dock { background: #f3f3f6 }
+  .window aside, .dropdown, .dock { background: #f3f3f6; color: #222 }
+  .menu button[aria-expanded=true] { background: #55555a }
   .window[data-sorty=true] aside, .menu { background: #272729 }
   .dock button[data-active=true]::after { background: #222 }
 }

@@ -205,12 +205,13 @@ export function DesktopDemo() {
             <div key={name} onPointerEnter={event => {
               if (menu && event.pointerType === 'mouse') setMenu(name)
             }}>
+              {menu === name && <DemoGlass clear />}
               <button aria-label={name + ' menu'} aria-expanded={menu === name}
                 onClick={e => { e.currentTarget.focus({ preventScroll: true }); setMenu(menu === name ? undefined : name) }}>
                 {name === 'Apple' ? <AppleMark /> : name}
               </button>
               {menu === name && <div className={styles.dropdown}>
-                <DemoGlass />
+                <DemoGlass clear frost={9} />
                 {commands.map(command => (
                   <button key={command.label} onClick={() => { setMenu(undefined); command.run() }}>{command.label}</button>
                 ))}
