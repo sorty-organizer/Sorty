@@ -13,7 +13,7 @@ export function Hero() {
         </h1>
         <div className="actions">
           <MacDownload location="hero" />
-          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="soft-button"
+          <a id="hero-github" href={GITHUB_URL} target="_blank" rel="noreferrer" className="soft-button"
             data-analytics-action="source_opened" data-analytics-component="cta"
             data-analytics-location="hero" data-analytics-target="github_star">
             <GithubIcon width={21} /> GitHub <span>Free</span>

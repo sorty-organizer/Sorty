@@ -1,3 +1,9 @@
+.masthead nav a[data-hero-visible=true]:not(:focus) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* The static export uses document navigation. The header stays in place while
    the previous page leaves and the new document runs its own entrance. */
 @media (prefers-reduced-motion: no-preference) {
@@ -15,7 +21,10 @@
   }
   .masthead .mac-download { view-transition-name: download-link }
   .masthead nav > a { animation: fade-in .7s ease-in .075s backwards }
-  .masthead [data-page=github] { view-transition-name: github-link }
+  .masthead nav a[data-page=github] {
+    view-transition-name: github-link;
+    transition: opacity .2s ease, visibility .2s, background-color .36s ease-in-out, transform .2s ease-out;
+  }
   .masthead [data-page=changelog] { view-transition-name: changelog-link }
 
   html:active-view-transition .site-brand,
@@ -44,7 +53,7 @@
   }
 
   /* On return from Changelog, let GitHub slide out of the incoming link's slot. */
-  :root:has(.masthead [data-page=github])::view-transition-new(changelog-link):only-child {
+  :root:has(.masthead [data-page=github][data-hero-visible=false])::view-transition-new(changelog-link):only-child {
     animation-delay: .6s;
   }
 
