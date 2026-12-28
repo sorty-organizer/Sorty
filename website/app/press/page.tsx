@@ -60,6 +60,7 @@ const SCREENSHOTS = [
   },
   {
     src: '/sorty-1.2.0-changelog.png',
+    previewSrc: '/sorty-1.2.0-changelog-preview.webp',
     width: 1123,
     height: 896,
     title: 'Sorty 1.2.0 artwork',
@@ -108,7 +109,7 @@ export const metadata: Metadata = {
 
 const artwork = [
   { name: 'App icon', preview: '/sorty-icon-288.webp', files: ['Sorty.png', 'Sorty.icns'] },
-  { name: 'Mascot', preview: '/SortyMascot.png', files: ['SortyMascot.png'] },
+  { name: 'Mascot', preview: '/sorty-mascot-288.webp', files: ['SortyMascot.png'] },
 ]
 
 export default function PressPage() {
