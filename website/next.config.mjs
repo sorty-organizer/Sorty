@@ -3,6 +3,8 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || ''
 
 const nextConfig = {
   output: 'export',
+  // Start the existing entrance without waiting for separate stylesheet requests.
+  experimental: { inlineCss: true },
   trailingSlash: true,
   basePath,
   assetPrefix: basePath,
