@@ -25,6 +25,42 @@ function loadGlass(): Promise<GlassComponent | null> {
   return glassPromise
 }
 
+function scheduleIdleGlassLoad(callback: () => void): () => void {
+  let cancelled = false
+  let idleId: number | undefined
+  let timeoutId: number | undefined
+
+  const start = () => {
+    if (cancelled) return
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(() => {
+        if (!cancelled) callback()
+      }, { timeout: 2000 })
+    } else {
+      timeoutId = window.setTimeout(() => {
+        if (!cancelled) callback()
+      }, 1200)
+    }
+  }
+
+  if (document.readyState === 'complete') {
+    start()
+  } else {
+    window.addEventListener('load', start, { once: true })
+  }
+
+  return () => {
+    cancelled = true
+    window.removeEventListener('load', start)
+    if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(idleId)
+    }
+    if (timeoutId !== undefined) {
+      window.clearTimeout(timeoutId)
+    }
+  }
+}
+
 function subscribeGlassMode(onChange: () => void) {
   const media = window.matchMedia(REDUCED_QUERY)
   media.addEventListener('change', onChange)
@@ -77,13 +113,24 @@ export function DemoGlass({ clear = false, frost = clear ? 3 : 14 }: { clear?: b
   useEffect(() => {
     if (mode !== 'glass' || Glass) return
     let active = true
-    void loadGlass().then((component) => {
-      if (active && component) {
-        setGlass(() => component)
+    const run = () => {
+      void loadGlass().then((component) => {
+        if (active && component) {
+          setGlass(() => component)
+        }
+      })
+    }
+    // Load immediately if already cached or requested; otherwise defer until post-load idle.
+    if (glassPromise) {
+      run()
+      return () => {
+        active = false
       }
-    })
+    }
+    const cancel = scheduleIdleGlassLoad(run)
     return () => {
       active = false
+      cancel()
     }
   }, [mode, Glass])
 
