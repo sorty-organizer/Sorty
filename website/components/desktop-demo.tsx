@@ -84,7 +84,7 @@ function MenuClock() {
     }
   }, [])
 
-  return label
+  return <span className={styles.clock} aria-hidden={label === null}>{label ?? '\u00a0'}</span>
 }
 
 function useWindowDrag(expanded: boolean) {

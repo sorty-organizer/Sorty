@@ -35,6 +35,7 @@
 .menu i { flex: 1 }
 .menu > svg, .menu button svg { width: 1.22em; height: 1.22em }
 .menu > svg:first-of-type { width: 1.7em; height: 1.7em }
+.clock { min-width: 11em; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
 .window {
   --sidebar-width: 16.4cqw;
   --sidebar-inset: .5cqw;
