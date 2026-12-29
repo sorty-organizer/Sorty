@@ -87,6 +87,53 @@ function MenuClock() {
   return label
 }
 
+function useWindowDrag(expanded: boolean) {
+  const position = useRef({ x: 0, y: 0 })
+  const pendingFrame = useRef<number | null>(null)
+  const drag = useRef<{ x: number; y: number } | null>(null)
+  const frame = useRef<HTMLDivElement>(null)
+
+  useEffect(() => () => {
+    if (pendingFrame.current !== null) cancelAnimationFrame(pendingFrame.current)
+  }, [])
+
+  function resetPosition() {
+    drag.current = null
+    position.current = { x: 0, y: 0 }
+    if (pendingFrame.current !== null) cancelAnimationFrame(pendingFrame.current)
+    pendingFrame.current = null
+    frame.current?.style.removeProperty('--drag-position')
+  }
+
+  function startDrag(event: PointerEvent) {
+    if (expanded || (event.target as Element).closest('button, input, select')) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { x: event.clientX - position.current.x, y: event.clientY - position.current.y }
+  }
+
+  function move(event: PointerEvent) {
+    const node = frame.current
+    if (!node || !drag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const limit = (n: number, max: number) => Math.min(max, Math.max(-max, n))
+    position.current = {
+      x: limit(event.clientX - drag.current.x, node.offsetLeft),
+      y: limit(event.clientY - drag.current.y, node.offsetTop * .54),
+    }
+    if (pendingFrame.current !== null) return
+    pendingFrame.current = requestAnimationFrame(() => {
+      pendingFrame.current = null
+      const { x, y } = position.current
+      node.style.setProperty('--drag-position', `${x}px ${y}px`)
+    })
+  }
+
+  function endDrag() {
+    drag.current = null
+  }
+
+  return { frame, resetPosition, startDrag, move, endDrag }
+}
+
 export function DesktopDemo() {
   const [menu, setMenu] = useState<string>()
   const [app, setApp] = useState<DockItem>('Sorty')
@@ -103,12 +150,10 @@ export function DesktopDemo() {
   const [place, setPlace] = useState('Downloads')
   const [preview, setPreview] = useState<Sample>()
   const [query, setQuery] = useState<string>()
-  const [position, setPosition] = useState({ x: 0, y: 0 })
-  const drag = useRef<{ x: number; y: number } | null>(null)
-  const frame = useRef<HTMLDivElement>(null)
+  const { frame, resetPosition, startDrag, move, endDrag } = useWindowDrag(expanded)
 
   function open(target: DockItem, nextPanel: Panel = applied ? 'History' : 'Organize') {
-    if (target !== app) setPosition({ x: 0, y: 0 })
+    if (target !== app) resetPosition()
     setMenu(undefined)
     setHidden(false)
     setPreview(undefined)
@@ -120,22 +165,6 @@ export function DesktopDemo() {
   function navigate(destination: string) {
     open('Finder')
     setPlace(destination)
-  }
-
-  function startDrag(event: PointerEvent) {
-    if (expanded || (event.target as Element).closest('button, input, select')) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { x: event.clientX - position.x, y: event.clientY - position.y }
-  }
-
-  function move(event: PointerEvent) {
-    const node = frame.current
-    if (!node || !drag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return
-    const limit = (n: number, max: number) => Math.min(max, Math.max(-max, n))
-    setPosition({
-      x: limit(event.clientX - drag.current.x, node.offsetLeft),
-      y: limit(event.clientY - drag.current.y, node.offsetTop * .54),
-    })
   }
 
   const inFinder = app === 'Finder'
@@ -192,7 +221,7 @@ export function DesktopDemo() {
     if (index === 0) setMode('Organize & Rename')
     setList(false)
     setExpanded(false)
-    setPosition({ x: 0, y: 0 })
+    resetPosition()
     setPlace('Downloads')
     open(index === 1 ? 'Sorty' : 'Finder', 'Organize')
     const desktop = frame.current?.parentElement
@@ -260,9 +289,9 @@ export function DesktopDemo() {
           <MenuClock />
         </div>
         <div ref={frame} className={styles.window} data-sorty={!inFinder} data-collapsed={sidebarHidden} data-expanded={expanded} data-hidden={hidden}
-          inert={hidden} style={{ translate: expanded ? '0' : `${position.x}px ${position.y}px` }}>
+          inert={hidden}>
           <div className={styles.lights}>
-            <button aria-label="Close window" onClick={() => { setHidden(true); setExpanded(false); setPosition({ x: 0, y: 0 }) }}><span>×</span></button>
+            <button aria-label="Close window" onClick={() => { setHidden(true); setExpanded(false); resetPosition() }}><span>×</span></button>
             <button aria-label="Minimize window" onClick={() => setHidden(true)}><span>−</span></button>
             <button aria-label={expanded ? 'Restore window' : 'Zoom window'} onClick={() => setExpanded(!expanded)}><span>+</span></button>
           </div>
@@ -278,7 +307,7 @@ export function DesktopDemo() {
           </aside>}
           <div key={app} className={styles.body}>
             <div className={styles.toolbar} onPointerDown={startDrag} onPointerMove={move}
-              onLostPointerCapture={() => { drag.current = null }}
+              onLostPointerCapture={endDrag}
               onDoubleClick={e => { if (!(e.target as Element).closest('button,input,select')) setExpanded(!expanded) }}>
               {(inFinder || preview) && <button aria-label={preview ? 'Close preview' : 'Back to Downloads'}
                 disabled={!preview && place === 'Downloads'} onClick={() => preview ? setPreview(undefined) : navigate('Downloads')}><ChevronLeft /></button>}

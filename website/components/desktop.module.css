@@ -55,6 +55,7 @@
   animation: launch .6s .65s cubic-bezier(.2,.8,.25,1.08) backwards;
 }
 @keyframes launch { from { opacity: 0; transform: translateY(6%) scale(.94) } }
+.window[data-expanded=false] { translate: var(--drag-position, 0) }
 .window[data-expanded=true] { inset: 3.5cqw .6cqw 10.5cqw }
 .window[data-hidden=true] { scale: .13; transform: translateY(46cqw); opacity: 0; pointer-events: none }
 .window :not(.glass) > svg { width: 1.35em; height: 1.35em; stroke-width: 1.8 }
