@@ -60,7 +60,7 @@
   /* Move whole groups together. Children keep their own hover transforms. */
   .intro h1 { animation: title-in .5s var(--page-ease) .15s backwards }
   .intro .actions { animation: arrive .5s var(--page-ease) .3s backwards }
-  #how-it-works { animation: arrive .5s var(--page-ease) .5s backwards }
+  #how-it-works { animation: frame-settle .5s var(--page-ease) .15s backwards }
   .headline .folder { animation: file-in .6s var(--nav-spring) .32s backwards }
   .headline mark { animation: underline .48s var(--page-ease) .57s backwards }
 
@@ -85,6 +85,7 @@
 @keyframes brand-in { from { opacity: 0; translate: 0 16px; scale: .75; rotate: 6deg } }
 @keyframes title-in { from { opacity: 0; translate: 0 32px; rotate: 2deg } }
 @keyframes arrive { from { opacity: 0; translate: 0 20px } }
+@keyframes frame-settle { from { translate: 0 20px } }
 @keyframes fade-in { from { opacity: 0 } }
 @keyframes page-out { to { opacity: 0; translate: 0 -.75rem } }
 @keyframes link-out { to { opacity: 0; scale: .75 } }
