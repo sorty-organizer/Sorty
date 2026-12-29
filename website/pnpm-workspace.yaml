@@ -8,7 +8,7 @@ overrides:
   brace-expansion@<2.0.0: 1.1.21
   brace-expansion@>=3.0.0: 5.0.12
   cross-spawn: 7.1.2
-  dompurify: 3.4.17
+  dompurify: 3.5.2
   fast-uri: 3.1.9
   hono: 4.13.18
   ip-address: 10.7.4
@@ -18,13 +18,15 @@ overrides:
   postcss-selector-parser: 7.1.6
   proxy-addr: 2.0.8
   qs: 6.17.1
+  semver@6: 6.3.2
+  semver@7: 7.8.6
   sharp: 0.35.5
   source-map-js: 1.2.2
   terser: 5.51.4
   undici@<7.0.0: 6.29.1
   zod: 4.6.6
   glob: 14.0.6
-  minimatch@>=10.0.0: 11.0.8
+  minimatch@>=10.0.0: 11.0.10
 
 patchedDependencies:
   '@highlighters/core@1.2.0': patches/@highlighters__core@1.2.0.patch
