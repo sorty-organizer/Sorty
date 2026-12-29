@@ -67,6 +67,8 @@ export function SelectionHighlighter() {
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('a, button, input, textarea, select, summary, [role="button"]')) return
       load()
     }
 
